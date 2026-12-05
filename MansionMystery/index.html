@@ -1,0 +1,1821 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>폭풍의 저택</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700;800&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 고딕 미스터리, 촛불 아래 수첩을 펼친 느낌
+   IDEA: 폭풍에 고립된 저택의 평면도 위를 걷는 탐정 수첩
+   PICTURE: 픽셀아트 탑뷰 저택 자체가 화면의 전부
+   COLOUR and TYPE: 짙은 보라 밤 + 양피지 + 진홍 포인트 / 나눔명조 제목 + Noto Sans KR
+   LAYOUT: 전체 화면 캔버스, 위 HUD, 왼쪽 아래 스틱, 오른쪽 아래 행동 버튼 */
+:root{color-scheme:dark;--ink:#efe4cc;--dim:#a8997e;--bg:#0d0a12;--pan:#1c1520;--pan2:#261c2b;--line:#5a4636;--gold:#d9b25f;--red:#c3343f;--ok:#6fa86a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font:15px/1.5 "Noto Sans KR",system-ui,sans-serif}
+#cv{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+button{font:inherit;color:var(--ink);background:var(--pan2);border:2px solid var(--line);border-radius:6px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:6px 8px;background:linear-gradient(#0d0a12ee,#0d0a1200);pointer-events:none}
+#hud>*{pointer-events:auto}
+#clock{font:800 20px "Nanum Myeongjo",serif;color:var(--gold);min-width:64px}
+#where{font-weight:700}
+#stat{color:var(--dim);font-size:13px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stat b{color:var(--red)}
+#hud button{min-height:36px;padding:4px 10px;font-size:14px}
+#acts{position:fixed;right:10px;bottom:12px;display:flex;flex-direction:column-reverse;gap:8px;align-items:flex-end;max-height:70vh}
+#acts button{min-width:150px;text-align:left;background:#2b2130ee;border-color:var(--gold);font-weight:600}
+#acts button.danger{border-color:var(--red);color:#ffd9d9;background:#3a161cee}
+#acts button.arm{background:var(--red);color:#fff}
+#stick{position:fixed;width:110px;height:110px;border-radius:50%;border:2px solid #efe4cc44;background:#efe4cc0f;display:none;pointer-events:none}
+#knob{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#efe4cc55}
+#toasts{position:fixed;top:48px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;align-items:center;pointer-events:none;width:min(92vw,520px)}
+.toast{background:#1c1520ee;border:1px solid var(--line);border-left:4px solid var(--gold);padding:5px 10px;border-radius:4px;font-size:13px;animation:tin .25s ease-out}
+.toast.bad{border-left-color:var(--red)}
+@keyframes tin{from{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+#busy{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:#1c1520ee;border:1px solid var(--gold);padding:6px 14px;border-radius:4px;display:none}
+#modal{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(94vw,540px);max-height:72vh;overflow-y:auto;background:#1c1520f4;border:2px solid var(--gold);border-radius:8px;padding:12px 14px;display:none;z-index:5;touch-action:pan-y}
+#modal h3{margin-top:0}
+#tut{position:fixed;left:8px;bottom:8px;width:min(46vw,400px);max-height:58vh;overflow-y:auto;background:#1a1420f2;border:2px solid #7fd0ff;border-radius:8px;padding:10px 12px;z-index:30;display:none;font-size:14px;touch-action:pan-y}
+#tut .th{display:flex;justify-content:space-between;align-items:center;color:#7fd0ff;font-weight:700;font-size:12px;margin-bottom:4px}
+#tut .tb{line-height:1.55}#tut .tb p{margin:4px 0}#tut .row{margin-top:8px;gap:6px;display:flex;flex-wrap:wrap}#tut button{min-height:32px;padding:3px 10px;font-size:13px}
+#tut.min{width:auto;padding:6px 10px}#tut.top{bottom:auto;top:48px;max-height:34vh}#tut.dock{position:sticky;top:0;left:auto;bottom:auto;margin:0 auto;width:auto;max-width:760px;max-height:32vh;border-radius:0 0 8px 8px}#tut.min .tb,#tut.min .row{display:none}
+@media(max-width:600px){#tut{width:min(60vw,400px);font-size:13px}}
+.tzw{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:6px;touch-action:pan-y}
+.tzw canvas{border:0!important;border-radius:0!important;transform-origin:0 0;will-change:transform}
+.tzr{position:absolute;top:6px;right:6px;min-height:30px;padding:2px 10px;font-size:13px;display:none}
+#pn{position:fixed;inset:0;background:#07050bf4;display:none;overflow-y:auto;touch-action:pan-y;-webkit-user-select:text;user-select:text}
+#pc{max-width:780px;margin:0 auto;padding:18px 16px 60px}
+h1,h2,h3{font-family:"Nanum Myeongjo",serif;margin:.4em 0 .3em;line-height:1.15;text-wrap:balance}
+h1{font-size:40px;color:var(--gold)}
+h2{font-size:26px;color:var(--gold)}
+h3{font-size:18px;color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:4px;margin-top:1.2em}
+p{margin:.4em 0}
+.dim{color:var(--dim);font-size:13px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:8px 0}
+.card.me{border-color:var(--gold)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.list{margin:0;padding:0;list-style:none}
+.list li{padding:4px 0;border-bottom:1px dashed #5a463655;font-size:14px}
+.tag{display:inline-block;padding:0 6px;border-radius:3px;font-size:12px;background:#3a2c36;margin-left:4px}
+.tag.r{background:#5a1e24}.tag.g{background:#2e4a2c}
+.plus{color:var(--ok)}.minus{color:#ff8a8a}
+select,input{font:16px "Noto Sans KR",sans-serif;color:var(--ink);background:#120e16;border:1px solid var(--line);border-radius:4px;padding:6px;min-height:40px}
+label.ck{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px dashed #5a463644;font-size:14px}
+label.ck input{min-height:auto;margin-top:4px;width:18px;height:18px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.tabs button.on{border-color:var(--gold);color:var(--gold);background:#3a2c20}
+.tabs.sub button{min-height:34px;padding:3px 10px;font-size:14px}
+.nm.nd{color:#ff6b6b}.nm.na{color:#c9a0ff}
+.bar{position:sticky;bottom:0;display:flex;gap:8px;flex-wrap:wrap;padding:14px 0 10px;margin-top:12px;background:linear-gradient(#07050b00,#07050bf0 35%)}
+.rel{display:block;width:100%;max-width:520px;margin:0 auto;touch-action:manipulation}
+.rel .ed{transition:opacity .15s}.rel.f .ed:not(.hl){opacity:.08}.rel.f .nd2:not(.hl){opacity:.35}
+@media (prefers-reduced-motion:reduce){.rel .ed{transition:none}}
+.big{background:var(--gold);color:#1c1520;border-color:var(--gold);font-weight:700;padding:10px 18px}
+.vote button{min-width:72px}
+.vote button.on.y{background:var(--ok);color:#111;border-color:var(--ok)}
+.vote button.on.n{background:var(--red);color:#fff;border-color:var(--red)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:6px;border-bottom:1px solid #5a463666;text-align:left;vertical-align:top}
+td.n{text-align:right;white-space:nowrap}
+.hero{background:radial-gradient(ellipse at 50% 0%,#3a2440 0%,#0d0a12 70%);border:1px solid var(--line);border-radius:8px;padding:22px 18px;margin-top:20px}
+.rain{height:6px;background:repeating-linear-gradient(100deg,#9ab 0 1px,transparent 1px 9px);opacity:.25;margin:8px 0 14px}
+.tmap canvas{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;image-rendering:pixelated;touch-action:manipulation;cursor:pointer}
+.tmc{margin:8px 0;flex-wrap:nowrap}.tmc input{flex:1;min-height:auto;accent-color:var(--gold)}.tmc button{min-width:44px;padding:4px}.tmt{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--gold)}
+.tmchips button{min-height:32px;padding:2px 8px;font-size:13px;border-color:var(--red)}.tmchips button.on{background:var(--red);color:#fff}
+.tminfo{min-height:52px;font-size:14px}.tmleg span{display:inline-flex;align-items:center;gap:4px;margin-right:10px;white-space:nowrap}.tmleg i{display:inline-block;width:12px;height:12px;border-radius:50%}
+details summary{cursor:pointer;color:var(--gold);padding:6px 0;font-family:"Nanum Myeongjo",serif;font-size:18px}
+@media(max-width:600px){h1{font-size:32px}#acts button{min-width:128px;font-size:14px}#stat{font-size:11px}#hud button{padding:4px 7px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">
+  <span id="clock">19:00</span><span id="where">응접홀</span><span id="stat"></span>
+  <button id="bNote" type="button">수첩</button><button id="bInfo" type="button">정보</button><button id="bSpd" type="button">×1</button>
+</div>
+<div id="toasts"></div>
+<div id="busy"></div>
+<div id="stick"><div id="knob"></div></div>
+<div id="acts"></div>
+<div id="modal"></div>
+<div id="tut"></div>
+<div id="pn"><div id="pc"></div></div>
+<script>
+{
+const HEAD = typeof document === 'undefined' || globalThis.MM_HEADLESS;
+/* ===================== 데이터 ===================== */
+const TS=16, MIN_MS=500, GATHER=[], SPD=62; let END_T=660;
+const DEF_OPT={mode:'play',map:'small',n:6,style:'normal',factN:2,wait:30,night:660,stopMeet:true,ext:'none',release:true};
+const BED=(id,x,y,w,b,wd)=>[['bed',x,b,2,2],['ward',x+w-1,wd,1,1]];
+const MAPS={
+ small:{name:'저택',W:40,H:30,max:6,min:4,
+  RN:{K:'주방',D:'식당',L:'서재',S:'집무실',C:'북쪽 복도',E:'남쪽 복도',T:'창고',B:'욕실',H:'응접홀',G:'온실','1':'객실 1','2':'객실 2','3':'객실 3','4':'객실 4'},
+  RECTS:[['K',1,1,8,5],['D',10,1,10,5],['L',21,1,9,5],['S',31,1,8,5],['C',1,7,38,2],['T',1,10,7,5],['B',1,16,7,4],['H',9,10,18,10],['G',28,10,11,10],['E',1,21,38,2],['1',1,24,8,5],['2',10,24,9,5],['3',20,24,9,5],['4',30,24,9,5]],
+  DOORS:[['K',9,3],['L',30,3],['C',4,6],['C',14,6],['C',15,6],['C',25,6],['C',34,6],['C',4,9],['C',17,9],['C',18,9],['C',33,9],['H',8,12],['H',8,17],['E',4,20],['E',17,20],['E',18,20],['E',33,20],['E',4,23],['E',14,23],['E',24,23],['E',34,23]],
+  FURN:[['counter',1,1,8,1],['table',12,2,6,2],['shelf',21,1,9,1],['desk',23,3,4,1],['desk',33,2,4,1],['case',38,1,1,1],['shelf',1,10,1,5],['tub',1,16,3,2],['basin',6,16,1,1],['sofa',12,13,3,2],['sofa',21,13,3,2],['ctable',16,14,4,2],['planter',29,11,3,2],['planter',35,11,3,2],['planter',29,16,3,2],['planter',35,16,3,2],['cabinet',38,14,1,1],['bed',1,25,2,2],['bed',10,25,2,2],['bed',20,25,2,2],['bed',30,25,2,2],['ward',8,24,1,1],['ward',18,24,1,1],['ward',28,24,1,1],['ward',38,24,1,1]],
+  SPOTS:[{t:'sink',x:2,y:1},{t:'sink',x:6,y:16},{t:'wardrobe',x:8,y:24},{t:'wardrobe',x:18,y:24},{t:'wardrobe',x:28,y:24},{t:'wardrobe',x:38,y:24},
+   {t:'w',x:6,y:1,w:'knife',n:2,name:'식칼'},{t:'w',x:14,y:3,w:'blunt',n:1,name:'촛대'},{t:'w',x:24,y:3,w:'blunt',n:1,name:'문진'},{t:'w',x:38,y:1,w:'gun',n:1,name:'엽총'},{t:'w',x:1,y:12,w:'rope',n:1,name:'밧줄'},{t:'w',x:38,y:14,w:'poison',n:1,name:'독약',lock:['doctor','gardener']}],
+  STAIRS:[], FLOORS:[{y0:0,y1:30,n:''}], CORR:['C','E'],
+  SEATS:[[10,11],[13,11],[16,11],[19,11],[22,11],[25,11]], JAIL:[[10,18],[12,18],[14,18],[20,18],[22,18],[24,18]],
+  TABLE:[18,15], REPT:[[17,13],[18,13],[17,16],[18,16],[15,14],[20,14]], HALLB:[10,25,11,17]},
+ tut:{name:'튜토리얼 저택',W:30,H:18,max:6,min:5,
+  RN:{H:'응접홀',K:'주방',L:'서재',B:'욕실',C:'복도','1':'객실 1'},
+  RECTS:[['K',1,1,8,6],['L',10,1,9,6],['B',20,1,9,6],['C',1,8,28,2],['H',1,11,16,6],['1',18,11,11,6]],
+  DOORS:[['C',4,7],['C',14,7],['C',24,7],['C',8,10],['C',9,10],['C',23,10]],
+  FURN:[['counter',1,1,8,1],['shelf',10,1,9,1],['desk',12,3,4,1],['tub',26,1,3,2],['basin',21,1,1,1],['sofa',2,14,3,2],['sofa',12,14,3,2],['ctable',7,13,4,2],['bed',18,12,2,2],['ward',28,11,1,1]],
+  SPOTS:[{t:'sink',x:2,y:1},{t:'sink',x:21,y:1},{t:'wardrobe',x:28,y:11},{t:'w',x:6,y:1,w:'knife',n:1,name:'식칼'},{t:'w',x:13,y:3,w:'blunt',n:1,name:'문진'}],
+  STAIRS:[], FLOORS:[{y0:0,y1:18,n:''}], CORR:['C'],
+  SEATS:[[2,12],[4,12],[12,12],[14,12],[6,12],[10,12]], JAIL:[[2,16],[4,16],[12,16],[14,16],[6,16],[10,16]],
+  TABLE:[9,14], REPT:[[8,12],[9,12],[8,15],[9,15],[6,13],[11,13]], HALLB:[2,15,12,16]},
+ large:{name:'큰 저택',W:44,H:60,max:10,min:6,
+  RN:{K:'주방',D:'식당',L:'서재',M:'음악실',C:'1층 북쪽 복도',T:'창고',H:'대연회장',G:'온실',B:'1층 욕실',E:'1층 남쪽 복도','1':'객실 1','2':'객실 2','3':'객실 3','4':'객실 4',
+   S:'집무실',A:'화랑',O:'전망실',U:'2층 복도','5':'객실 5','6':'객실 6','7':'객실 7','8':'객실 8',V:'2층 욕실',W:'2층 거실',N:'주인 침실'},
+  RECTS:[['K',1,1,8,6],['D',10,1,12,6],['L',23,1,10,6],['M',34,1,9,6],['C',1,8,42,2],['T',1,11,8,6],['B',1,18,8,5],['H',10,11,16,12],['G',27,11,16,12],['E',1,24,42,2],
+   ['1',1,27,9,5],['2',11,27,9,5],['3',21,27,10,5],['4',32,27,11,5],
+   ['S',1,37,10,6],['A',12,37,16,6],['O',29,37,14,6],['U',1,44,42,2],['5',1,47,9,6],['6',11,47,9,6],['7',21,47,10,6],['8',32,47,11,6],['V',1,54,8,5],['W',10,54,16,5],['N',27,54,16,5]],
+  DOORS:[['K',9,3],['L',33,3],['C',4,7],['C',15,7],['C',16,7],['C',27,7],['C',38,7],['C',4,10],['C',17,10],['C',18,10],['C',34,10],['H',9,14],['H',9,20],['H',26,16],
+   ['E',4,23],['E',17,23],['E',18,23],['E',34,23],['E',5,26],['E',15,26],['E',25,26],['E',37,26],
+   ['S',11,39],['A',28,39],['U',5,43],['U',19,43],['U',20,43],['U',35,43],['U',5,46],['U',15,46],['U',25,46],['U',37,46],['5',4,53],['6',15,53],['7',24,53],['8',37,53],['W',9,56],['W',26,56]],
+  FURN:[['counter',1,1,8,1],['table',12,2,8,3],['shelf',23,1,10,1],['desk',25,3,4,1],['piano',36,2,4,2],['shelf',1,11,1,6],['tub',1,18,3,2],['basin',6,18,1,1],
+   ['sofa',12,15,3,2],['sofa',21,15,3,2],['ctable',16,16,4,2],['planter',28,12,3,2],['planter',38,12,3,2],['planter',28,19,3,2],['planter',38,19,3,2],['cabinet',42,16,1,1],
+   ['bed',1,28,2,2],['ward',9,27,1,1],['bed',11,28,2,2],['ward',19,27,1,1],['bed',21,28,2,2],['ward',30,27,1,1],['bed',32,28,2,2],['ward',42,27,1,1],
+   ['desk',3,38,4,1],['case',10,37,1,1],['statue',15,39,1,1],['statue',20,39,1,1],['statue',25,39,1,1],['scope',35,38,2,2],
+   ['bed',1,48,2,2],['ward',9,47,1,1],['bed',11,48,2,2],['ward',19,47,1,1],['bed',21,48,2,2],['ward',30,47,1,1],['bed',32,48,2,2],['ward',42,47,1,1],
+   ['tub',1,54,3,2],['basin',6,54,1,1],['sofa',13,55,3,2],['sofa',22,55,3,2],['bed',38,55,3,3],['ward',27,54,1,1]],
+  SPOTS:[{t:'sink',x:2,y:1},{t:'sink',x:6,y:18},{t:'sink',x:6,y:54},
+   ...[[9,27],[19,27],[30,27],[42,27],[9,47],[19,47],[30,47],[42,47],[27,54]].map(([x,y])=>({t:'wardrobe',x,y})),
+   {t:'w',x:6,y:1,w:'knife',n:2,name:'식칼'},{t:'w',x:15,y:4,w:'blunt',n:1,name:'촛대'},{t:'w',x:26,y:3,w:'blunt',n:1,name:'문진'},{t:'w',x:1,y:13,w:'rope',n:1,name:'밧줄'},
+   {t:'w',x:42,y:16,w:'poison',n:1,name:'독약',lock:['doctor','gardener']},{t:'w',x:10,y:37,w:'gun',n:1,name:'엽총'},{t:'w',x:4,y:38,w:'knife',n:1,name:'편지칼'},{t:'w',x:20,y:39,w:'blunt',n:1,name:'청동상'}],
+  STAIRS:[[[25,12],[25,44]],[[1,6],[1,45]]], FLOORS:[{y0:0,y1:33,n:'1층'},{y0:36,y1:60,n:'2층'}], CORR:['C','E','U'],
+  SEATS:[[11,12],[13,12],[15,12],[17,12],[19,12],[21,12],[23,12],[12,13],[14,13],[16,13],[18,13],[20,13],[22,13]], JAIL:[[11,22],[13,22],[15,22],[17,22],[19,22],[21,22],[23,22]],
+  TABLE:[18,17], REPT:[[17,15],[18,15],[17,18],[18,18],[15,16],[20,16]], HALLB:[11,24,12,20]},
+ huge:{name:'거대 저택',W:48,H:80,max:14,min:8,
+  RN:{K:'주방',D:'식당',L:'서재',M:'음악실',C:'1층 북쪽 복도',T:'창고',W:'무도회장',G:'온실',B:'1층 욕실',E:'1층 남쪽 복도','1':'객실 1','2':'객실 2','3':'객실 3','4':'객실 4',
+   S:'집무실',A:'화랑',O:'전망실',U:'2층 복도','5':'객실 5',V:'2층 욕실',H:'대연회장','7':'객실 7','8':'객실 8',N:'주인 침실',
+   X:'다락방',P:'예배당',Q:'당구실',Z:'3층 복도','6':'객실 6','9':'객실 9',R:'객실 10',Y:'3층 욕실'},
+  RECTS:[['K',1,1,8,6],['D',10,1,14,6],['L',25,1,10,6],['M',36,1,11,6],['C',1,8,46,2],['T',1,11,8,7],['B',1,19,8,6],['W',10,11,20,14],['G',31,11,16,14],['E',1,26,46,2],
+   ['1',1,29,10,5],['2',12,29,11,5],['3',24,29,11,5],['4',36,29,11,5],
+   ['S',1,38,10,6],['A',12,38,18,6],['O',31,38,16,6],['U',1,45,46,2],['5',1,48,10,5],['V',1,54,10,6],['H',12,48,16,12],['7',29,48,8,5],['8',38,48,9,5],['N',29,54,18,6],
+   ['X',1,63,12,6],['P',14,63,14,6],['Q',29,63,18,6],['Z',1,70,46,2],['6',1,73,10,6],['9',12,73,11,6],['R',24,73,11,6],['Y',36,73,11,6]],
+  DOORS:[['K',9,3],['L',35,3],['C',4,7],['C',16,7],['C',17,7],['C',29,7],['C',41,7],['C',4,10],['C',19,10],['C',20,10],['C',38,10],['W',9,14],['W',9,21],['W',30,17],
+   ['E',4,25],['E',19,25],['E',20,25],['E',38,25],['E',5,28],['E',17,28],['E',29,28],['E',41,28],
+   ['S',11,40],['A',30,40],['U',5,44],['U',20,44],['U',21,44],['U',38,44],['U',5,47],['U',19,47],['U',20,47],['U',32,47],['U',42,47],['V',5,53],['H',11,57],['H',28,57],
+   ['Z',6,69],['Z',20,69],['Z',21,69],['Z',37,69],['Z',5,72],['Z',17,72],['Z',29,72],['Z',41,72],['X',13,66],['P',28,66]],
+  FURN:[['counter',1,1,8,1],['table',13,2,8,3],['shelf',25,1,10,1],['desk',27,3,4,1],['piano',39,2,4,2],['shelf',1,11,1,7],['tub',1,19,3,2],['basin',6,19,1,1],
+   ['sofa',13,15,3,2],['sofa',24,15,3,2],['ctable',18,17,4,2],['planter',32,12,3,2],['planter',42,12,3,2],['planter',32,21,3,2],['planter',42,21,3,2],['cabinet',46,17,1,1],
+   ['bed',1,30,2,2],['ward',10,29,1,1],['bed',12,30,2,2],['ward',22,29,1,1],['bed',24,30,2,2],['ward',34,29,1,1],['bed',36,30,2,2],['ward',46,29,1,1],
+   ['desk',3,39,4,1],['case',10,38,1,1],['statue',16,40,1,1],['statue',21,40,1,1],['statue',26,40,1,1],['scope',38,39,2,2],
+   ['bed',1,49,2,2],['ward',10,48,1,1],['tub',1,55,3,2],['basin',7,55,1,1],['ctable',18,55,4,2],['sofa',13,57,3,2],['sofa',24,57,3,2],
+   ['bed',29,49,2,2],['ward',36,48,1,1],['bed',38,49,2,2],['ward',46,48,1,1],['bed',42,56,3,3],['ward',29,54,1,1],
+   ['shelf',2,63,9,1],['ctable',19,64,4,2],['sofa',15,66,3,2],['sofa',24,66,3,2],['table',33,64,8,3],['shelf',29,63,1,4],
+   ['bed',1,74,2,2],['ward',10,73,1,1],['bed',12,74,2,2],['ward',22,73,1,1],['bed',24,74,2,2],['ward',34,73,1,1],['tub',44,74,3,2],['basin',38,74,1,1]],
+  SPOTS:[{t:'sink',x:2,y:1},{t:'sink',x:6,y:19},{t:'sink',x:7,y:55},{t:'sink',x:38,y:74},
+   ...[[10,29],[22,29],[34,29],[46,29],[10,48],[36,48],[46,48],[29,54],[10,73],[22,73],[34,73]].map(([x,y])=>({t:'wardrobe',x,y})),
+   {t:'w',x:6,y:1,w:'knife',n:2,name:'식칼'},{t:'w',x:15,y:4,w:'blunt',n:1,name:'촛대'},{t:'w',x:28,y:3,w:'blunt',n:1,name:'문진'},{t:'w',x:1,y:13,w:'rope',n:1,name:'밧줄'},
+   {t:'w',x:46,y:17,w:'poison',n:1,name:'독약',lock:['doctor','gardener']},{t:'w',x:10,y:38,w:'gun',n:1,name:'엽총'},{t:'w',x:4,y:39,w:'knife',n:1,name:'편지칼'},{t:'w',x:21,y:40,w:'blunt',n:1,name:'청동상'},
+   {t:'w',x:5,y:63,w:'rope',n:1,name:'빨랫줄'},{t:'w',x:20,y:64,w:'knife',n:1,name:'의식용 단검'},{t:'w',x:29,y:64,w:'blunt',n:1,name:'당구 큐'}],
+  STAIRS:[[[24,9],[24,45]],[[24,27],[25,46]],[[1,6],[1,45]],[[23,45],[23,70]],[[46,45],[46,70]]], FLOORS:[{y0:0,y1:35,n:'1층'},{y0:37,y1:61,n:'2층'},{y0:62,y1:80,n:'3층'}], CORR:['C','E','U','Z'],
+  SEATS:[[13,49],[15,49],[17,49],[19,49],[21,49],[23,49],[25,49],[27,49],[14,50],[16,50],[18,50],[20,50],[22,50],[24,50],[26,50]],
+  JAIL:[[13,59],[15,59],[17,59],[19,59],[21,59],[23,59],[25,59],[27,59]],
+  TABLE:[20,56], REPT:[[19,54],[20,54],[19,57],[20,57],[17,55],[22,55]], HALLB:[13,26,51,58]}};
+let MAPKEY=null, MW, MH, RN, RIDS, RECTS, DOORS, FURN, SPOTS, ROOM, BLOCK, WALK, ADJ, RTILES, DIST, SEATS, JAIL, TABLE, REPT, HALLT, PORT, STAIRS, FLOORS, CORR;
+const WEAP={
+ knife:{n:'날붙이',dur:2,succ:.9,snd:1,ab:.75,rs:1,wound:'자상',vis:false},
+ blunt:{n:'둔기',dur:2,succ:.85,snd:2,ab:.45,rs:.7,wound:'타박상',vis:true},
+ gun:{n:'총기',dur:1,succ:.95,snd:3,ab:.05,pw:.9,rs:.6,wound:'총상',vis:true},
+ rope:{n:'끈',dur:4,succ:.55,snd:0,fsnd:2,ab:0,rs:0,wound:'교살흔',vis:false},
+ poison:{n:'독',dur:1,succ:1,snd:0,ab:0,rs:0,wound:'중독',vis:false}};
+const W2K={'자상':'knife','타박상':'blunt','총상':'gun','교살흔':'rope','중독':'poison'};
+const JOBS={doctor:{ic:'🩺',n:'의사',acc:['poison'],d:'온실의 독약 보관함을 열 수 있다. 의사가 살아 있으면 사인이 정확히 밝혀진다.'},
+ cook:{ic:'🍳',n:'요리사',acc:['knife'],d:'주방 식칼을 다루는 데 익숙하다.'},
+ hunter:{ic:'🎯',n:'사냥꾼',acc:['gun'],d:'엽총을 다룰 줄 안다.'},
+ gardener:{ic:'🌿',n:'정원사',acc:['rope','poison'],d:'온실의 독약 보관함을 열 수 있고 밧줄을 잘 다룬다.'},
+ butler:{ic:'🛎️',n:'집사',acc:['blunt'],d:'저택의 집기(촛대, 문진)를 관리한다.'},
+ writer:{ic:'✒️',n:'작가',acc:[],d:'특별한 접근 권한이 없다.'},
+ lawyer:{ic:'⚖️',n:'변호사',acc:[],d:'특별한 접근 권한이 없다.'},
+ actor:{ic:'🎭',n:'배우',acc:[],d:'특별한 접근 권한이 없다.'},
+ mechanic:{ic:'🔧',n:'정비공',acc:['blunt'],d:'무거운 공구와 집기를 다루는 데 익숙하다.'},
+ reporter:{ic:'📰',n:'기자',acc:[],d:'특별한 접근 권한이 없다.'},
+ priest:{ic:'✝️',n:'신부',acc:[],d:'특별한 접근 권한이 없다.'},
+ painter:{ic:'🎨',n:'화가',acc:[],d:'특별한 접근 권한이 없다.'},
+ merchant:{ic:'💰',n:'상인',acc:[],d:'특별한 접근 권한이 없다.'},
+ maid:{ic:'🧹',n:'하녀',acc:['rope'],d:'빨랫줄과 밧줄을 늘 다룬다.'}};
+const NAMES=['한서윤','최도진','박미령','윤재혁','강세라','오민규','서하린','남궁철','유지안','배태오','진소월','권도현','하도윤','문채원'];
+const LOOK=[{hair:'#2b1d14',cloth:'#8a2e3c'},{hair:'#d8c07a',cloth:'#2f4f8a'},{hair:'#5a3a22',cloth:'#3f7a4a'},{hair:'#161616',cloth:'#6a5a9a'},{hair:'#9a3a1a',cloth:'#c09a4a'},{hair:'#c8c8c8',cloth:'#3a3a3a'},{hair:'#3a2a1a',cloth:'#2f7a7a'},{hair:'#e0b080',cloth:'#9a4a8a'},{hair:'#1a1a2a',cloth:'#b06a2a'},{hair:'#7a4a2a',cloth:'#5a6a2a'},{hair:'#2a1a10',cloth:'#a03a2a'},{hair:'#e8d8a8',cloth:'#2a5a9a'},{hair:'#4a2a3a',cloth:'#7a7a3a'},{hair:'#101010',cloth:'#4a8aa0'}];
+
+/* ===================== 유틸 ===================== */
+const rnd=(a,b)=>a+Math.random()*(b-a), rint=(a,b)=>Math.floor(rnd(a,b+1)), pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const hasB=s=>{s=s.replace(/<[^>]*>/g,''); const c=s.charCodeAt(s.length-1);return c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28!==0};
+const J=(s,a,b)=>s+(hasB(s)?a:b);
+const bk=t=>t; // v0.4: 증거는 분 단위
+const clock=t=>{const m=(19*60+t)%(24*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const tb=b=>clock(b);
+
+/* ===================== 맵 ===================== */
+const tileOf=e=>Math.floor(e.y/TS)*MW+Math.floor(e.x/TS);
+const roomAt=(x,y)=>ROOM[Math.floor(y/TS)*MW+Math.floor(x/TS)];
+const tcx=i=>(i%MW)*TS+8, tcy=i=>Math.floor(i/MW)*TS+8;
+const walkPx=(x,y)=>{const tx=Math.floor(x/TS),ty=Math.floor(y/TS);return tx>=0&&ty>=0&&tx<MW&&ty<MH&&WALK[ty*MW+tx]};
+function nbrs(c){ const cx=c%MW, a=[cx>0?c-1:-1,cx<MW-1?c+1:-1,c-MW,c+MW]; if(PORT[c]>=0) a.push(PORT[c]); return a; }
+const floorOf=y=>FLOORS.find(f=>y/TS>=f.y0&&y/TS<f.y1)||FLOORS[0];
+function bfs(s,g){ if(s===g) return []; const prev=new Int32Array(MW*MH).fill(-1); prev[s]=s; const q=[s]; let h=0;
+ while(h<q.length){const c=q[h++]; if(c===g) break;
+  for(const n of nbrs(c)){ if(n<0||n>=MW*MH||prev[n]!==-1||!WALK[n]) continue; prev[n]=c; q.push(n);} }
+ if(prev[g]===-1) return null; const p=[]; for(let c=g;c!==s;c=prev[c]) p.push(c); return p.reverse(); }
+function loadMap(k){ if(MAPKEY===k) return; MAPKEY=k; const M=MAPS[k];
+ MW=M.W; MH=M.H; RN=M.RN; RIDS=['H',...Object.keys(RN).filter(r=>r!=='H')]; RECTS=M.RECTS; DOORS=M.DOORS; FURN=M.FURN; SPOTS=M.SPOTS; STAIRS=M.STAIRS; FLOORS=M.FLOORS; CORR=M.CORR;
+ ROOM=new Array(MW*MH).fill(null); BLOCK=new Uint8Array(MW*MH); WALK=new Uint8Array(MW*MH); PORT=new Int32Array(MW*MH).fill(-1);
+ for(const [id,x,y,w,h] of RECTS) for(let yy=y;yy<y+h;yy++) for(let xx=x;xx<x+w;xx++) ROOM[yy*MW+xx]=id;
+ for(const [id,x,y] of DOORS) ROOM[y*MW+x]=id;
+ for(const [,x,y,w,h] of FURN) for(let yy=y;yy<y+h;yy++) for(let xx=x;xx<x+w;xx++) BLOCK[yy*MW+xx]=1;
+ for(let i=0;i<MW*MH;i++) WALK[i]=ROOM[i]!==null&&!BLOCK[i]?1:0;
+ for(const [[ax,ay],[bx,by]] of STAIRS){ const a=ay*MW+ax, b=by*MW+bx; PORT[a]=b; PORT[b]=a; }
+ ADJ={}; RTILES={}; for(const r in RN){ ADJ[r]=new Set(); RTILES[r]=[]; }
+ for(let i=0;i<MW*MH;i++){ if(ROOM[i]===null) continue; if(WALK[i]) RTILES[ROOM[i]].push(i);
+  for(const n of nbrs(i)) if(n>=0&&n<MW*MH&&ROOM[n]!==null&&ROOM[n]!==ROOM[i]&&(PORT[i]===n||Math.abs((n%MW)-(i%MW))+Math.abs(Math.floor(n/MW)-Math.floor(i/MW))===1)) ADJ[ROOM[i]].add(ROOM[n]); }
+ /* 방 사이 최소 이동 시간(분): 가장 가까운 타일끼리의 걸음 수를 보수적으로 환산 */
+ DIST={}; for(const r of Object.keys(RN)){ DIST[r]={}; const d=new Int32Array(MW*MH).fill(-1), q=[];
+  for(const i of RTILES[r]){ d[i]=0; q.push(i); } let h=0;
+  while(h<q.length){ const c=q[h++]; for(const n of nbrs(c)){ if(n<0||n>=MW*MH||d[n]!==-1||!WALK[n]) continue; d[n]=d[c]+1; q.push(n);} }
+  for(const r2 of Object.keys(RN)){ if(r2===r){DIST[r][r2]=0;continue} let m=1e9; for(const i of RTILES[r2]) if(d[i]>=0&&d[i]<m) m=d[i]; DIST[r][r2]=Math.max(1,Math.floor(m/2.2)); } }
+ for(const s of SPOTS){ const i=s.y*MW+s.x; s.ax=[i+MW,i-MW,i-1,i+1].find(n=>n>=0&&n<MW*MH&&WALK[n]); }
+ const T=([x,y])=>y*MW+x; SEATS=M.SEATS.map(T); JAIL=M.JAIL.map(T); TABLE={x:M.TABLE[0]*TS,y:M.TABLE[1]*TS}; REPT=M.REPT.map(T);
+ const [x0,x1,y0,y1]=M.HALLB; HALLT=RTILES.H.filter(i=>{const x=i%MW,y=Math.floor(i/MW);return x>=x0&&x<=x1&&y>=y0&&y<=y1&&!JAIL.includes(i)&&PORT[i]<0});
+ if(!HEAD&&UI.buildArt) UI.buildArt();
+}
+/* ===================== 상태 ===================== */
+let G=null;
+const E=id=>G.ents[id], P=()=>G.ents[0];
+const place=(e,t)=>{e.x=tcx(t);e.y=tcy(t);e.room=ROOM[t];e.path=[]};
+
+function genInterests(ids,ext){
+ const L=[], own=ids.filter(i=>i!==ext), s=shuffle(own.slice());
+ const add=(o,t,al,de,kind,mutual)=>L.push({o,t,al,de,kind,mutual:!!mutual});
+ if(s.length>=2){ add(s[0],s[1],3,-3,'partner',1); add(s[1],s[0],3,-3,'partner',1); }
+ if(s.length>=4){ add(s[2],s[3],-2,2,'feud',1); add(s[3],s[2],-2,2,'feud',1); }
+ if(ext!=null) for(const t of ids) if(t!==ext) L.push({o:ext,t,al:-2,de:0,kb:1,kind:'exterm',mutual:false});
+ for(const id of own){ let t,g=0; do{t=pick(ids);g++}while((t===id||L.some(x=>x.o===id&&x.t===t))&&g<50);
+  if(Math.random()<.6) add(id,t,-3,3,'secret'); else add(id,t,2,-2,'debt'); }
+ if(own.length>=5&&Math.random()<(own.length>=8?.9:.6)){ /* 공통의 적: 한 사람이 둘을 협박한다 (서로는 모른다) */
+  const nb=own.length>=10?2:1; for(let k=0;k<nb;k++){ const T=pick(ids), vs=shuffle(own.filter(o=>o!==T&&!L.some(x=>x.o===o&&x.t===T))).slice(0,2);
+   if(vs.length===2) for(const o of vs) add(o,T,-3,3,'black'); } }
+ const nx=1+(Math.random()<.5?1:0);
+ for(let k=0;k<nx;k++){ const o=pick(own); let t,g=0; do{t=pick(ids);g++}while((t===o||L.some(x=>x.o===o&&x.t===t))&&g<50); if(g<50) add(o,t,-4,4,'extreme'); }
+ return L;
+}
+function itText(i){ const t=E(i.t).name;
+ return {partner:`${J(t,'과','와')} 동업 중이다. 둘 다 살아 나가야 사업이 산다.`,
+  feud:`${J(t,'과','와')} 유산을 두고 소송 중이다. 상대가 살아 나가면 당신이 진다.`,
+  secret:`${J(t,'은','는')} 당신의 횡령을 알고 있다. 살아 나가면 폭로할 것이다.`,
+  debt:`${t}에게 큰돈을 빌려주었다. 그가 죽으면 돌려받을 길이 없다.`,
+  black:`${J(t,'이','가')} 당신을 협박하고 있다. 살아 나가면 계속 뜯어 갈 것이다. (협박당하는 사람이 당신만은 아닐지도 모른다)`,
+  extreme:`${J(t,'은','는')} 당신의 과거를 쥐고 있다. 그가 살아 나가면 당신은 끝장이다.`,
+  exterm:`몰살 대상. ${J(t,'이','가')} 살아 나가면 손해, 그냥 죽으면 본전, 당신이나 공모자의 손에 죽으면 이득.`}[i.kind]; }
+
+function newGame(opt){
+ opt={...DEF_OPT,...(opt||{})}; loadMap(opt.map); opt.n=Math.max(MAPS[opt.map].min,Math.min(MAPS[opt.map].max,opt.n)); END_T=opt.night; const n=opt.n, spec=opt.mode==='spec'||!!HEAD;
+ const names=shuffle(NAMES.slice()).slice(0,n), jobs=shuffle(Object.keys(JOBS)).slice(0,n), look=shuffle(LOOK.slice());
+ const BR={calm:[.2,.7],normal:[.3,1],wild:[.5,1.25]}[opt.style]||[.3,1];
+ G={opt,spec:opt.mode==='spec',follow:null,t:0,acc:0,speed:1,ents:[],interests:[],claims:new Map(),cases:[],deaths:[],crimes:[],stains:new Set(),stainSeen:{},summon:null,gunshots:[],floor:[],
+  spots:SPOTS.map(s=>({...s})),report:null,pacts:[],talks:[],talkReq:null,escorts:[],escReq:null,focus:null,lastGT:0,phase:'play',gCount:0,log:[],over:false,gather:null,seenBody:new Set(),panel:null};
+ for(let i=0;i<n;i++){
+  const e={id:i,name:JOBS[jobs[i]].ic+names[i],pname:names[i],job:jobs[i],look:look[i],isPlayer:i===0&&!spec,bot:i!==0||spec,x:0,y:0,room:'H',alive:true,arrested:false,cases:new Set(),
+   blood:0,powder:0,item:null,busy:0,busyKind:null,busyDone:null,target:null,path:[],dest:-1,mem:new Map(),pos:{},
+   h:rnd(.25,.95),bold:rnd(BR[0],BR[1]),moral:rnd(.5,3),S:{},A:{mode:'wander',until:rint(0,12),target:null,huntT:0,just:false},lie:null,fx:0,fy:1,moving:false,anim:0,poisonDie:0,know:[],talkCool:rint(5,30)};
+  place(e,SEATS[i]); G.ents.push(e);
+ }
+ const extP={none:0,maybe:.5,always:1}[opt.ext]||0; G.ext=Math.random()<extP?pick(G.ents).id:null;
+ if(G.ext!=null){ const x=E(G.ext); x.bold=rnd(.85,1.2); x.moral=rnd(.2,.8); }
+ G.interests=genInterests(G.ents.map(e=>e.id),G.ext);
+ for(const e of G.ents) updateSusp(e);
+}
+const gain=(e,sid)=> sid===e.id?-100: G.interests.filter(i=>i.o===e.id&&i.t===sid).reduce((s,i)=>s+(i.kb!=null?i.kb:i.de)-i.al,0);
+const isExt=e=>G.ext===e.id;
+/* 공모 */
+const pactsOf=id=>G.pacts.filter(p=>p.m.includes(id));
+const mates=id=>[...new Set(pactsOf(id).flatMap(p=>p.m))].filter(x=>x!==id);
+const isMate=(a,b)=>G.pacts.some(p=>p.m.includes(a)&&p.m.includes(b));
+const didKill=id=>G.crimes.some(c=>!c.fail&&c.w!=='exec'&&(c.a===id||(c.co&&c.co.includes(id))));
+
+/* ===================== 기억·증거 ===================== */
+const keyOf=d=>[d.k,d.p,d.a,d.v,d.f,d.r,d.w,d.b,d.l].map(x=>x===undefined?'':x).join(':');
+function mem(o,d){ const k=keyOf(d); if(o.mem.has(k)) return; o.mem.set(k,{d,t:G.t}); if(o.isPlayer&&!o.bot&&d.k!=='loc'&&d.k!=='move') UI.memNote(d); }
+/* 이름 표시: 직업 이모지 + 이름, 사망은 빨강, 체포는 보라 */
+const NM=id=>{ const e=E(id); return `<span class="nm${!e.alive?' nd':e.arrested?' na':''}">${e.name}</span>`; };
+function describe(d){ const N=NM;
+ switch(d.k){
+  case 'loc': return `${tb(d.b)} ${N(d.p)} — ${RN[d.r]}`;
+  case 'move': return `${tb(d.b)} ${N(d.p)}: ${RN[d.f]} → ${RN[d.r]}`;
+  case 'pres': return `${tb(d.b)} ${N(d.p)} 모임 참석`;
+  case 'blood': return `${tb(d.b)} ${N(d.p)}의 옷에 핏자국`;
+  case 'powder': return `${tb(d.b)} ${N(d.p)}에게서 화약 냄새`;
+  case 'carry': return `${tb(d.b)} ${J(N(d.p),'이','가')} ${WEAP[d.w].n} 소지`;
+  case 'attack': return `${tb(d.b)} ${J(N(d.a),'이','가')} ${J(N(d.v),'을','를')} 습격 (${WEAP[d.w].n})`;
+  case 'sound': return `${tb(d.b)} ${RN[d.r]} 쪽에서 ${d.l>=3?'총성':d.l>=2?'큰 소리':'작은 소리'}`;
+  case 'gunshot': return `${tb(d.b)} ${RN[d.r]}에서 총성 (모두 들음)`;
+  case 'death': return `${N(d.v)} 사망 — ${RN[d.r]}, ${d.wound} (${tb(d.b)} 처음 발견)`;
+  case 'stain': return `${RN[d.r]}에 혈흔`;
+  case 'free': return `${tb(d.b)} ${J(N(d.a),'이','가')} 체포된 ${J(N(d.v),'을','를')} 몰래 풀어주려 함`;
+  case 'absent': return `${tb(d.b)} ${J(N(d.p),'이','가')} 호출에 응하지 않음`;
+ } return '?'; }
+function addClaim(sp,d){ const k=keyOf(d); let c=G.claims.get(k); if(!c){c={d,sp:new Set(),phys:false};G.claims.set(k,c)} if(sp==='PHYS'){const n=!c.phys;c.phys=true;return n} c.sp.add(sp); return false; }
+const isFact=c=>c.phys||c.sp.size>=(G.opt?G.opt.factN:2);
+const facts=()=>{const a=[];for(const c of G.claims.values()) if(isFact(c)) a.push(c.d); return a};
+const memData=e=>{const a=[];for(const m of e.mem.values()) a.push(m.d); return a};
+
+function specNote(t){ if(G.spec&&!HEAD) UI.toast(`${clock(G.t)} ${t}`,1); }
+function wantReport(o,why){ if(!o.bot||!o.alive||G.summon||o.A.mode==='report') return; o.A.mode='report'; o.A.why=why; o.A.target=null; }
+function startSummon(by,why){ if(G.summon) return; G.summon={t0:G.t,by,why};
+ for(const e of G.ents) if(e.bot){ e.A.hallT=null; if(e.A.mode==='report') e.A.mode='wander'; }
+ specNote(`종이 울렸다 — ${by!=null?E(by).name+': ':''}${why}`);
+ const p=P(); if(p.alive&&!p.bot) UI.toast(`종이 울렸다 — ${by!=null?E(by).name+': ':''}${why}. 응접홀로 모이라는 호출이다.`,1); }
+function sound(room,l){ if(!l) return; const b=bk(G.t);
+ if(l>=2) for(const tk of G.talks) if(l>=3||tk.room===room||ADJ[room].has(tk.room)) tk.stop='큰 소리';
+ for(const e of G.ents) if(e.alive&&(l>=3||e.room===room||(l>=2&&ADJ[room].has(e.room)))) mem(e,{k:'sound',r:room,b,l}); }
+
+function observe(){
+ const b=bk(G.t);
+ for(const o of G.ents){ if(!o.alive) continue;
+  const pc=o.pos[b]||(o.pos[b]={}); pc[o.room]=(pc[o.room]||0)+1;
+  if(G.stains.has(o.room)) (G.stainSeen[o.room]||(G.stainSeen[o.room]=new Set())).add(o.id);
+  for(const e of G.ents){ if(e===o) continue;
+   if(e.room!==o.room){ if(e.alive&&e.prevRoom===o.room) mem(o,{k:'move',p:e.id,f:o.room,r:e.room,b}); continue; }
+   if(e.alive){
+    mem(o,{k:'loc',p:e.id,r:e.room,b}); (o.seen||(o.seen={}))[e.id]={r:e.room,t:G.t};
+    if(e.prevRoom&&e.prevRoom!==e.room) mem(o,{k:'move',p:e.id,f:e.prevRoom,r:e.room,b});
+    if(e.blood) mem(o,{k:'blood',p:e.id,b});
+    if(e.item&&WEAP[e.item.w].vis) mem(o,{k:'carry',p:e.id,w:e.item.w,b});
+    if(e.busyKind==='attack'&&e.atkW&&!isMate(o.id,e.id)){ mem(o,{k:'attack',a:e.id,v:e.target,w:e.atkW,b}); wantReport(o,'습격 목격'); }
+    if(e.busyKind==='free'&&o.id!==e.target&&!isMate(o.id,e.id)){ const v=e.target; e.busy=0; e.busyKind=null; e.busyDone=null; mem(o,{k:'free',a:e.id,v,b}); bump(o,e.id,'g',8); wantReport(o,'체포된 사람을 풀어주려는 장면 목격');
+     specNote(`${J(e.name,'이','가')} ${E(v).name}을(를) 풀어주려다 ${o.name}에게 들켰다.`); if(e.isPlayer&&!e.bot) UI.toast(`${o.name}에게 들켰다! 풀어주기를 멈췄다.`,1); if(o.isPlayer&&!o.bot) UI.toast(`${J(e.name,'이','가')} ${E(v).name}을(를) 몰래 풀어주려 하고 있었다!`,1); }
+   } else {
+    const d=G.deaths.find(x=>x.v===e.id); if(!d||d.found||d.a===o.id) continue;
+    if(!d.seen.has(o.id)){ d.seen.add(o.id); if(d.seenT==null) d.seenT=G.t; }
+    if(o.bot) wantReport(o,e.name+'의 시신 발견');
+    else if(!G.seenBody.has(e.id)){ G.seenBody.add(e.id); UI.toast(`${e.name}의 시신을 발견했다! 응접홀 중앙 테이블에서 종을 울려 사람들을 부를 수 있다.`,1); }
+   }
+  }
+ }
+ for(const e of G.ents) e.prevRoom=e.alive?e.room:null;
+}
+
+/* ===================== 행동 ===================== */
+function startBusy(e,n,kind,done){ e.busy=n; e.busyKind=kind; e.busyDone=done; e.path=[]; }
+function finishBusy(e){ const f=e.busyDone; e.busyKind=null; e.busyDone=null; if(f) f(); }
+function pickup(e,sp){ if(sp.n<=0||e.item) return; sp.n--; e.item={w:sp.w,name:sp.name}; witnessCarry(e); if(e.isPlayer&&!e.bot) UI.toast(`${J(sp.name,'을','를')} 챙겼다.`); }
+function pickupFloor(e,f){ G.floor.splice(G.floor.indexOf(f),1); e.item={w:f.w,name:f.name}; witnessCarry(e); if(e.isPlayer&&!e.bot) UI.toast(`${J(f.name,'을','를')} 주웠다.`); }
+function witnessCarry(e){ const b=bk(G.t); for(const o of G.ents) if(o!==e&&o.alive&&o.room===e.room) mem(o,{k:'carry',p:e.id,w:e.item.w,b}); }
+function dropItem(e){ if(!e.item) return; G.floor.push({...e.item,x:e.x,y:e.y+3,room:e.room}); e.item=null; }
+function returnItem(it){ const s=G.spots.find(s=>s.name===it.name); if(s) s.n++; }
+function kill(v,w,a){ v.alive=false; v.busy=0; v.busyKind=null; v.path=[]; v.poisonDie=0;
+ G.deaths.push({v:v.id,r:v.room,t:G.t,w,a:a?a.id:null,found:false,seen:new Set(),seenT:null}); if(v.item) dropItem(v);
+ if(v.isPlayer&&!v.bot) UI.toast('당신은 사망했다… 화면을 끌어 저택을 둘러보며 관전한다.',1); }
+function afterCrime(a,v,w){ const b=bk(G.t), room=a.room;
+ let decoy=null; for(let k=20;k<=40&&!decoy;k+=5){ const pc=a.pos[b-k]; if(pc){const r=Object.keys(pc).find(r=>r!==room); if(r) decoy=r} }
+ if(!decoy) decoy=pick(RIDS.filter(r=>r!==room&&r!=='H'));
+ a.lie={from:b-12,to:b+6,decoy};
+ if(a.bot){ a.A.target=null; a.A.mode='clean'; } }
+function startPoison(a,v){
+ startBusy(a,1,'dose',()=>{ if(!v.alive) return;
+  if(isExt(v)){ a.item=null; afterCrime(a,v,'poison'); G.crimes.push({a:a.id,v:v.id,w:'poison',t:G.t,fail:1,ext:1}); a.extCheck={v:v.id,t:G.t+rint(25,40)}; bump(v,a.id,'atk');
+   if(a.isPlayer&&!a.bot) UI.toast(`${v.name}의 잔에 독을 탔다. 20~40분 뒤 효과가 나타난다.`); specNote(`${J(a.name,'이','가')} ${v.name}의 잔에 독을 탔지만, 몰살자는 마신 척만 했다.`); return; }
+  v.poisonDie=G.t+rint(20,40); v.poisonBy=a.id; a.item=null; afterCrime(a,v,'poison'); G.crimes.push({a:a.id,v:v.id,w:'poison',t:G.t});
+  const b=bk(G.t); for(const o of G.ents) if(o!==a&&o!==v&&o.alive&&o.room===a.room&&!isMate(o.id,a.id)&&Math.random()<.4){ mem(o,{k:'attack',a:a.id,v:v.id,w:'poison',b}); wantReport(o,'독을 타는 장면 목격'); }
+  if(a.isPlayer&&!a.bot) UI.toast(`${v.name}의 잔에 독을 탔다. 20~40분 뒤 효과가 나타난다.`); specNote(`${J(a.name,'이','가')} ${v.name}의 잔에 독을 탔다.`); });
+}
+/* 양과 늑대: 습격은 그 자리의 모두를 노린다. 습격자 쪽(공모자 포함) 수가 습격당하는 쪽 수 이상이어야 가능. */
+function attackGroups(a,tgt){
+ const here=G.ents.filter(o=>o!==a&&o.alive&&o.room===a.room), mt=new Set(mates(a.id)), foe=o=>!mt.has(o.id)||o===tgt;
+ const D=here.filter(o=>foe(o)&&!o.arrested), Jl=here.filter(o=>foe(o)&&o.arrested), cand=here.filter(o=>mt.has(o.id)&&o!==tgt);
+ const willing=o=>o.bot&&!o.busy&&!o.arrested&&[...D,...Jl].every(d=>isExt(o)||gain(o,d.id)>=-1);
+ const A=[a,...cand.filter(willing)];
+ return {A,D,J:Jl,N:cand.filter(o=>!A.includes(o)),can:(D.includes(tgt)||Jl.includes(tgt))&&A.length>=D.length};
+}
+const wOf=x=>x.item&&x.item.w!=='poison'?x.item.w:'rope';
+function startAttack(a,v){
+ if(a.item&&a.item.w==='poison') return startPoison(a,v);
+ const gp=attackGroups(a,v); if(!gp.can) return false;
+ const {A}=gp, D=[...gp.D,...gp.J], free=gp.D.includes(v)?[v,...gp.D.filter(d=>d!==v)]:gp.D.slice(), asg=new Map(D.map(d=>[d.id,[]]));
+ const order=[a,...A.filter(x=>x!==a&&x.item),...A.filter(x=>x!==a&&!x.item)];
+ const main=free.length?free:[v]; order.forEach((x,i)=>asg.get((i<main.length?main[i]:main[0]).id).push(x));
+ gp.J.forEach((j,i)=>{ if(!asg.get(j.id).length) asg.get(j.id).push(order[i%order.length]); }); // 체포된 사람도 입을 막는다
+ const dur=Math.max(...order.map(x=>WEAP[wOf(x)].dur));
+ for(const x of A){ x.atkW=wOf(x); startBusy(x,dur,'attack',null); x.target=[...asg].find(([,L])=>L.includes(x))[0]; }
+ for(const d of D) startBusy(d,dur,'victim',null);
+ a.busyDone=()=>resolveAttack(a,A,D,asg);
+ if(A.length>1) specNote(`${A.map(x=>x.name).join(', ')}이(가) 함께 ${D.map(d=>d.name).join(', ')}을(를) 덮쳤다.`);
+ return true;
+}
+function resolveAttack(a,A,D,asg){
+ const room=a.room, b=bk(G.t); let snd=0, gun=false;
+ for(const o of G.ents) if(o.alive&&o.room===room&&!A.includes(o)&&!D.includes(o)) for(const x of A) if(!isMate(o.id,x.id)) bump(o,x.id,'g',10);
+ for(const d of D){ const L=asg.get(d.id); d.busy=0; d.busyKind=null; if(!d.alive||!L.length) continue;
+  if(isExt(d)&&!d.arrested&&A.length===1&&L[0].atkW!=='gun'){ /* 몰살자는 혼자 덤빈 습격자에게는 죽지 않고, 자기 흉기나 빼앗은 흉기로 되받아친다 */
+   const x=L[0], own=d.item&&d.item.w!=='poison', w2=own?d.item.w:x.atkW;
+   if(!own&&x.item&&x.item.w!=='poison'){ if(d.item) dropItem(d); d.item={...x.item}; x.item=null; }
+   mem(d,{k:'attack',a:x.id,v:d.id,w:x.atkW,b}); bump(d,x.id,'atk'); G.crimes.push({a:x.id,v:d.id,w:x.atkW,t:G.t,fail:1,countered:1});
+   const W2=WEAP[w2], ok2=Math.random()<W2.succ*(x.bot&&threat(x,d.id)>=.5?.6:1); snd=Math.max(snd,2,W2.snd); if(w2==='gun') gun=true;
+   for(const o of G.ents) if(o.alive&&o.room===room&&o!==d&&o!==x&&!isMate(o.id,d.id)){ mem(o,{k:'attack',a:d.id,v:x.id,w:w2,b}); bump(o,d.id,'g',8); }
+   if(ok2){ kill(x,w2,d); G.deaths[G.deaths.length-1].as=[d.id]; if(Math.random()<W2.ab) d.blood=1; if(W2.pw&&Math.random()<W2.pw) d.powder=1; if(Math.random()<W2.rs) G.stains.add(room);
+    G.crimes.push({a:d.id,v:x.id,w:w2,t:G.t,counter:1}); specNote(`몰살자 ${J(d.name,'이','가')} ${x.name}의 습격을 되받아쳐 죽였다.`); }
+   else { mem(x,{k:'attack',a:d.id,v:x.id,w:w2,b}); bump(x,d.id,'atk'); specNote(`몰살자 ${J(d.name,'이','가')} ${x.name}의 습격을 되받아쳤지만 ${J(x.name,'은','는')} 살아남았다.`);
+    if(x.isPlayer&&!x.bot) UI.toast(`${J(d.name,'이','가')} ${own?'흉기를 꺼내':'당신의 흉기를 빼앗아'} 되받아쳤다! 간신히 살아남았다.`,1); }
+   if(d.isPlayer&&!d.bot) UI.toast(`${x.name}의 습격을 받았지만 ${own?'흉기로':'흉기를 빼앗아'} 되받아쳤다${ok2?' — 습격자는 쓰러졌다.':'. 습격자는 살아남았다.'}`,1);
+   if(d.bot&&(d.blood||d.powder)) d.A.mode='clean';
+   continue; }
+  let pf=G.tutSure?0:1; if(!G.tutSure) for(const x of L){ const W=WEAP[x.atkW], wary=d.bot?(threat(d,x.id)>=.5?.6:Object.values(d.S).some(o=>o.th>=.5)?.9:1):1; pf*=1-(d.arrested?.97:W.succ*wary); }
+  const main=L[0], w=main.atkW, W=WEAP[w]; if(L.some(x=>x.atkW==='gun')) gun=true;
+  if(Math.random()<1-pf){ kill(d,w,main); G.deaths[G.deaths.length-1].as=L.map(x=>x.id);
+   for(const x of L){ const WW=WEAP[x.atkW]; if(Math.random()<WW.ab) x.blood=1; if(WW.pw&&Math.random()<WW.pw) x.powder=1; }
+   if(Math.random()<W.rs) G.stains.add(room); snd=Math.max(snd,...L.map(x=>WEAP[x.atkW].snd));
+   G.crimes.push({a:main.id,co:L.length>1?L.map(x=>x.id):null,v:d.id,w,t:G.t});
+   specNote(`${L.map(x=>x.name).join(', ')}이(가) ${RN[room]}에서 ${J(d.name,'을','를')} ${W.n}로 살해했다.`);
+  } else { snd=Math.max(snd,2,...L.map(x=>WEAP[x.atkW].fsnd??WEAP[x.atkW].snd));
+   for(const x of L){ mem(d,{k:'attack',a:x.id,v:d.id,w:x.atkW,b}); bump(d,x.id,'atk'); }
+   G.crimes.push({a:main.id,co:L.length>1?L.map(x=>x.id):null,v:d.id,w,t:G.t,fail:1});
+   specNote(`${L.map(x=>x.name).join(', ')}의 습격에서 ${J(d.name,'이','가')} 살아남았다.`);
+   if(d.bot) wantReport(d,'습격당했다는 호소'); else UI.toast(`${L.map(x=>x.name).join(', ')}에게 습격당했다! 간신히 살아남았다.`,1); }
+ }
+ if(gun) G.gunshots.push({r:room,b}); sound(room,snd);
+ const P0=A.find(x=>x.isPlayer&&!x.bot);
+ for(const x of A){ x.busy=0; x.busyKind=null; x.atkW=null; dropItem(x); afterCrime(x,null,null); }
+ if(P0){ const dead=D.filter(d=>!d.alive).map(d=>d.name), live=D.filter(d=>d.alive).map(d=>d.name);
+  UI.toast(`${dead.length?dead.join(', ')+' 쓰러짐. ':''}${live.length?live.join(', ')+' 살아남음! ':''}흉기는 그 자리에 떨어뜨렸다.${P0.blood?' 옷에 피가 튀었다.':''}${P0.powder?' 화약 냄새가 밴다.':''}`,1); }
+}
+/* 체포된 사람 몰래 풀어주기 (6분, 누가 보면 중단) */
+function jail(e){ e.arrested=true; (e.arrIv||(e.arrIv=[])).push({f:G.t,t:null}); }
+function unjail(e){ e.arrested=false; const iv=e.arrIv&&e.arrIv[e.arrIv.length-1]; if(iv&&iv.t==null) iv.t=G.t; }
+/* 체포되어 있던 시각인가 (공개된 사실) */
+const jailedAt=(e,m)=>(e.arrIv||[]).some(x=>x.f<=m&&(x.t==null||x.t>=m));
+function startRelease(x,j){ x.target=j.id; startBusy(x,6,'free',()=>{ if(!j.alive||!j.arrested) return; unjail(j); j.escaped=true; j.path=[]; if(j.bot){ j.A.mode='wander'; j.A.until=0; }
+ G.nFree=(G.nFree||0)+1; specNote(`${J(x.name,'이','가')} ${J(j.name,'을','를')} 몰래 풀어주었다.`); if(x.isPlayer&&!x.bot) UI.toast(`${J(j.name,'을','를')} 풀어주었다.`,1); if(j.isPlayer&&!j.bot) UI.toast(`${J(x.name,'이','가')} 몰래 당신을 풀어주었다!`,1); }); }
+
+/* ===================== 대화 ===================== */
+const canTalk=e=>e.alive&&!e.busy&&!(e.bot&&['report','flee','clean'].includes(e.A.mode));
+function trustOf(s,l){ let t=.35-threat(s,l.id)*.8; if(isMate(s.id,l.id)) t+=.6;
+ if(G.interests.some(i=>i.o===s.id&&i.t===l.id&&i.al>0)) t+=.4;
+ if(s.know.some(k=>k.s===l.id&&(k.k==='neg'||k.k==='dis')&&gain(s,k.o)>0)) t+=.25; return t; }
+function acceptTalk(b,a){ return canTalk(b)&&!G.summon&&threat(b,a.id)<.5&&Math.random()<(b.A&&b.A.target!=null?.5:.8); }
+const knowKey=k=>[k.k,k.s,k.o].join(':');
+function learn(h,k){ if(h.know.some(x=>knowKey(x)===knowKey(k)&&(x.x||!k.x))) return; h.know=h.know.filter(x=>knowKey(x)!==knowKey(k)); h.know.push({...k,t:G.t});
+ if(!h.bot) return;
+ if(k.o===h.id&&(k.k==='neg'||k.k==='dis')){ const o=h.S[k.s]||(h.S[k.s]={g:0,why:'',mot:0,atk:0,th:0}); o.mot=knownMotive(h,k.s); calcThreat(o); }
+ if(k.k==='sus'&&k.o!==h.id&&trustOf(h,E(k.s))>.2){ const o=h.S[k.o]||(h.S[k.o]={g:0,why:'',mot:knownMotive(h,k.o),atk:0,th:0}); o.g=Math.min(8,o.g+1.5); o.why=o.why||(E(k.s).name+'의 말'); calcThreat(o); } }
+function say(s,hear,k){ for(const h of hear) if(h!==s) learn(h,{...k,s:s.id}); }
+function exchange(s,l,hear,sens){ if(!s.bot) return;
+ const others=hear.filter(o=>o!==s&&o!==l), tr=trustOf(s,l), early=G.t<120, inRoom=id=>hear.some(h=>h.id===id);
+ for(const i of G.interests.filter(i=>i.o===s.id)){ if(!E(i.t).alive||i.t===l.id&&i.al<0) continue;
+  if(i.kind==='exterm'){ if(sens&&!inRoom(i.t)&&Math.random()<.15) say(s,hear,{k:'dis',o:i.t}); continue; }
+  if(i.al>0){ if(Math.random()<.8) say(s,hear,{k:'pos',o:i.t,x:1}); continue; }
+  if(!sens||inRoom(i.t)) continue;
+  if((tr>=.6||G.tut&&G.tut.open&&G.tut.open.includes(s.id))&&!others.length) say(s,[s,l],{k:'neg',o:i.t,x:1}); else if(Math.random()<(others.length?(early?.45:.3):.75)) say(s,hear,{k:'dis',o:i.t}); }
+ if(sens) for(const [id,o] of Object.entries(s.S||{})){ const sid=+id; if(sid===l.id||o.th<.35||!E(sid).alive||inRoom(sid)) continue;
+  if(tr>=.6&&!others.length) say(s,[s,l],{k:'sus',o:sid,x:1,why:o.why}); else if(Math.random()<.5) say(s,hear,{k:'dis',o:sid}); } }
+function formPact(a,b,T){ if(G.pacts.some(p=>p.t===T&&p.m.includes(a.id)&&p.m.includes(b.id))) return; G.pacts.push({m:[a.id,b.id],t:T,t0:G.t});
+ learn(a,{k:'pact',s:b.id,o:T,x:1}); learn(b,{k:'pact',s:a.id,o:T,x:1}); specNote(`${a.name}와(과) ${J(b.name,'이','가')} ${E(T).name}에 대해 공모했다.`);
+ for(const x of [a,b]) if(x.bot&&x.A.target==null&&gain(x,T)>0){ x.A.target=T; x.A.huntT=0; } }
+function pactOffer(p,q,T,done){ // p가 q에게 T 공모를 넌지시 제안
+ learn(q,{k:'neg',s:p.id,o:T,x:1});
+ if(q.bot){ const ok=(gain(q,T)>0||isExt(q))&&(G.tut||threat(q,p.id)<.4&&trustOf(q,p)>=.3); if(ok) formPact(p,q,T); done&&done(ok); }
+ else UI.askPact(p,T,ok=>{ if(ok) formPact(p,q,T); done&&done(ok); }); }
+function tryPact(p,q,hear){ if(!p.bot||hear.length>2) return;
+ for(const k of p.know){ if(k.s!==q.id||!(k.k==='neg'||k.k==='dis')) continue; const T=k.o, t=E(T);
+  if(!t.alive||t.arrested||T===p.id||T===q.id||isMate(p.id,q.id)&&G.pacts.some(x=>x.t===T&&x.m.includes(p.id)&&x.m.includes(q.id))) continue;
+  if(gain(p,T)>0||isExt(p)){ if(Math.random()<.7) pactOffer(p,q,T); return; } } }
+function startTalk(a,b,say0){
+ const dur=rint(3,9), tk={a:a.id,b:b.id,t0:G.t,dur,room:a.room,pres:new Set(G.ents.filter(o=>o.alive&&o.room===a.room&&o!==a&&o!==b).map(o=>o.id)),say:say0||null,stop:null,done:false};
+ G.talks.push(tk); startBusy(a,dur,'talk',()=>endTalk(tk,true)); startBusy(b,dur,'talk',null); a.talkCool=b.talkCool=G.t+rint(18,40); a.talkWith=b.id; b.talkWith=a.id;
+ G.nTalk=(G.nTalk||0)+1; specNote(`${a.name}와(과) ${J(b.name,'이','가')} 대화를 시작했다.`); return tk; }
+function interruptTalk(tk,why){ if(tk.done) return; const half=G.t-tk.t0>=tk.dur/2; for(const id of [tk.a,tk.b]){ const x=E(id); if(x.busyKind==='talk'){ x.busy=0; x.busyKind=null; x.busyDone=null; } } endTalk(tk,false,half,why); }
+function endTalk(tk,full,half,why){ if(tk.done) return; tk.done=true; G.talks=G.talks.filter(x=>x!==tk);
+ const a=E(tk.a), b=E(tk.b); a.talkWith=b.talkWith=null; if(b.busyKind==='talk'){ b.busy=0; b.busyKind=null; }
+ const pl=[a,b].find(x=>x.isPlayer&&!x.bot), other=pl===a?b:a, before=pl?pl.know.length:0;
+ if(!a.alive||!b.alive) return;
+ if(!full&&!half){ if(pl) UI.toast(`${other.name}와(과)의 대화가 끊겼다 (${why}). 얻은 것이 없다.`); return; }
+ const hear=G.ents.filter(o=>o.alive&&o.room===a.room), sens=full;
+ exchange(a,b,hear,sens); exchange(b,a,hear,sens);
+ if(tk.say&&pl) playerSay(pl,other,hear,tk.say,sens);
+ if(sens){ tryPact(a,b,hear); tryPact(b,a,hear); }
+ if(pl){ const got=pl.know.slice(before).filter(k=>k.s!==pl.id); UI.talkDone(other,got,full?null:why); } }
+function playerSay(p,l,hear,say0,sens){ const others=hear.filter(o=>o!==p&&o!==l);
+ for(const idx of say0.reveal||[]){ const i=G.interests.filter(i=>i.o===p.id)[idx]; if(!i) continue;
+  if(i.al>0) say(p,hear,{k:'pos',o:i.t,x:1}); else if(sens) say(p,others.length?hear:[p,l],{k:'neg',o:i.t,x:1}); }
+ if(say0.sus!=null) say(p,hear,{k:'sus',o:say0.sus,x:1,why:p.name+'의 말'});
+ if(say0.pact!=null&&sens){ const T=say0.pact; pactOffer(p,l,T,ok=>UI.toast(ok?`${J(l.name,'이','가')} 눈빛으로 동의했다. ${E(T).name}에 대해 공모가 맺어졌다.`:`${J(l.name,'은','는')} 못 알아들은 척했다.`,!ok)); } }
+
+/* ===================== 동행 ===================== */
+/* 제의자가 목적지를 정하고, 받는 사람은 목적지를 모른 채 제의자에 대한 생각만으로 수락 여부를 정한다. */
+const bodyRooms=e=>new Set(G.deaths.filter(d=>d.found||d.seen.has(e.id)).map(d=>d.r));
+const escOf=e=>G.escorts.find(x=>x.lead===e.id||x.fol===e.id);
+function quietRoom(e,w){ const bad=bodyRooms(e), sv=e.seen||{}, occ=r=>Object.keys(sv).filter(p=>{const o=E(+p),s=sv[p];return o.alive&&s.r===r&&G.t-s.t<=12}).length;
+ const c=RIDS.filter(r=>!CORR.includes(r)&&r!==e.room&&r!=='H'&&!bad.has(r)).map(r=>({r,v:DIST[e.room][r]/4+(w?occ(r)*6+exposure(e,r,w,[e])*3:occ(r)*2)+Math.random()*1.5})).sort((a,b)=>a.v-b.v);
+ return c.length?c[0].r:null; }
+function acceptEscort(f,l){ if(!f.alive||f.busy||f.arrested||G.summon||escOf(f)) return false; if(G.tut) return true;
+ if(f.bot&&(['report','flee','clean'].includes(f.A.mode)||(f.A.target!=null&&f.A.target!==l.id))) return false;
+ if(f.bot&&f.A.target===l.id) return Math.random()<.95;
+ let p=.6-threat(f,l.id)*1.3-(G.cases.length?.15:0)+(trustOf(f,l)>.6?.25:0)+(Object.values(f.S).some(o=>o.th>=.5)&&threat(f,l.id)<.1?.15:0);
+ if(f.know.some(k=>k.s===l.id&&k.o===f.id&&(k.k==='neg'||k.k==='dis'))) p-=.5;
+ return Math.random()<p; }
+function startEscort(l,f,dest,purpose){ const x={lead:l.id,fol:f.id,dest,purpose,t0:G.t}; G.escorts.push(x); (G.nEsc||(G.nEsc={}))[purpose]=(G.nEsc[purpose]||0)+1;
+ if(!f.bot){ f.follow=l.id; f.path=[]; UI.toast(`${l.name}을(를) 따라간다. 직접 움직이면 동행을 그만둔다.`); }
+ if(f.bot){ f.path=[]; f.dest=-1; } if(l.bot){ l.path=[]; l.dest=-1; }
+ specNote(`${J(l.name,'이','가')} ${J(f.name,'을','를')} ${RN[dest]}(으)로 데려간다${l.bot?` (속셈: ${{attack:'습격',talk:'은밀한 대화',pact:'공모 제의',safe:'함께 있기'}[purpose]})`:''}.`); return x; }
+function endEscort(x,why){ if(!G.escorts.includes(x)) return; G.escorts=G.escorts.filter(y=>y!==x); const l=E(x.lead), f=E(x.fol);
+ if(!f.bot){ f.follow=null; f.path=[]; if(why) UI.toast(`${l.name}와(과)의 동행이 끝났다${why==='도착'?` — ${RN[x.dest]}`:` (${why})`}.`); }
+ else if(f.alive){ f.path=[]; f.A.until=G.t+rint(4,12); f.A.just=false; }
+ if(!l.bot&&why==='도착') UI.toast(`${J(f.name,'과','와')} 함께 ${RN[x.dest]}에 도착했다.`); }
+function proposeEscort(l,f,purpose){ const dest=quietRoom(l,purpose==='attack'&&l.item?l.item.w:null); if(!dest) return false; l.escCool=G.t+25;
+ if(f.bot){ if(acceptEscort(f,l)){ startEscort(l,f,dest,purpose); return true; } return false; }
+ if(!G.escReq&&!G.talkReq&&!f.busy){ G.escReq={from:l.id,to:f.id,t:G.t,dest,purpose}; UI.talkAsk(null); UI.toast(`${J(l.name,'이','가')} 잠깐 같이 가자고 한다.`); return true; } return false; }
+function escortTick(e){ const x=escOf(e); if(!x) return false; const l=E(x.lead), f=E(x.fol);
+ if(!l.alive||!f.alive||l.arrested||f.arrested||G.summon||G.t-x.t0>45){ endEscort(x,'중단'); return false; }
+ if(e===f){ if(!l.bot&&l.room===x.dest&&f.room===x.dest){ endEscort(x,'도착'); return true; }
+  const done=l.room===x.dest?f.room===x.dest&&nearPx(f,l.x,l.y,TS*2.5):nearPx(f,l.x,l.y,TS*1.4);
+  if(!done){ if(G.t%2===0||!f.path.length) { f.dest=-1; goTo(f,tileOf(l)); } } else f.path=[]; return true; }
+ if(l.room!==x.dest){ if(x.dt==null) x.dt=pick(RTILES[x.dest]); goTo(l,x.dt); return true; }
+ if(f.room!==x.dest){ l.path=[]; if(x.wait==null) x.wait=G.t; if(G.t-x.wait>8) endEscort(x,'놓침'); return true; }
+ if(x.purpose==='attack'){ const gp=attackGroups(l,f);
+  if(l.item&&gp.can&&(l.item.w!=='poison'||gp.D.length===1)){ if(x.ex==null) x.ex=exposure(l,l.room,l.item.w,[...gp.A,...gp.D,...gp.J]);
+   if(x.ex>1.2&&!extEnd(l)&&Math.random()>l.bold*.6){ endEscort(x,'도착'); l.A.holdT=G.t+rint(4,8); return true; } /* 막상 와 보니 옆이 붐빈다 — 그만둔다 */
+   if(nearPx(l,f.x,f.y,TS*1.3)&&!f.busy){ endEscort(x,null); startAttack(l,f); } else goTo(l,tileOf(f)); return true; }
+  if(x.aw==null) x.aw=G.t; if(G.t-x.aw>6) endEscort(x,'도착'); else l.path=[]; return true; }
+ endEscort(x,'도착');
+ if(x.purpose==='talk'||x.purpose==='pact'){ if(f.bot){ if(canTalk(f)&&canTalk(l)) startTalk(l,f); } else if(!G.talkReq){ G.talkReq={from:l.id,to:f.id,t:G.t}; UI.talkAsk(l); l.A.until=G.t+9; l.A.just=false; l.path=[]; } }
+ else { l.A.until=G.t+rint(10,20); if(f.bot) f.A.until=G.t+rint(10,20); }
+ return true; }
+
+/* ===================== 의심·위협 ===================== */
+/* 봇의 판단 근거: 인정된 사실 + 자기 기억. 사실이 자기가 직접 본 것과 이동 시간상 모순되면 그 사실은 버린다. */
+function trFor(e,F){ const own=memData(e), seen={};
+ for(const d of own) if(d.k==='loc') (seen[d.p]||(seen[d.p]=[])).push(d);
+ const keep=F.filter(d=>{ if(d.k!=='loc') return true;
+  if(d.p===e.id) return !e.pos[d.b]||!!e.pos[d.b][d.r];
+  const L=seen[d.p]; return !L||!L.some(x=>x.r!==d.r&&Math.abs(x.b-d.b)<DIST[x.r][d.r]); });
+ return own.concat(keep); }
+const knownMotive=(e,sid)=>G.interests.filter(i=>i.o===sid&&i.t===e.id&&i.mutual).reduce((s,i)=>s+i.de-i.al,0)
+ +(e.know.some(k=>k.s===sid&&k.o===e.id&&k.k==='neg')?4:e.know.some(k=>k.s===sid&&k.o===e.id&&k.k==='dis')?2:0)-(e.know.some(k=>k.s===sid&&k.o===e.id&&k.k==='pos')?2:0)-(isMate(e.id,sid)?6:0);
+/* 위협 = 범인일 가능성(증거) × 0.55 + 나를 노릴 동기(서로 아는 이해관계) × 0.35 + 나를 직접 습격함 */
+function calcThreat(o){ o.th=Math.min(1.5,.55*Math.max(0,Math.min(1,o.g/8))+.35*Math.max(0,Math.min(1,o.mot/6))+(o.atk?1:0)); return o.th; }
+function updateSusp(e){ const F=facts(), TR=G.cases.length?trFor(e,F):[], S={};
+ for(const s of G.ents){ if(s===e) continue; let g=0, why='';
+  for(const c of G.cases){ if(culprit(e,c)||c.v===s.id) continue; const r=scoreCase(c,s.id,TR); if(r.s>g){ g=r.s; why=E(c.v).name+' 사건'; } }
+  const prev=e.S&&e.S[s.id]; if(prev&&prev.g>g&&prev.why==='직접 목격'){ g=prev.g; why=prev.why; }
+  const heard=new Set(e.know.filter(k=>k.k==='sus'&&k.o===s.id).map(k=>k.s)).size; if(heard){ g=Math.min(8,g+1.5*heard); why=why||'들은 말'; }
+  S[s.id]={g,why,mot:knownMotive(e,s.id),atk:prev?prev.atk:0,th:0}; calcThreat(S[s.id]); }
+ e.S=S; }
+function bump(e,sid,field,v){ if(!e.bot) return; const o=e.S[sid]||(e.S[sid]={g:0,why:'',mot:knownMotive(e,sid),atk:0,th:0});
+ if(field==='atk') o.atk=1; else if(v>o.g){ o.g=v; o.why='직접 목격'; } calcThreat(o); }
+const threat=(e,sid)=>e.S&&e.S[sid]?e.S[sid].th:0;
+/* 들킬 위험: 지금 나에게 쏠린 공개 혐의 + 기본 위험. 이미 살인했거나 혐의가 있으면 다음 체포는 2건(−10)이 된다. */
+function catchRisk(e){ const F=facts(); let pub=0; for(const c of G.cases) pub=Math.max(pub,scoreCase(c,e.id,F).s);
+ const again=didKill(e.id)||e.cases.size>0;
+ return {p:Math.min(.95,.4+Math.max(0,Math.min(.35,pub/10))),pen:again?10:6,pub}; }
+/* 인접 공간 노출도: 내가 최근(12분 이내)에 본 사람들의 마지막 위치로 추정. 시끄러운 흉기는 옆방에 들리고(2), 총성은 저택 전체에 들린다(3).
+   조용한 흉기라도 나올 때 옆방·복도 사람에게 '현장에서 나오는 모습'을 들킬 수 있다. */
+function exposure(e,room,w,excl){ const W=WEAP[w], lv=Math.max(W.snd,W.fsnd||0), sv=e.seen||{}; let n=0;
+ for(const pid in sv){ const o=E(+pid), s=sv[pid]; if(!o.alive||excl.includes(o)||isMate(e.id,o.id)) continue; const age=G.t-s.t; if(age>12||s.r===room) continue;
+  const f=(1-age/16)*(o.arrested?.5:1);
+  if(ADJ[room].has(s.r)) n+=(lv>=2?1:.45)*f*(CORR.includes(s.r)?1.2:1); else if(lv>=3) n+=.35*f; }
+ return n; }
+/* 몰살자 종반: 자유로운 사람이 적을수록 과감해진다. 둘 이하면 무조건 사냥한다 (한 명만 처치하면 남은 한 명은 혼자서 할 수 있는 게 없다). */
+const freeOthers=e=>G.ents.filter(o=>o!==e&&o.alive&&!o.arrested);
+const extEnd=e=>isExt(e)&&!e.arrested&&freeOthers(e).length<=2;
+function safeRoom(e,dz){ const cand=RIDS.filter(r=>r!==dz.room&&!CORR.includes(r)); return dz.room!=='H'?'H':cand.sort((a,b)=>DIST[dz.room][b]-DIST[dz.room][a])[0]; }
+
+/* ===================== 봇 AI ===================== */
+function goTo(e,tile){ if(e.dest===tile&&e.path.length) return; const p=bfs(tileOf(e),tile); e.path=p||[]; e.dest=tile; }
+const nearPx=(e,x,y,r)=>Math.hypot(e.x-x,e.y-y)<r;
+const nearSpot=(e,s)=>nearPx(e,s.x*TS+8,s.y*TS+8,TS*1.7);
+function chooseWeapon(e){
+ const acc=JOBS[e.job].acc; let order=['knife','rope','blunt','gun'];
+ if(acc.includes('poison')) order=['poison',...order]; else if(acc.length) order=[acc[0],...order.filter(x=>x!==acc[0])];
+ if(Math.random()<.3) order.reverse();
+ for(const w of order){
+  const opts=[...G.spots.filter(s=>s.t==='w'&&s.w===w&&s.n>0&&(!s.lock||s.lock.includes(e.job))).map(s=>({spot:s,x:s.x*TS+8,y:s.y*TS+8})),...G.floor.filter(f=>f.w===w).map(f=>({fl:f,x:f.x,y:f.y}))];
+  if(opts.length) return opts.sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];
+ } return null; }
+/* 같은 사람을 미워하는 낌새를 보인 사람을 찾아가 단둘이 이야기한다 (공모의 씨앗) */
+function allyFor(e){ for(const k of e.know){ if(k.s===e.id||!(k.k==='neg'||k.k==='dis')) continue; const q=E(k.s), T=E(k.o);
+  if(!q.alive||q.arrested||!T.alive||T.arrested||T===e||k.o===q.id||!(gain(e,k.o)>0||isExt(e))||threat(e,q.id)>=.4) continue;
+  if(G.pacts.some(p=>p.t===k.o&&p.m.includes(e.id)&&p.m.includes(q.id))) continue; return q; } return null; }
+function seekAlly(e){ const A=e.A; if(G.summon||A.target!=null||G.t<(e.allyCool||0)||G.t<e.talkCool) return false;
+ if(A.seek){ const q=E(A.seek.id); if(!q.alive||q.arrested||G.t>A.seek.until){ A.seek=null; e.allyCool=G.t+20; return false; }
+  if(q.room===e.room){ A.seek=null; e.allyCool=G.t+30; const here=G.ents.filter(o=>o.alive&&o.room===e.room);
+   if(here.length===2&&canTalk(q)&&canTalk(e)&&(q.bot?acceptTalk(q,e):false)){ startTalk(e,q); return true; }
+   if(G.t>=(e.escCool||0)&&!escOf(q)&&proposeEscort(e,q,'pact')) return true; return false; }
+  if(!e.path.length||G.t%4===0) goTo(e,tileOf(q)); return true; }
+ if(G.t%5!==e.id%5) return false; const q=allyFor(e); if(!q) return false;
+ A.seek={id:q.id,until:G.t+25}; goTo(e,tileOf(q)); return true; }
+function botTick(e){
+ if(!e.alive||e.arrested||e.busy) return;
+ const A=e.A;
+ if(A.mode==='clean'){
+  if(e.blood||e.powder){ const types=e.powder?['sink']:['sink','wardrobe'];
+   const sp=G.spots.filter(s=>types.includes(s.t)).sort((a,b)=>Math.hypot(a.x*TS-e.x,a.y*TS-e.y)-Math.hypot(b.x*TS-e.x,b.y*TS-e.y))[0];
+   if(nearSpot(e,sp)) startBusy(e,sp.t==='sink'?3:4,'wash',()=>{e.blood=0;if(sp.t==='sink')e.powder=0}); else goTo(e,sp.ax); return; }
+  A.mode='wander'; A.until=0;
+ }
+ if(G.summon){ const hunting=A.target!=null; A.target=null;
+  if(e.item&&e.room!=='H'&&(hunting||didKill(e.id))&&!extEnd(e)) dropItem(e);
+  if(A.hallT==null) A.hallT=pick(HALLT); goTo(e,A.hallT); return; }
+ A.hallT=null;
+ if(A.mode==='report'){ if(nearPx(e,TABLE.x,TABLE.y,TS*2.3)){ A.mode='wander'; startSummon(e.id,A.why); return; } goTo(e,REPT[e.id%REPT.length]); return; }
+ if(escortTick(e)) return;
+ if(A.target==null){
+  const here=G.ents.filter(o=>o!==e&&o.alive&&!o.arrested&&o.room===e.room), dz=here.find(o=>threat(e,o.id)>=.5);
+  if(dz&&here.length===1&&!extEnd(e)){ if(A.mode!=='flee'||!e.path.length){ A.mode='flee'; A.fleeFrom=dz.id; goTo(e,pick(RTILES[safeRoom(e,dz)])); } return; }
+  if(A.mode==='flee'){ if(e.path.length) return; A.mode='wander'; A.until=G.t+rint(4,10); }
+ }
+ if(!A.target&&extEnd(e)&&G.t>=20){ /* 종반의 몰살자: 혼자 있는 쪽, 가까운 쪽부터 */
+  const fo=freeOthers(e), alone=o=>!fo.some(q=>q!==o&&q.room===o.room);
+  const t=fo.sort((a,b)=>(alone(b)-alone(a))||(DIST[e.room][a.room]-DIST[e.room][b.room]))[0]; if(t){ A.target=t.id; A.huntT=0; A.endgame=1; } }
+ if(!A.target&&G.t>=30&&G.t%10===e.id%10){
+  let best=null; const R=catchRisk(e); A.risk=R; const nf=freeOthers(e).length, extK=isExt(e)?Math.max(.15,Math.min(1,(nf-2)/6)):1;
+  for(const s of G.ents){ if(s===e||!s.alive||s.arrested) continue; const g=gain(e,s.id); if(g<=0) continue;
+   const pact=G.pacts.some(p=>p.t===s.id&&p.m.includes(e.id));
+   const desire=(g+(pact?2:0))*e.bold*(1+.8*G.t/END_T), th=(e.moral+Math.max(.1,R.p-(pact?.15:0))*R.pen)*extK; if(desire>th&&(!best||desire>best.d)) best={d:desire,id:s.id}; }
+  if(best){ A.target=best.id; A.huntT=0; for(const p of G.pacts) if(p.t===best.id&&p.m.includes(e.id)) for(const mid of p.m){ const m=E(mid); if(m!==e&&m.bot&&m.alive&&!m.arrested&&m.A.target==null){ m.A.target=best.id; m.A.huntT=0; } } }
+ }
+ if(A.target!=null){ const tg=E(A.target); if(!tg.alive||tg.arrested||(A.huntT>180&&!extEnd(e))){ A.target=null; A.mode='wander'; A.endgame=0; } }
+ if(A.target!=null){
+  A.huntT++;
+  if(!e.item){ const o=chooseWeapon(e); if(!o){A.target=null;return}
+   if(o.spot){ if(nearSpot(e,o.spot)) pickup(e,o.spot); else goTo(e,o.spot.ax); }
+   else { if(nearPx(e,o.x,o.y,TS*1.2)) pickupFloor(e,o.fl); else goTo(e,Math.floor(o.y/TS)*MW+Math.floor(o.x/TS)); }
+   return; }
+  const tg=E(A.target);
+  if(e.room===tg.room){
+   const gp=attackGroups(e,tg), poison=e.item.w==='poison';
+   const extK=e.know.some(k=>k.k==='ext'&&k.o===tg.id), ok=poison?(gp.D.length===1&&!extK):(!(extK&&gp.A.length===1&&e.item.w!=='gun')&&gp.can&&[...gp.D,...gp.J].every(d=>d===tg||isExt(e)||gain(e,d.id)>=-1));
+   if(ok){ if(nearPx(e,tg.x,tg.y,TS*1.3)&&!gp.D.some(d=>d.busy)){
+     const rec=new Set(); for(const o of G.ents) if(o!==e&&!gp.D.includes(o)&&!gp.J.includes(o)&&!gp.A.includes(o)&&o.alive){ const pc=o.pos; for(let k=0;k<=3;k++) if(pc[G.t-k]&&pc[G.t-k][e.room]){ rec.add(o.id); break; } }
+     const eg=extEnd(e);
+     if(!eg&&rec.size&&Math.random()>e.bold*.6){ goTo(e,tileOf(tg)); return; }
+     if(!eg&&G.t<(A.holdT||0)){ goTo(e,tileOf(tg)); return; }
+     const ex=exposure(e,e.room,e.item.w,[...gp.A,...gp.D,...gp.J]); A.exp=ex;
+     if(!eg&&ex>.3&&Math.random()>e.bold*.75/(1+ex*1.3)){ A.holdT=G.t+rint(3,7); /* 옆이 붐빈다 — 조용한 곳으로 데려가거나 기다린다 */
+      if(G.t>=(e.escCool||0)&&!escOf(tg)&&!escOf(e)&&proposeEscort(e,tg,'attack')) return; goTo(e,tileOf(tg)); return; }
+     startAttack(e,tg); return; } goTo(e,tileOf(tg)); return; }
+   if(e.item&&G.t>=(e.escCool||0)&&!escOf(tg)&&!tg.arrested&&Math.random()<(extEnd(e)?.6:.2)&&proposeEscort(e,tg,'attack')) return;
+   if(extEnd(e)){ const fo=freeOthers(e), alt=fo.find(o=>o!==tg&&!fo.some(q=>q!==o&&q.room===o.room)); if(alt&&Math.random()<.3){ A.target=alt.id; } } /* 붙어 다니면 떨어진 쪽으로 */
+   if(!e.path.length) goTo(e,pick(RTILES[e.room])); return;
+  }
+  goTo(e,tileOf(tg)); return;
+ }
+ if(G.opt.release&&!isExt(e)&&G.t%3===e.id%3){ const here=G.ents.filter(o=>o!==e&&o.alive&&o.room===e.room);
+  const j=here.find(o=>o.arrested&&(gain(e,o.id)<=-4||isMate(e.id,o.id)));
+  if(j&&here.length===1&&e.bold>.4){ if(nearPx(e,j.x,j.y,TS*1.3)){ startRelease(e,j); return; } goTo(e,tileOf(j)); return; } }
+ if(seekAlly(e)) return;
+ if(!e.path.length&&G.t>=e.talkCool&&!G.summon&&Math.random()<(G.t<150?.16:.09)){
+  const cand=G.ents.filter(o=>o!==e&&o.alive&&o.room===e.room&&canTalk(o)&&threat(e,o.id)<.5&&!(G.talkReq&&G.talkReq.to===o.id)).sort((x,y)=>threat(e,x.id)-threat(e,y.id))[0];
+  const crowd=G.ents.filter(o=>o.alive&&o.room===e.room).length>2;
+  const pactish=cand&&e.know.some(k=>k.s===cand.id&&(k.k==='neg'||k.k==='dis')&&(gain(e,k.o)>0||isExt(e))&&!isMate(e.id,cand.id));
+  if(cand&&crowd&&G.t>=(e.escCool||0)&&(pactish||Math.random()<.3)){ if(proposeEscort(e,cand,pactish?'pact':'talk')) return; e.talkCool=G.t+15; }
+  else if(cand){ if(cand.bot){ if(acceptTalk(cand,e)){ startTalk(e,cand); return; } e.talkCool=G.t+15; }
+   else if(!G.talkReq){ G.talkReq={from:e.id,to:cand.id,t:G.t}; e.talkCool=G.t+20; UI.talkAsk&&UI.talkAsk(e); } } }
+ if(e.path.length) return;
+ const bad=bodyRooms(e);
+ if(A.just){ A.just=false; A.until=G.t+(bad.has(e.room)?rint(0,2):rint(5,22)); return; }
+ if(G.t<A.until&&!(bad.has(e.room)&&G.t-(A.until-22)>2)) return;
+ const worried=Object.values(e.S).some(o=>o.th>=.5);
+ if(worried&&G.t>=(e.escCool||0)&&Math.random()<.15){ const buddy=G.ents.find(o=>o!==e&&o.alive&&!o.arrested&&o.room===e.room&&threat(e,o.id)<.1&&trustOf(e,o)>.45); if(buddy&&proposeEscort(e,buddy,'safe')) return; }
+ const scared=(G.cases.length>0&&Math.random()<.5)||(worried&&Math.random()<.7);
+ const freeWish=G.opt.release&&G.ents.some(o=>o.arrested&&o.alive&&(gain(e,o.id)<=-4||isMate(e.id,o.id)))&&Math.random()<.3;
+ const okR=RIDS.filter(r=>!CORR.includes(r)&&!bad.has(r));
+ const r=freeWish?'H':scared?(bad.has('H')?pick(okR.length?okR:RIDS):'H'):pick(okR.length?okR:RIDS.filter(r=>!CORR.includes(r)));
+ goTo(e,pick(RTILES[r]));
+}
+function moveBots(dt){
+ for(const e of G.ents){ e.moving=false; if(!e.bot||!e.alive||e.busy||e.arrested||!e.path.length) continue; stepPath(e,dt); } }
+function stepPath(e,dt){ {
+  let step=SPD*dt;
+  while(step>0&&e.path.length){ if(PORT[tileOf(e)]===e.path[0]){ e.x=tcx(e.path[0]); e.y=tcy(e.path[0]); e.path.shift(); if(!e.path.length&&e.bot) e.A.just=true; continue; }
+   const tx=tcx(e.path[0]),ty=tcy(e.path[0]),dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy);
+   if(d<=step){e.x=tx;e.y=ty;step-=d;e.path.shift(); if(!e.path.length&&e.bot) e.A.just=true;}
+   else {e.x+=dx/d*step;e.y+=dy/d*step;e.fx=dx;e.fy=dy;step=0;}
+   e.moving=true; }
+  e.anim+=dt; e.room=roomAt(e.x,e.y)||e.room;
+ }
+}
+
+/* ===================== 시간 진행 ===================== */
+function tick(){
+ G.t++;
+ for(const e of G.ents) if(e.busy>0){ e.busy--; if(e.busy===0) finishBusy(e); }
+ for(const e of G.ents) if(e.extCheck&&G.t>=e.extCheck.t){ const v=E(e.extCheck.v); e.extCheck=null;
+  if(e.alive&&v.alive){ learn(e,{k:'ext',s:e.id,o:v.id,x:1});
+   if(e.bot){ const o=e.S[v.id]||(e.S[v.id]={g:0,why:'',mot:knownMotive(e,v.id),atk:0,th:0}); o.atk=1; o.why='독이 듣지 않음'; calcThreat(o); }
+   else UI.toast(`${J(v.name,'은','는')} 아직 멀쩡하다… 독을 마시지 않았다. 보통 사람이 아니다. 몰살자일지 모른다.`,1); } }
+ for(const e of G.ents) if(e.alive&&e.poisonDie&&G.t>=e.poisonDie){ const by=E(e.poisonBy); kill(e,'poison',by); }
+ for(const e of G.ents) if(e.alive) e.room=roomAt(e.x,e.y)||e.room;
+ if(checkLast()) return;
+ observe();
+ for(const tk of [...G.talks]){ const a=E(tk.a), b=E(tk.b);
+  if(!a.alive||!b.alive) { interruptTalk(tk,'사고'); continue; }
+  if(G.summon) { interruptTalk(tk,'종소리'); continue; }
+  if(tk.stop){ interruptTalk(tk,tk.stop); continue; }
+  for(const o of G.ents) if(o.alive&&o.room===tk.room&&o!==a&&o!==b&&!tk.pres.has(o.id)){ tk.pres.add(o.id); if(Math.random()<.6) interruptTalk(tk,J(o.name,'이','가')+' 들어왔다'); } }
+ if(G.talkReq&&G.t-G.talkReq.t>8){ G.talkReq=null; UI.talkAsk&&UI.talkAsk(null); }
+ if(G.escReq&&G.t-G.escReq.t>8){ G.escReq=null; UI.talkAsk&&UI.talkAsk(null); }
+ if(G.tut&&UI.tutTick) UI.tutTick();
+ for(const e of G.ents) if(e.bot){ if(G.tut&&G.tut.freeze){ if(e.alive&&!e.busy) escortTick(e); continue; } botTick(e); }
+ if(G.t>=END_T) return startGathering(`${clock(END_T)} — 구조대 도착`,true);
+ if(G.summon){ const need=G.ents.filter(e=>e.alive&&!e.arrested);
+  if(need.every(e=>e.room==='H'&&!e.busy)||G.t-G.summon.t0>=G.opt.wait) return startGathering(G.summon.by!=null?`${E(G.summon.by).name}의 호출 — ${G.summon.why}`:G.summon.why,false); }
+}
+
+/* ===================== 모임·추리 ===================== */
+function physical(pres,final){
+ const b=bk(G.t), out=[], docAlive=G.ents.some(e=>e.alive&&e.job==='doctor');
+ const ph=d=>{ if(addClaim('PHYS',d)) out.push(d); };
+ for(const d of G.deaths) if(!d.found&&(final||[...d.seen].some(id=>pres.has(id)))){ d.found=true; d.foundT=d.seenT??G.t;
+  const wound=(d.w==='poison'&&!docAlive)?'원인 불명':WEAP[d.w].wound;
+  const doc=G.ents.some(e=>e.alive&&e.job==='doctor'&&pres.has(e.id)), err=doc?15:45, mid=d.t+rint(doc?-5:-15,doc?5:15);
+  G.cases.push({id:G.cases.length,v:d.v,r:d.r,foundT:d.foundT,wound,acc:null,score:-99,g:G.gCount,doc,e0:Math.max(0,mid-err),e1:mid+err}); ph({k:'death',v:d.v,r:d.r,b:bk(d.foundT),wound}); }
+ for(const r of G.stains){ const sn=G.stainSeen[r]; if(final||(sn&&[...sn].some(id=>pres.has(id)&&!G.deaths.some(d=>d.r===r&&d.a===id)))) ph({k:'stain',r}); }
+ for(const g of G.gunshots) ph({k:'gunshot',r:g.r,b:g.b});
+ for(const e of G.ents) if(e.alive){ if(pres.has(e.id)){ ph({k:'pres',p:e.id,b}); if(e.blood) ph({k:'blood',p:e.id,b}); if(e.powder) ph({k:'powder',p:e.id,b}); if(e.item) ph({k:'carry',p:e.id,w:e.item.w,b}); } else ph({k:'absent',p:e.id,b}); }
+ return out;
+}
+function startGathering(reason,final){
+ G.summon=null; G.gCount++; G.phase='gather';
+ if(final){ for(const e of G.ents) if(e.busy){ e.busy=0; finishBusy(e); }
+  let i=0,j=0; for(const e of G.ents) if(e.alive){ place(e,e.arrested?JAIL[j++%JAIL.length]:SEATS[i++%SEATS.length]); e.dest=-1; } }
+ const pres=new Set(G.ents.filter(e=>e.alive&&e.room==='H').map(e=>e.id));
+ for(const e of G.ents) if(e.bot){ if(e.A.mode==='report') e.A.mode='wander'; e.A.until=G.t+rint(0,8); e.A.hallT=null; }
+ const newPhys=physical(pres,final);
+ G.gather={reason,newPhys,step:'phys',final,pres,props:[],pv:{},newFacts:[],verdict:[]};
+ const p=P();
+ if(HEAD) autoGather(); else if(G.spec) specGather(); else if(p.alive&&!pres.has(p.id)) autoGather(true); else UI.openGather();
+}
+function prim(pc){ let br=null,bc=-1; for(const r in pc) if(pc[r]>bc){bc=pc[r];br=r} return br; }
+function selfClaims(e,b,out){ const pc=e.pos[b]; if(!pc) return; for(const r in pc) out.push({k:'loc',p:e.id,r,b});
+ const pv=e.pos[b-1]; if(pv){ const a=Object.keys(pv)[0], c=Object.keys(pc)[0]; if(a&&c&&a!==c) out.push({k:'move',p:e.id,f:a,r:c,b}); } }
+function hideFor(e,d){ const s=d.p??d.a; if(s===undefined) return false;
+ if(gain(e,s)<=-2||isMate(e.id,s)){ if(d.k==='loc') return G.deaths.some(x=>x.found&&x.r===d.r&&Math.abs(x.t-d.b)<=25); return d.k!=='sound'; } return false; }
+function botTestimony(e){
+ const out=[], b0=bk(G.lastGT), b1=bk(G.t);
+ for(let b=b0;b<=b1;b++){ if(e.lie&&b>=e.lie.from&&b<=e.lie.to){ if(e.pos[b]) out.push({k:'loc',p:e.id,r:e.lie.decoy,b}); } else selfClaims(e,b,out); }
+ for(const m of e.mem.values()){ if(m.t<G.lastGT||hideFor(e,m.d)) continue; out.push(m.d); }
+ for(const c of G.cases){ if(G.tut) break; if(c.g!==G.gCount) continue; const d=G.deaths.find(x=>x.v===c.v);
+  const others=G.ents.filter(s=>s.alive&&s!==e);
+  if(d.a===e.id){ if(Math.random()<1-e.h+.2&&others.length){ const s=others.sort((x,y)=>gain(e,y.id)-gain(e,x.id))[0]; for(let b=d.t-3;b<=d.t+1;b++) out.push({k:'loc',p:s.id,r:c.r,b}); } }
+  else if(e.h<.4&&Math.random()<.5){ const s=others.filter(s=>gain(e,s.id)>=2)[0]; if(s){ const m=Math.round((c.e0+c.e1)/2); for(let b=m-2;b<=m+2;b++) out.push({k:'loc',p:s.id,r:c.r,b}); } }
+ }
+ if(G.tut&&G.tut.testi&&G.tut.testi[e.id]) return G.tut.testi[e.id](out,e);
+ return out;
+}
+function collectTestimony(playerList){
+ const before=new Set(facts().map(keyOf));
+ for(const e of G.ents){ if(!e.alive||!G.gather.pres.has(e.id)) continue; const list=e.bot?botTestimony(e):(playerList||[]); for(const d of list) addClaim(e.id,d); }
+ return facts().filter(d=>!before.has(keyOf(d)));
+}
+/* 범행 추정 시간대: 마지막 생존 확인 ~ 처음 발견, 사망 추정(검안)과 겹치는 부분. 총성·큰 소리가 사실이면 그 시각으로 좁힌다. */
+function caseWin(c,TR){
+ let last=0; for(const d of TR) if((d.k==='loc'||d.k==='pres'||d.k==='blood'||d.k==='carry'||d.k==='move')&&d.p===c.v&&d.b<=c.foundT&&d.b>last) last=d.b;
+ let start=Math.max(last,c.e0), end=Math.min(c.foundT,c.e1), src=c.doc?'의사 검안':'시신 상태로 짐작';
+ if(start>end){ start=last; end=c.foundT; src='마지막 생존 확인~발견'; }
+ if(c.wound==='총상'){ const g=TR.find(d=>d.k==='gunshot'&&d.r===c.r&&d.b>=last-1&&d.b<=c.foundT); if(g){ start=end=g.b; src='총성'; } }
+ else if(c.wound==='타박상'||c.wound==='자상'||c.wound==='교살흔'){ const so=TR.find(d=>d.k==='sound'&&d.r===c.r&&d.l>=2&&d.b>=start&&d.b<=end); if(so){ start=Math.max(start,so.b-2); end=Math.min(end,so.b+1); src='큰 소리'; } }
+ return {start,end,last,src};
+}
+let SELFC={n:-1,m:null};
+function selfOf(p){ if(SELFC.n!==G.claims.size||SELFC.g!==G){ const m={}; for(const c of G.claims.values()){ const d=c.d; if(d.k==='loc'&&c.sp.has(d.p)) (m[d.p]||(m[d.p]=[])).push(d); } SELFC={n:G.claims.size,m,g:G}; } return SELFC.m[p]||[]; }
+function scoreCase(c,sid,TR){
+ const parts=[]; let s=0; const add=(v,t)=>{ if(v){ s+=v; parts.push((v>0?'+':'')+v+' '+t); } };
+ const W=caseWin(c,TR), start=W.start, end=W.end, w=W2K[c.wound], who=E(sid);
+ { const a=(!w||w==='poison')?Math.max(0,start-40):start, z=w==='poison'?Math.max(a,end-20):end; let all=true; for(let m=a;m<=z;m++) if(!jailedAt(who,m)){ all=false; break; }
+  if(all&&who.arrIv&&who.arrIv.length) return {s:-99,parts:['범행 시간대 내내 체포되어 있었음'],start,end,src:W.src,impossible:true}; }
+ const mine=TR.filter(d=>d.p===sid||d.a===sid);
+ const atk=TR.filter(d=>d.k==='attack'&&d.v===c.v);
+ if(atk.some(d=>d.a===sid)) add(10,'범행 목격'); else if(atk.length) add(-5,'다른 사람의 범행이 목격됨');
+ const locs=mine.filter(d=>(d.k==='loc'||d.k==='pres')&&d.p===sid&&d.b>=start-45&&d.b<=end+45&&!jailedAt(who,d.b)).map(d=>({r:d.k==='pres'?'H':d.r,b:d.b}));
+ if(!w||w==='poison'){
+  const s0=Math.max(0,start-40), e0=w==='poison'?Math.max(s0,end-20):end;
+  const vl=new Set(TR.filter(d=>d.k==='loc'&&d.p===c.v&&d.b>=s0-2&&d.b<=e0+2).map(d=>d.r+':'+d.b));
+  const co=locs.some(d=>d.b>=s0&&d.b<=e0&&[-2,-1,0,1,2].some(k=>vl.has(d.r+':'+(d.b+k))));
+  add(co?3:0,'독이 들어갔을 시간대에 피해자와 함께 있었음');
+ } else {
+  const at=locs.some(d=>d.r===c.r&&d.b>=start-1&&d.b<=end+1);
+  const left=mine.some(d=>d.k==='move'&&d.p===sid&&d.f===c.r&&d.b>=start&&d.b<=end+5);
+  if(at) add(3,'범행 시간대에 현장에 있었음');
+  else if(left) add(3,'범행 시간대에 현장에서 나오는 것이 목격됨');
+  else {
+   const L=end-start+1, poss=new Uint8Array(L).fill(1); for(let m=start;m<=end;m++) if(jailedAt(who,m)) poss[m-start]=0;
+   for(const d of locs){ const dd=DIST[d.r][c.r]; for(let m=Math.max(start,d.b-dd+1);m<=Math.min(end,d.b+dd-1);m++) poss[m-start]=0; }
+   let n=0; for(const x of poss) n+=x;
+   if(n===0) add(-6,'완전한 알리바이 (현장에 갈 수 없었음)');
+   else if((who.arrIv||[]).length&&[...Array(L).keys()].some(i=>jailedAt(who,start+i))) parts.push(`(시간대 중 체포되어 있던 ${[...Array(L).keys()].filter(i=>jailedAt(who,start+i)).length}분은 제외)`);
+   else { if(locs.some(d=>d.b>=start-3&&d.b<=end+3&&DIST[d.r][c.r]<=2)) add(1,'범행 시간대에 현장 근처');
+    const f=1-n/L; if(f>0) add(-Math.round(4*f),`부분 알리바이 (${L}분 중 ${L-n}분 배제)`); }
+  }
+ }
+ const sc=selfOf(sid).filter(d=>d.b>=start-30&&d.b<=end+30);
+ if(sc.some(x=>locs.some(d=>d.r!==x.r&&Math.abs(d.b-x.b)<DIST[d.r][x.r]))) add(2,'본인 진술이 확인된 사실과 모순');
+ if((w==='knife'||w==='blunt'||w==='gun')&&mine.some(d=>d.k==='blood'&&d.b>=start)) add(3,'옷에 핏자국');
+ if(w==='gun'&&mine.some(d=>d.k==='powder'&&d.b>=start)) add(4,'화약 흔적');
+ if(w&&mine.some(d=>d.k==='carry'&&d.w===w&&d.b>=start-60&&d.b<=end+10)) add(2,WEAP[w].n+' 소지');
+ if(w&&JOBS[E(sid).job].acc.includes(w)) add(1,'직업상 '+WEAP[w].n+' 접근');
+ if(mine.some(d=>d.k==='absent'&&d.b>=start&&d.b<=end+60)) add(2,'호출에 응하지 않음');
+ return {s,parts,start,end,src:W.src};
+}
+const culprit=(e,c)=>G.deaths.some(d=>d.v===c.v&&(d.a===e.id||(d.as&&d.as.includes(e.id))));
+function addProp(props,c,s,by,F){ let p=props.find(p=>p.c===c.id&&p.s===s); if(!p){ const r=scoreCase(c,s,F); p={id:props.length,c:c.id,s,by:[],score:r.s,parts:r.parts}; props.push(p); } if(!p.by.includes(by)) p.by.push(by); return p; }
+function botProposals(){
+ if(G.tut&&G.tut.props){ const r=G.tut.props(); if(r) return r; }
+ const F=facts(), props=[];
+ for(const c of G.cases) for(const e of G.ents){ if(!e.bot||!e.alive||!G.gather.pres.has(e.id)) continue;
+  const TR=(e._tr&&e._trg===G.gCount&&e._trn===F.length)?e._tr:(e._tr=trFor(e,F),e._trg=G.gCount,e._trn=F.length,e._tr), cul=culprit(e,c); let best=null;
+  for(const s of G.ents){ if(s===e||!s.alive||(c.acc===s.id&&s.arrested)||isMate(e.id,s.id)) continue;
+   const pr0=scoreCase(c,s.id,F); if(pr0.impossible) continue; const pub=pr0.s; if(pub<=(c.acc===s.id?-99:c.score)) continue;
+   const bel=cul?pub:scoreCase(c,s.id,TR).s, g=gain(e,s.id);
+   const th=threat(e,s.id), val=e.h*bel+(1-e.h)*g*1.2+(cul?pub:0)+2*th;
+   const ok=pub>=3||(e.h<.5&&pub>=1&&g>=2)||(bel>=6&&pub>=2)||(cul&&pub>=2)||(th>=.8&&pub>=1);
+   if(ok&&(!best||val>best.val)) best={val,s:s.id}; }
+  if(best&&(cul||voteVal(e,c,best.s,F)>0)) addProp(props,c,best.s,e.id,F);
+ }
+ return props;
+}
+function voteVal(e,c,s,F){ const bel=scoreCase(c,s,trFor(e,F)).s, g=gain(e,s); return e.h*(bel-3)+(1-e.h)*g*.8+1.2*threat(e,s)-(isMate(e.id,s)?8:0); }
+function botVote(e,p,F){ if(e.id===p.s) return false; if(G.tut&&G.tut.vote){ const v=G.tut.vote(e,p); if(v!=null) return v; } if(p.by.includes(e.id)) return true; const c=G.cases[p.c]; if(culprit(e,c)) return !isMate(e.id,p.s); return voteVal(e,c,p.s,F)>0; }
+function arrest(sid,c,score,log){
+ if(c.acc!==null&&c.acc!==sid){ const o=E(c.acc); o.cases.delete(c.id); if(!o.cases.size&&o.arrested){ unjail(o); log.push(`${J(o.name,'은','는')} ${E(c.v).name} 사건 혐의를 벗고 석방되었다.`); } }
+ c.acc=sid; c.score=score; const s=E(sid); s.cases.add(c.id);
+ if(s.arrested) return;
+ if(s.bot&&s.item&&s.item.w!=='poison'&&didKill(sid)&&Math.random()<.5){
+  log.push(`${J(s.name,'이','가')} ${J(s.item.name,'을','를')} 휘두르며 저항했다!`);
+  if(Math.random()<.35){ const vs=G.ents.filter(e=>e.alive&&!e.arrested&&e.id!==sid); if(vs.length){ const v=pick(vs), w=s.item.w;
+   kill(v,w,s); const d=G.deaths[G.deaths.length-1]; d.found=true; d.foundT=G.t; G.crimes.push({a:sid,v:v.id,w,t:G.t});
+   const nc={id:G.cases.length,v:v.id,r:'H',foundT:G.t,wound:WEAP[w].wound,acc:sid,score:99,doc:true,e0:G.t-1,e1:G.t}; G.cases.push(nc); s.cases.add(nc.id);
+   addClaim('PHYS',{k:'attack',a:sid,v:v.id,w,b:bk(G.t)}); addClaim('PHYS',{k:'death',v:v.id,r:'H',b:bk(G.t),wound:nc.wound});
+   log.push(`난투 끝에 ${J(v.name,'이','가')} 목숨을 잃었다. 모두가 그 장면을 보았다.`); } }
+ }
+ jail(s); if(s.item){ returnItem(s.item); s.item=null; } s.path=[]; s.busy=0; if(s.bot){s.A.target=null;s.A.mode='wander'}
+ place(s,JAIL[[...G.ents].filter(e=>e.arrested).length%JAIL.length]);
+}
+function resolve(props,pv){
+ const log=[], F=facts();
+ for(const c of G.cases){
+  const list=props.filter(p=>p.c===c.id).sort((a,b)=>b.score-a.score);
+  for(const p of list){ const s=E(p.s); if(!s.alive||(c.acc===p.s&&s.arrested)||(c.acc!==p.s&&p.score<=c.score)) continue;
+   const voters=G.ents.filter(e=>e.alive&&!e.arrested&&e.id!==p.s&&G.gather.pres.has(e.id)); let yes=0,no=0;
+   for(const v of voters) ((v.bot?botVote(v,p,F):!!pv[p.id])?yes++:no++);
+   p.yes=yes; p.no=no;
+   if(yes>voters.length/2){ log.push(`✔ ${E(c.v).name} 사건 — ${J(s.name,'을','를')} 범인으로 지목, 제압했다. (찬성 ${yes} : 반대 ${no}, 개연성 ${p.score})`); arrest(p.s,c,p.score,log); break; }
+   else log.push(`✘ ${E(c.v).name} 사건 — ${s.name} 지목안 기각 (찬성 ${yes} : 반대 ${no})`);
+  }
+ }
+ return log;
+}
+function autoGather(absent){ collectTestimony(null); const props=botProposals(); const log=resolve(props,{}); G.log.push(...log);
+ if(absent){ UI.toast(`응접홀에서 회의가 열렸다. 당신은 참석하지 못했다. (${G.gather.reason})`,1); for(const l of log.filter(l=>!l.startsWith('✘'))) UI.toast(l,1); }
+ endGathering(); }
+function specGather(){ const g=G.gather; g.newFacts=collectTestimony(null); g.props=botProposals(); const F=facts();
+ g.votes={}; for(const p of g.props){ g.votes[p.id]=G.ents.filter(e=>e.alive&&!e.arrested&&e.id!==p.s&&g.pres.has(e.id)).map(e=>({id:e.id,y:botVote(e,p,F)})); }
+ g.verdict=resolve(g.props,{}); g.step='spec';
+ if(G.opt.stopMeet) UI.openSpecMeet(); else { for(const l of g.verdict.filter(l=>!l.startsWith('✘'))) UI.toast(l,1); G.log.push(...g.verdict); endGathering(); } }
+function endGathering(){ G.lastGT=G.t; G.gather=null; G.acc=0;
+ for(const e of G.ents) if(e.bot&&e.alive) updateSusp(e);
+ if(G.t<END_T&&checkLast()) return;
+ if(G.t>=END_T){ G.over=true; G.phase='over'; if(!HEAD) UI.openResult(); } else G.phase='play'; }
+/* 최후의 1인: 자유로운(사망·체포 아님) 사람이 1명 이하가 되면 즉시 종료. 그 1인이 체포된 사람들의 처우를 정한다. */
+function checkLast(){ if(G.over||G.lastOne) return false; const free=G.ents.filter(e=>e.alive&&!e.arrested); if(free.length>1) return false;
+ const s=free[0]||null, jailed=G.ents.filter(e=>e.alive&&e.arrested);
+ G.lastOne={by:s?s.id:null,dec:{}}; G.phase='lastone'; for(const e of G.ents){ e.busy=0; e.busyKind=null; e.busyDone=null; e.path=[]; }
+ if(!s||!jailed.length){ finishLast({}); return true; }
+ if(s.bot){ const dec={}; for(const j of jailed){ const its=G.interests.filter(i=>i.o===s.id&&i.t===j.id), v=k=>its.reduce((a,i)=>a+(k==='free'?i.al:k==='kill'&&i.kb!=null?i.kb:i.de),0);
+  dec[j.id]=['keep','free','kill'].reduce((b,k)=>v(k)>v(b)?k:b,'keep'); } finishLast(dec); }
+ else UI.openLastOne(s,jailed);
+ return true; }
+function finishLast(dec){ const s=G.lastOne.by!=null?E(G.lastOne.by):null; G.lastOne.dec=dec;
+ for(const id in dec){ const j=E(+id);
+  if(dec[id]==='free'){ unjail(j); }
+  else if(dec[id]==='kill'&&s){ unjail(j); kill(j,'knife',s); G.deaths[G.deaths.length-1].found=true; G.crimes.push({a:s.id,v:j.id,w:'exec',t:G.t}); } }
+ G.t=END_T; G.over=true; G.phase='over'; if(!HEAD) UI.openResult(); }
+function results(){
+ return G.ents.map(e=>{ let base=0,st='생존';
+  if(!e.alive){base=-10;st='사망'} else if(e.arrested){ base=e.cases.size>=2?-10:-6; st=`체포 (${e.cases.size}건)`; }
+  const my=new Set([e.id,...mates(e.id)]);
+  const its=G.interests.filter(i=>i.o===e.id).map(i=>{const t=E(i.t),ts=t.alive&&!t.arrested; let v=ts?i.al:i.de, kb=false;
+   if(!ts&&!t.alive&&i.kb!=null){ const d=G.deaths.find(d=>d.v===t.id); if(d&&[d.a,...(d.as||[])].some(k=>my.has(k))){ v=i.kb; kb=true; } } return{i,ts,v,kb}});
+  const fixed=!e.alive||(e.arrested&&e.cases.size>=2), raw=base+its.reduce((s,x)=>s+x.v,0);
+  return {e,st,base,its,fixed,total:fixed?-10:Math.max(-10,raw),floored:!fixed&&raw<-10}; }).sort((a,b)=>b.total-a.total);
+}
+
+/* ===================== 헤드리스 테스트용 ===================== */
+if(HEAD){ globalThis.MM={get pacts(){return G.pacts},jailedAt,attackGroups,startAttack,get DIST(){return DIST},dbg:()=>({MW,MH,ROOM,WALK,SPOTS,SEATS,JAIL,REPT,HALLT,PORT,RTILES,ADJ}),scoreCase,threat,newGame,get G(){return G},tick,moveBots,results,facts,
+ run(o){ newGame(o); let n=0; while(!G.over&&n<2000){ for(let k=0;k<5;k++) moveBots(.1); tick(); n++; } return G; }};
+}
+
+/* ===================== UI ===================== */
+const UI={escAsk(){},toast(){},memNote(){},openGather(){},openResult(){},openLastOne(){},openSpecMeet(){},askPact(p,T,cb){cb(false)},talkDone(){},talkAsk(){}};
+if(!HEAD){
+ const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+ const $=id=>document.getElementById(id), pn=$('pn'), pc=$('pc');
+ let Z=3, dpr=1, camX=0, camY=0;
+ function resize(){ dpr=Math.min(window.devicePixelRatio||1,3); cv.width=Math.floor(innerWidth*dpr); cv.height=Math.floor(innerHeight*dpr);
+  Z=Math.max(2,Math.floor(Math.min(cv.height/(13*TS),cv.width/(17*TS)))); ctx.imageSmoothingEnabled=false; }
+ addEventListener('resize',resize); resize();
+ /* ---- 정적 맵 그리기 ---- */
+ const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+ const hsh=(x,y)=>((x*73856093)^(y*19349663))>>>0;
+ let MAP=null, FOG={}, RC={};
+ UI.buildArt=function(){ MAP=mk(MW*TS,MH*TS); const x=MAP.getContext('2d');
+  RC={}; for(const [id,rx,ry,rw,rh] of RECTS) if(!RC[id]) RC[id]={x:rx*TS,y:ry*TS,w:rw*TS,h:rh*TS};
+  const HR=RECTS.find(r=>r[0]==='H'), GR=RECTS.find(r=>r[0]==='G'), gmid=GR?GR[1]+Math.floor(GR[3]/2):-99;
+  const R=(c,a,b,w,h)=>{x.fillStyle=c;x.fillRect(a,b,w,h)};
+  const FL={K:['#c9c1aa','#aba38b'],B:['#aac6ca','#8fabb1'],D:['#7b4a30'],L:['#5a3d26'],S:['#6e2f37'],C:['#6b5440'],E:['#634e42'],T:['#57524a'],H:['#7a2a2e'],G:['#4d6a3f'],'1':['#5b4b6b'],'2':['#4b5b6b'],'3':['#6b5b4b'],'4':['#4b6b5b'],'5':['#5b4b6b'],'6':['#4b5b6b'],'7':['#6b5b4b'],'8':['#4b6b5b'],M:['#4a3a2a'],U:['#5e4a3c'],A:['#6a5a4a'],O:['#3a4a5e'],V:['#aac6ca','#8fabb1'],W:['#5a3a4a'],N:['#5a2a3a'],'9':['#5b4b6b'],R:['#4b5b6b'],X:['#5a4a36'],P:['#4a4458'],Q:['#2f5a3e'],Z:['#5e4a3c'],Y:['#aac6ca','#8fabb1']};
+  for(let ty=0;ty<MH;ty++) for(let tx=0;tx<MW;tx++){ const i=ty*MW+tx, r=ROOM[i], px=tx*TS, py=ty*TS, h=hsh(tx,ty);
+   if(r===null){ const below=ty+1<MH&&ROOM[i+MW]!==null;
+    R('#17121c',px,py,TS,TS);
+    if(below){ R('#4a3a46',px,py+3,TS,13); R('#5f4c58',px,py+3,TS,1); R('#3a2d38',px,py+8,TS,1); R('#3a2d38',px,py+13,TS,1); R('#3a2d38',px+((ty%2)?4:11),py+3,1,5); R('#3a2d38',px+((ty%2)?11:4),py+9,1,4); R('#2a2029',px,py+15,TS,1); }
+    else { R('#221a27',px+1,py+1,TS-2,TS-2); }
+    continue; }
+   const f=FL[r]||['#5b4b6b'];
+   if(r==='K'||r==='B'||r==='V'){ R(((tx+ty)%2)?f[0]:f[1],px,py,TS,TS); R('#00000018',px,py+15,TS,1); }
+   else if(r==='T'){ R(f[0],px,py,TS,TS); for(let k=0;k<5;k++){const q=hsh(tx*7+k,ty*3+k);R(q%2?'#4a463f':'#625d54',px+q%15,py+(q>>4)%15,2,1)} R('#3e3a34',px,py,TS,1);R('#3e3a34',px,py,1,TS); }
+   else if(r==='G'){ if(Math.abs(tx-gmid)<=1){R('#8a8270',px,py,TS,TS);R('#6f6858',px+(h%8),py+((h>>3)%8)+4,5,1);R('#6f6858',px,py+15,TS,1)} else {R(f[0],px,py,TS,TS); for(let k=0;k<6;k++){const q=hsh(tx+k*5,ty+k*11);R(q%3?'#5f8a4a':'#3f5a33',px+q%15,py+(q>>5)%14,1,2)}} }
+   else if(r==='H'){ const X0=HR[1],X1=HR[1]+HR[3]-1,Y0=HR[2],Y1=HR[2]+HR[4]-1, edge=tx===X0||tx===X1||ty===Y0||ty===Y1; R(edge?'#4e1a1e':f[0],px,py,TS,TS);
+    if(!edge&&tx>=X0&&tx<=X1&&ty>=Y0&&ty<=Y1){ R('#8a3438',px+2,py+2,2,2); R('#8a3438',px+10,py+10,2,2); if(tx===X0+1) R('#c9a24e',px,py,1,TS); if(tx===X1-1) R('#c9a24e',px+15,py,1,TS); if(ty===Y0+1) R('#c9a24e',px,py,TS,1); if(ty===Y1-1) R('#c9a24e',px,py+15,TS,1); } }
+   else if(r==='S'||r==='N'||r==='W'||r==='O'||/^[1-8]$/.test(r)){ R(f[0],px,py,TS,TS); R('#ffffff10',px+(h%3)*5,py+((h>>2)%3)*5,3,3); }
+   else { R(f[0],px,py,TS,TS); for(let k=0;k<4;k++) R('#00000030',px,py+k*4+3,TS,1); R('#00000040',px+((ty*5+tx*3)%4)*4,py,1,TS); R('#ffffff0d',px,py,TS,1); }
+   const isDoor=DOORS.some(d=>d[1]===tx&&d[2]===ty); if(isDoor){ R('#2a1c14',px,py,TS,2); R('#2a1c14',px,py+14,TS,2); R('#3a2a1c',px,py,2,TS); R('#3a2a1c',px+14,py,2,TS); }
+  }
+  for(const [t,fx,fy,w,h] of FURN){ const px=fx*TS,py=fy*TS,W=w*TS,H=h*TS;
+   R('#00000040',px+2,py+H-1,W,3);
+   if(t==='counter'){ R('#5a3c28',px,py,W,H); R('#9a8a74',px,py,W,6); R('#7a6a56',px,py+6,W,1); R('#bcc6cc',2*TS+2,py+1,12,5); R('#6f8a96',2*TS+4,py+2,8,3); R('#222',4*TS+1,py+1,14,5); R('#c33',4*TS+3,py+2,3,2); R('#c33',4*TS+10,py+2,3,2); R('#3a2a1c',6*TS+2,py+1,12,4); }
+   else if(t==='table'){ R('#4a2a18',px,py,W,H); R('#e2d8c4',px+1,py+1,W-2,H-3); R('#c9bfa9',px+1,py+H-3,W-2,1); for(let k=0;k<4;k++) R('#f4f0e8',px+8+k*22,py+6,6,6); }
+   else if(t==='shelf'){ R('#3e2614',px,py,W,H); const cols=['#8a2e3c','#2f4f8a','#3f7a4a','#c09a4a','#6a5a9a'];
+    if(w>1){ for(let k=0;k<W-2;k+=3) R(cols[hsh(k,fy)%5],px+1+k,py+2,2,10); } else { for(let k=0;k<H-2;k+=4) R(cols[hsh(fx,k)%5],px+3,py+1+k,10,3); } }
+   else if(t==='desk'){ R('#3e2616',px,py,W,H); R('#6a4428',px,py,W,H-4); R('#e8e0cc',px+6,py+3,8,6); }
+   else if(t==='case'){ R('#2a2a30',px,py,W,H); R('#8fb0c055',px+1,py+1,W-2,H-3); }
+   else if(t==='tub'){ R('#d8dee2',px,py,W,H); R('#8fc0d0',px+3,py+3,W-6,H-7); }
+   else if(t==='basin'){ R('#d8dee2',px+1,py+2,14,11); R('#8fc0d0',px+4,py+4,8,5); }
+   else if(t==='sofa'){ R('#2e1e38',px,py,W,H); R('#4a3060',px+2,py+4,W-4,H-8); R('#5a3a72',px+2,py+4,W-4,2); }
+   else if(t==='ctable'){ R('#3a2416',px,py,W,H); R('#5a3a24',px+1,py+1,W-2,H-5); R('#e0c070',px+30,py+8,3,8); R('#ffd890',px+30,py+5,3,3); }
+   else if(t==='planter'){ R('#5a3c22',px,py,W,H); for(let k=0;k<12;k++){const q=hsh(fx*9+k,fy*7);R(q%4?'#3f8a3a':'#5aa84a',px+q%(W-4),py+(q>>4)%(H-6),5,4)} R('#d84a7a',px+8,py+8,3,3); R('#e8d84a',px+30,py+14,3,3); }
+   else if(t==='cabinet'){ R('#1e2e22',px,py,W,H); R('#3a5a42',px+2,py+2,12,10); R('#8a7a3a',px+7,py+6,2,2); }
+   else if(t==='bed'){ R('#4a2e1a',px,py,W,H); R('#d8d0e0',px+2,py+6,W-4,H-8); R('#f4f0f8',px+4,py+2,W-8,5); R('#a898c0',px+2,py+18,W-4,10); }
+   else if(t==='piano'){ R('#141014',px,py,W,H); R('#2a2228',px+2,py+2,W-4,H-10); for(let k=0;k<W-4;k+=3) R(k%9===6?'#141014':'#e8e4dc',px+2+k,py+H-8,2,6); }
+   else if(t==='statue'){ R('#5a4a3a',px+2,py+10,12,5); R('#b08a4a',px+5,py+1,6,10); R('#d0aa6a',px+6,py+2,2,4); }
+   else if(t==='scope'){ R('#2a2a34',px+10,py+18,12,10); R('#8a8aa0',px+4,py+4,22,6); R('#c0c0d8',px+24,py+3,5,8); }
+   else if(t==='ward'){ R('#3a2414',px,py-6,W,H+6); R('#5a3a22',px+2,py-4,5,18); R('#5a3a22',px+9,py-4,5,18); R('#c9a24e',px+7,py+4,2,2); }
+  }
+  for(const [[ax,ay],[bx,by]] of STAIRS) for(const [sx,sy,up] of [[ax,ay,1],[bx,by,0]]){ const px=sx*TS,py=sy*TS; R('#3a2a1c',px,py,TS,TS); for(let k=0;k<4;k++) R(k%2?'#6a5038':'#8a6a48',px+1,py+1+k*4,14,3); R('#f2cd6e',px+6,py+(up?2:10),4,3); }
+  x.font='700 11px "Noto Sans KR",sans-serif'; x.textBaseline='middle'; x.fillStyle='#c9a24e';
+  if(FLOORS.length>1) FLOORS.forEach((f,i)=>{ if(!i) return; const pv=FLOORS[i-1], t=`▲ ${pv.n}  ·  ▼ ${f.n}`; x.fillText(t,MW*TS/2-x.measureText(t).width/2,(pv.y1+f.y0)/2*TS+TS/2); });
+  FOG={}; for(const r in RN){ const c=mk(MW*TS,MH*TS), x=c.getContext('2d'); x.fillStyle='rgba(6,4,12,.6)'; x.fillRect(0,0,c.width,c.height);
+  for(let i=0;i<MW*MH;i++) if(ROOM[i]===r) x.clearRect((i%MW)*TS,Math.floor(i/MW)*TS,TS,TS); FOG[r]=c; } };
+ /* ---- 동적 그리기 ---- */
+ const R=(c,a,b,w,h)=>{ctx.fillStyle=c;ctx.fillRect(a,b,w,h)};
+ function drawItem(w,x,y){ x=Math.round(x);y=Math.round(y);
+  if(w==='knife'){R('#c8d0d8',x,y,6,1);R('#4a2e1a',x+6,y-1,3,3)}
+  else if(w==='blunt'){R('#d0a84a',x+2,y-5,2,7);R('#d0a84a',x,y+2,6,2)}
+  else if(w==='gun'){R('#3a2a1e',x,y,10,2);R('#555',x+3,y-1,7,1)}
+  else if(w==='rope'){R('#c8b070',x,y,6,4);R('#8a7440',x+2,y+1,2,2)}
+  else if(w==='poison'){R('#3aa850',x+1,y,4,5);R('#ddd',x+2,y-2,2,2)} }
+ function drawChar(e){ const px=Math.round(e.x)-5, py=Math.round(e.y)-13, L=e.look;
+  if(!e.alive){ const d=G.deaths.find(d=>d.v===e.id); if(d&&WEAP[d.w].rs) {R('#7a0e18',px-4,py+8,20,8);R('#9a1420',px-1,py+10,12,4)}
+   R(L.cloth,px-2,py+9,10,5); R('#f0c8a0',px+8,py+9,5,5); R(L.hair,px+11,py+9,2,5); R('#1d1820',px-5,py+10,3,3); return; }
+  R('#00000055',px+1,py+12,8,3);
+  const st=e.moving?Math.floor(e.anim*8)%2:0;
+  R('#1d1820',px+2,py+10,2,st?2:3); R('#1d1820',px+6,py+10,2,st?3:2);
+  R(L.cloth,px+1,py+6,8,5); R('#00000030',px+1,py+10,8,1); R('#f0c8a0',px,py+6,1,4); R('#f0c8a0',px+9,py+6,1,4);
+  R('#f0c8a0',px+2,py+1,6,5); R(L.hair,px+2,py,6,2);
+  const up=Math.abs(e.fy)>Math.abs(e.fx)&&e.fy<0, side=Math.abs(e.fx)>=Math.abs(e.fy);
+  if(up) R(L.hair,px+2,py+1,6,4); else if(side){ R(L.hair,e.fx>0?px+2:px+7,py+1,1,4); R('#1d1820',e.fx>0?px+6:px+3,py+3,1,1); } else { R(L.hair,px+1,py+1,1,3);R(L.hair,px+8,py+1,1,3); R('#1d1820',px+3,py+3,1,1);R('#1d1820',px+6,py+3,1,1); }
+  if(e.blood){R('#b01020',px+3,py+7,1,1);R('#b01020',px+5,py+8,2,1);R('#b01020',px+6,py+9,1,1)}
+  if(e.item&&WEAP[e.item.w].vis) drawItem(e.item.w,px+8,py+8);
+  if(e.arrested){R('#c8b070',px,py+7,10,1);R('#c8b070',px,py+9,10,1)}
+  if(e.busyKind==='attack'){R('#ff3040',px+4,py-5,2,3)}
+ }
+ function draw(){
+  ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#07050b'; ctx.fillRect(0,0,cv.width,cv.height);
+  if(!G) return;
+  const p=P(), vw=cv.width/Z, vh=cv.height/Z;
+  const MT=TS*3, MS=TS; // 위쪽은 HUD에 가리지 않도록 여유를 더 둔다
+  camX=MW*TS+2*MS<vw?(MW*TS-vw)/2:Math.max(-MS,Math.min(MW*TS-vw+MS,p.x-vw/2));
+  { const f=floorOf(p.y), fy0=f.y0*TS, fh=(f.y1-f.y0)*TS; camY=fh+MT+MS<vh?fy0+(fh-vh)/2-MT/2:Math.max(fy0-MT,Math.min(fy0+fh-vh+MS,p.y-vh/2)); }
+  if(G.spec||!p.alive){ if(!G.cam) G.cam={x:camX,y:camY};
+   if(G.follow!=null){ const f=E(G.follow); G.cam.x=f.x-vw/2; G.cam.y=f.y-vh/2; }
+   G.cam.x=Math.max(-MS,Math.min(Math.max(-MS,MW*TS-vw+MS),G.cam.x)); G.cam.y=Math.max(-MT,Math.min(Math.max(-MT,MH*TS-vh+MS),G.cam.y));
+   camX=MW*TS+2*MS<vw?(MW*TS-vw)/2:G.cam.x; camY=MH*TS+MT+MS<vh?(MH*TS-vh)/2-MT/2:G.cam.y; }
+  camX=Math.round(camX*Z)/Z; camY=Math.round(camY*Z)/Z;
+  ctx.setTransform(Z,0,0,Z,-camX*Z,-camY*Z); ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(MAP,0,0);
+  const see=(!G.spec&&p.alive)?p.room:null;
+  for(const s of G.spots) if(s.t==='w') for(let k=0;k<s.n;k++) drawItem(s.w,s.x*TS+3+k*4,s.y*TS+7);
+  for(const r of G.stains){ const t=RTILES[r][Math.floor(RTILES[r].length/2)]; R('#6a0c14aa',tcx(t)-6,tcy(t)+2,9,4); }
+  for(const f of G.floor) drawItem(f.w,f.x-4,f.y);
+  const vis=G.ents.filter(e=>!see||e.room===see||e===p).sort((a,b)=>a.y-b.y);
+  for(const e of vis) if(!e.alive) drawChar(e);
+  for(const e of vis) if(e.alive) drawChar(e);
+  if(see) ctx.drawImage(FOG[see],0,0);
+  if(G.focus){ ctx.save(); ctx.globalCompositeOperation='saturation'; ctx.fillStyle='hsl(0,0%,50%)'; ctx.fillRect(camX,camY,vw,vh); ctx.restore(); ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fillRect(camX,camY,vw,vh);
+ }
+  ctx.fillStyle='rgba(20,26,70,.18)'; ctx.fillRect(camX,camY,vw,vh);
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.font=`600 ${Math.round(11*dpr)}px "Noto Sans KR",sans-serif`; ctx.textAlign='center';
+  for(const e of vis){ const sx=(e.x-camX)*Z, sy=(e.y-camY-15)*Z; let lab=e.alive?(e.isPlayer||G.follow===e.id?'▼ '+e.name:e.name):e.name+' (사망)', col=e.isPlayer||G.follow===e.id?'#f2cd6e':e.alive?'#efe4cc':'#ff8a8a';
+   if(e.alive&&e.arrested&&!(e.isPlayer||G.follow===e.id)) col='#c9a0ff'; if(!e.alive) col='#ff6b6b';
+   if(G.spec&&e.alive){ const t=intent(e); if(t.tag){ lab+=' '+t.tag; col=t.col; } }
+   ctx.fillStyle='#000a'; ctx.fillText(lab,sx+dpr,sy+dpr); ctx.fillStyle=col; ctx.fillText(lab,sx,sy); }
+  const g=ctx.createRadialGradient(cv.width/2,cv.height/2,cv.height*.3,cv.width/2,cv.height/2,cv.height*.9); g.addColorStop(0,'#0000'); g.addColorStop(1,'#000a'); ctx.fillStyle=g; ctx.fillRect(0,0,cv.width,cv.height);
+  if(G.focus){ ctx.setTransform(Z,0,0,Z,-camX*Z,-camY*Z); for(const id of G.focus){ const q=E(id); if(!q.alive) continue; ctx.strokeStyle=id===P().id?'#f2cd6e':(G.focusA&&G.focusA.has(id))?'#5fd06a':'#ff6070'; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(q.x,q.y+1,8,4,0,0,7); ctx.stroke(); drawChar(q); }
+   ctx.setTransform(1,0,0,1,0,0); ctx.textAlign='center'; for(const id of G.focus){ const q=E(id); if(!q.alive) continue; const sx=(q.x-camX)*Z, sy=(q.y-camY-15)*Z; ctx.fillStyle='#000c'; ctx.fillText(q.name,sx+dpr,sy+dpr); ctx.fillStyle=id===P().id?'#f2cd6e':'#fff'; ctx.fillText(q.name,sx,sy); } }
+ }
+ function intent(e){ const A=e.A||{};
+  { const x=G.escorts.find(x=>x.lead===e.id||x.fol===e.id); if(x) return x.lead===e.id?{tag:'→',col:x.purpose==='attack'?'#ff8a8a':'#c9e0a0',txt:`${E(x.fol).name}을(를) ${RN[x.dest]}(으)로 데려가는 중${e.bot?' — '+{attack:'습격하려고',talk:'단둘이 말하려고',pact:'공모를 꺼내려고',safe:'함께 있으려고'}[x.purpose]:''}`}:{tag:'→',col:'#c9e0a0',txt:`${E(x.lead).name}을(를) 따라가는 중`}; }
+  if(e.busyKind==='talk'&&e.talkWith!=null) return {tag:'…',col:'#a8d0ff',txt:`${E(e.talkWith).name}와(과) 대화 중`};
+  if(e.busyKind==='free') return {tag:'※',col:'#f2a83a',txt:`${E(e.target).name}을(를) 몰래 풀어주는 중`};
+  if(e.arrested) return {tag:'[체포]',col:'#c8b070',txt:'체포되어 있음'};
+  if(e.busyKind==='attack') return {tag:'⚔',col:'#ff4050',txt:'공격 중'};
+  if(A.target!=null) return {tag:'⚔',col:'#ff8a8a',txt:`${E(A.target).name} 노림${e.item?' ('+e.item.name+')':' (흉기 찾는 중)'}`};
+  if(A.mode==='clean') return {tag:'≈',col:'#f2a83a',txt:'흔적 지우는 중'};
+  if(A.mode==='flee') return {tag:'!',col:'#7fd0ff',txt:`${A.fleeFrom!=null?E(A.fleeFrom).name:'위험'}을 피해 도망`};
+  if(A.mode==='report') return {tag:'!',col:'#f2cd6e',txt:'종 치러 가는 중 — '+A.why};
+  if(G.summon) return {tag:'',col:'',txt:'응접홀로 가는 중'};
+  return {tag:'',col:'',txt:'배회'}; }
+ /* ---- 입력 ---- */
+ const keys=new Set(); let stick=null;
+ addEventListener('keydown',e=>{ if(pn.style.display==='block') return; keys.add(e.key.toLowerCase()); if(e.key===' '||e.key==='e'){ const b=document.querySelector('#acts button'); if(b) b.click(); } });
+ addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+ const stEl=$('stick'), kn=$('knob');
+ let drag=null;
+ cv.addEventListener('pointerdown',e=>{ if(G&&(G.spec||!P().alive)&&G.cam){ drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,cx:G.cam.x,cy:G.cam.y,moved:false}; return; }
+  if(e.clientX>innerWidth*.55) return; stick={id:e.pointerId,ox:e.clientX,oy:e.clientY,vx:0,vy:0}; stEl.style.display='block'; stEl.style.left=(e.clientX-55)+'px'; stEl.style.top=(e.clientY-55)+'px'; kn.style.left='35px'; kn.style.top='35px'; });
+ addEventListener('pointermove',e=>{ if(drag&&e.pointerId===drag.id&&G.cam){ if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6){ drag.moved=true; G.follow=null; } if(drag.moved){ G.cam.x=drag.cx-(e.clientX-drag.sx)*dpr/Z; G.cam.y=drag.cy-(e.clientY-drag.sy)*dpr/Z; } return; } if(!stick||e.pointerId!==stick.id) return; let dx=e.clientX-stick.ox,dy=e.clientY-stick.oy; const d=Math.hypot(dx,dy),m=45; if(d>m){dx=dx/d*m;dy=dy/d*m} stick.vx=dx/m; stick.vy=dy/m; kn.style.left=(35+dx)+'px'; kn.style.top=(35+dy)+'px'; });
+ const endStick=e=>{ if(drag&&e.pointerId===drag.id){ if(!drag.moved&&G&&G.spec&&e.type==='pointerup'){ const wx=camX+e.clientX*dpr/Z, wy=camY+e.clientY*dpr/Z; let best=null,bd=14; for(const q of G.ents){ const d=Math.hypot(q.x-wx,q.y-6-wy); if(d<bd){bd=d;best=q} } G.follow=best?best.id:null; } drag=null; } if(stick&&e.pointerId===stick.id){ stick=null; stEl.style.display='none'; } };
+ addEventListener('pointerup',endStick); addEventListener('pointercancel',endStick);
+ function movePlayer(dt){ const p=P(); p.moving=false;
+  if((G.spec||!p.alive)&&G.cam){ const s=SPD*3*dt; if(keys.size) G.follow=null; if(keys.has('a')||keys.has('arrowleft'))G.cam.x-=s; if(keys.has('d')||keys.has('arrowright'))G.cam.x+=s; if(keys.has('w')||keys.has('arrowup'))G.cam.y-=s; if(keys.has('s')||keys.has('arrowdown'))G.cam.y+=s; return; }
+  if(!p.alive||p.arrested||p.busy||(G.tut&&G.tut.lock)) return;
+  let vx=0,vy=0;
+  if(p.follow!=null){ const inp=keys.size||(stick&&Math.hypot(stick.vx,stick.vy)>.3);
+   if(inp){ p.follow=null; const x=escOf(p); if(x) endEscort(x,'그만둠'); }
+   else { const l=E(p.follow), x=escOf(p), done=x&&l.room===x.dest?p.room===x.dest&&nearPx(p,l.x,l.y,TS*2.5):nearPx(p,l.x,l.y,TS*1.4); if(!done){ if(p._fpt!==G.t||!p.path.length){ p.path=bfs(tileOf(p),tileOf(l))||[]; p._fpt=G.t; } stepPath(p,dt); } else p.path=[]; p.room=roomAt(p.x,p.y)||p.room; return; } } if(keys.has('a')||keys.has('arrowleft'))vx--; if(keys.has('d')||keys.has('arrowright'))vx++; if(keys.has('w')||keys.has('arrowup'))vy--; if(keys.has('s')||keys.has('arrowdown'))vy++;
+  if(stick){vx=stick.vx;vy=stick.vy}
+  const m=Math.hypot(vx,vy); if(m<.15) return; if(m>1){vx/=m;vy/=m}
+  const sp=SPD*1.1*dt, r=5, ok=(x,y)=>walkPx(x-r,y-r)&&walkPx(x+r,y-r)&&walkPx(x-r,y+r)&&walkPx(x+r,y+r);
+  const nx=p.x+vx*sp, ny=p.y+vy*sp; if(ok(nx,p.y)) p.x=nx; if(ok(p.x,ny)) p.y=ny;
+  p.fx=vx;p.fy=vy;p.moving=true;p.anim+=dt; p.room=roomAt(p.x,p.y)||p.room; }
+ /* ---- HUD / 토스트 ---- */
+ UI.toast=(t,bad)=>{ const d=document.createElement('div'); d.className='toast'+(bad?' bad':''); d.innerHTML=t; const ts=$('toasts'); ts.prepend(d); while(ts.children.length>4) ts.lastChild.remove(); setTimeout(()=>d.remove(),5200); };
+ const noteAt={};
+ UI.memNote=d=>{ const nk=d.k+':'+(d.p??d.a??d.r); if(d.k!=='attack'&&noteAt[nk]!=null&&G.t-noteAt[nk]<15) return; noteAt[nk]=G.t; if(d.k==='sound') UI.toast(`[소리] ${RN[d.r]} 쪽에서 ${d.l>=3?'총성이 울렸다!':d.l>=2?'무언가 부딪히는 큰 소리가 났다.':'작은 소리가 들렸다.'}`,d.l>=3);
+  else if(d.k==='blood') UI.toast(`${E(d.p).name}의 옷에 핏자국이 보인다.`,1);
+  else if(d.k==='carry') UI.toast(`${J(E(d.p).name,'이','가')} ${WEAP[d.w].n}를 지니고 있다.`);
+  else if(d.k==='attack') UI.toast(`${J(E(d.a).name,'이','가')} ${J(E(d.v).name,'을','를')} 습격하는 것을 보았다!`,1); };
+ let lastActSig='', confirmAt=0, confirmLbl='';
+ function playerActs(){ const p=P(), A=[]; if(paused()||(G.tut&&G.tut.lock)) return A;
+  if(G.escReq&&G.escReq.to===p.id&&p.alive&&!p.busy){ const q=G.escReq, l=E(q.from);
+   A.push({l:`${J(l.name,'이','가')} 같이 가자고 한다 — 따라가기`,f:()=>{ G.escReq=null; if(l.alive&&l.room===p.room&&!l.busy) startEscort(l,p,q.dest,q.purpose); else UI.toast(`${J(l.name,'은','는')} 이미 자리를 떴다.`); }});
+   A.push({l:'거절하기',f:()=>{ G.escReq=null; }}); }
+  if(G.talkReq&&G.talkReq.to===p.id&&p.alive&&!p.busy){ const f=E(G.talkReq.from);
+   A.push({l:`${J(f.name,'이','가')} 말을 걸어온다 — 응하기`,f:()=>{ G.talkReq=null; if(f.room===p.room&&canTalk(f)) openTalk(f); else UI.toast(`${J(f.name,'은','는')} 이미 자리를 떴다.`); }});
+   A.push({l:'못 들은 척하기',f:()=>{ G.talkReq=null; }}); }
+  if(G.spec||!p.alive||p.arrested||p.busy||G.phase!=='play') return A;
+  for(const s of G.spots){ if(!nearSpot(p,s)) continue;
+   if(s.t==='w'&&s.n>0&&!p.item){ if(s.lock&&!s.lock.includes(p.job)) A.push({l:s.name+' 보관함 (잠김)',dis:1}); else A.push({l:'줍기: '+s.name,f:()=>pickup(p,s)}); }
+   if(s.t==='sink'&&(p.blood||p.powder)) A.push({l:'씻기 (3분)',f:()=>startBusy(p,3,'wash',()=>{p.blood=0;p.powder=0;UI.toast('깨끗이 씻었다.')})});
+   if(s.t==='wardrobe'&&p.blood) A.push({l:'옷 갈아입기 (4분)',f:()=>startBusy(p,4,'wash',()=>{p.blood=0;UI.toast('옷을 갈아입었다.')})}); }
+  if(!p.item) for(const f of G.floor) if(nearPx(p,f.x,f.y,TS*1.3)) A.push({l:'줍기: '+f.name,f:()=>pickupFloor(p,f)});
+  for(const o of G.ents){ if(o===p||!nearPx(p,o.x,o.y,TS*1.3)) continue;
+   if(o.alive&&!o.busy&&canTalk(p)) A.push({l:'대화 걸기: '+o.name,f:()=>reqTalk(o)});
+   if(o.alive&&!o.busy&&!o.arrested&&canTalk(p)&&!escOf(p)) A.push({l:'동행 제의: '+o.name,f:()=>openEscort(o)});
+   if(o.alive&&p.item&&!o.busy) A.push({l:(p.item.w==='poison'?'독 타기: ':'습격: ')+o.name,danger:1,f:()=>confirmAttack(p,o)});
+   if(o.alive&&o.arrested&&G.opt.release&&!o.busy) A.push({l:'몰래 풀어주기: '+o.name,danger:1,f:()=>confirmRelease(p,o)});
+  }
+  if(!G.summon&&nearPx(p,TABLE.x,TABLE.y,TS*2.3)){ const bs=G.deaths.filter(d=>!d.found&&d.seen.has(p.id)).map(d=>E(d.v).name);
+   A.push({l:'종 울리기 (호출)',f:()=>startSummon(p.id,bs.length?bs.join(', ')+'의 시신 발견':'긴급 소집')}); }
+  for(const [[ax,ay],[bx,by]] of STAIRS) for(const [f,t,up] of [[[ax,ay],[bx,by],1],[[bx,by],[ax,ay],0]]) if(nearPx(p,f[0]*TS+8,f[1]*TS+8,TS*1.3)) A.push({l:up?'계단 오르기':'계단 내려가기',f:()=>{ p.x=t[0]*TS+8; p.y=t[1]*TS+8; p.room=ROOM[t[1]*MW+t[0]]; }});
+  if(p.item) A.push({l:'버리기: '+p.item.name,f:()=>dropItem(p)});
+  return A; }
+ function updActs(){ const A=playerActs(), sig=A.map(a=>a.l).join('|')+confirmLbl; if(sig===lastActSig) return; lastActSig=sig;
+  const box=$('acts'); box.innerHTML=''; A.forEach(a=>{ const b=document.createElement('button'); b.type='button'; b.textContent=a.l===confirmLbl?'정말로? 다시 누르기':a.l; if(a.danger) b.className=a.l===confirmLbl?'arm':'danger'; b.disabled=!!a.dis;
+   b.onclick=()=>{ confirmLbl=''; a.f&&a.f(); lastActSig=''; };
+   box.appendChild(b); }); }
+ function updHud(){ if(!G) return; const p=P(); if(G.speed>4&&!canFast()){ G.speed=4; $('bSpd').textContent='×4'; } $('clock').textContent=clock(G.t); $('where').textContent=G.spec?'관전자':p.alive?(FLOORS.length>1&&!/층/.test(RN[p.room])?floorOf(p.y).n+' ':'')+RN[p.room]:'관전 중';
+  if(G.spec){ const st=[]; if(G.follow!=null){ const f=E(G.follow); st.push(`<b style="color:var(--gold)">${f.name}</b> ${f.alive?RN[f.room]+' · '+intent(f).txt:'사망'}`); } else st.push('인물을 누르면 따라간다');
+   if(G.summon){ const need=G.ents.filter(e=>e.alive&&!e.arrested); st.unshift(`<b>호출 중</b> ${need.filter(e=>e.room==='H').length}/${need.length}`); }
+   $('stat').innerHTML=st.join(' · '); $('busy').style.display='none'; return; }
+  const st=[JOBS[p.job].n]; if(p.follow!=null) st.unshift(`<b style="color:#c9e0a0">${E(p.follow).name} 따라가는 중</b>`); if(p.item) st.push('소지: '+p.item.name); if(p.blood) st.push('<b>옷에 피</b>'); if(p.powder) st.push('<b>화약 냄새</b>'); if(p.arrested) st.push('<b>체포됨</b>');
+  if(G.summon){ const need=G.ents.filter(e=>e.alive&&!e.arrested); st.unshift(`<b>호출 중</b> 응접홀 ${need.filter(e=>e.room==='H').length}/${need.length} · ${Math.max(0,G.opt.wait-(G.t-G.summon.t0))}분 남음`); }
+  else st.push('구조대 '+clock(END_T)); $('stat').innerHTML=st.join(' · ');
+  const bz=$('busy'); if(p.busy){ bz.style.display='block'; bz.textContent={wash:'씻는 중…',attack:'습격 중…',dose:'독을 타는 중…',victim:'습격당하는 중!',talk:'대화 중…',free:'결박을 푸는 중…'}[p.busyKind]+` (${p.busy}분)`; } else bz.style.display='none';
+  if(confirmLbl&&performance.now()-confirmAt>2500){confirmLbl='';lastActSig=''} }
+ const canFast=()=>G&&(G.spec||!P().alive||P().arrested);
+ $('bSpd').onclick=()=>{ if(!G) return; const L=canFast()?[1,2,4,8]:[1,2,4]; G.speed=L[(L.indexOf(G.speed)+1)%L.length]; $('bSpd').textContent='×'+G.speed; };
+ $('bNote').onclick=()=>openNote(G.spec?'truth':'mem'); $('bInfo').onclick=()=>openInfo();
+ /* ---- 패널 ---- */
+ const GEST=new Set(), ZST={};
+ const show=h=>{ GEST.clear(); if(typeof GAPPLY!=='undefined') GAPPLY.clear(); pc.innerHTML=h; pn.style.display='block'; pn.scrollTop=0; };
+ pn.addEventListener('pointerdown',ev=>{ if(!ev.target.closest('.tzw')) GEST.forEach(f=>f()); },true);
+ /* 탭: 모든 내용을 한 번에 그리고 보이기만 바꾼다(입력 상태가 유지된다) */
+ const TABST={}, GAPPLY=new Set();
+ function tabsHTML(g,tabs,def,sub){ tabs=tabs.filter(Boolean); const a=tabs.some(t=>t.id===TABST[g])?TABST[g]:(def!=null&&tabs.some(t=>t.id===def)?def:tabs[0].id); TABST[g]=a;
+  return `<div class="tabs${sub?' sub':''}">${tabs.map(t=>`<button type="button" data-tg="${g}" data-tid="${t.id}" class="${t.id===a?'on':''}">${t.label}</button>`).join('')}</div>${tabs.map(t=>`<div data-tp="${g}:${t.id}"${t.id===a?'':' style="display:none"'}>${t.html}</div>`).join('')}`; }
+ function bindTabs(){ pc.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{ const g=b.dataset.tg, id=b.dataset.tid; TABST[g]=id;
+  pc.querySelectorAll(`[data-tg="${g}"]`).forEach(x=>x.classList.toggle('on',x===b)); pc.querySelectorAll('[data-tp]').forEach(p=>{ const [pg,pid]=p.dataset.tp.split(':'); if(pg===g) p.style.display=pid===id?'':'none'; }); GAPPLY.forEach(f=>f()); }); }
+ /* 지도 제스처: 한 손가락 = 누르기/끌기(확대 시 이동), 두 손가락 = 핀치 줌 */
+ function gest(cvs,key,h){ const wrap=document.createElement('div'); wrap.className='tzw'; cvs.parentNode.insertBefore(wrap,cvs); wrap.appendChild(cvs);
+  const zb=document.createElement('button'); zb.type='button'; zb.className='tzr'; zb.textContent='원래 크기'; wrap.appendChild(zb);
+  const Zs=ZST[key]||(ZST[key]={z:1,x:0,y:0});
+  const apply=()=>{ const W=wrap.clientWidth,H=wrap.clientHeight; Zs.x=Math.min(0,Math.max(W-W*Zs.z,Zs.x)); Zs.y=Math.min(0,Math.max(H-H*Zs.z,Zs.y)); cvs.style.transform=`translate(${Zs.x}px,${Zs.y}px) scale(${Zs.z})`; wrap.style.touchAction=(Zs.z>1||h.lock)?'none':'pan-y'; zb.style.display=Zs.z>1?'block':'none'; };
+  zb.onclick=ev=>{ ev.stopPropagation(); Zs.z=1; Zs.x=0; Zs.y=0; apply(); };
+  const pts=new Map(); let mode=null, st=null;
+  const reset=()=>{ if(mode==='h'&&h.cancel) h.cancel(); pts.clear(); mode=null; st=null; }; GEST.add(reset);
+  const rel=ev=>{ const r=wrap.getBoundingClientRect(); return {x:ev.clientX-r.left,y:ev.clientY-r.top}; };
+  wrap.addEventListener('pointerdown',ev=>{ if(ev.target===zb) return; pts.set(ev.pointerId,rel(ev)); try{wrap.setPointerCapture(ev.pointerId)}catch(_){}
+   if(pts.size===2){ if(mode==='h'&&h.cancel) h.cancel(); const [a,b]=[...pts.values()]; mode='pinch'; st={d:Math.hypot(a.x-b.x,a.y-b.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,z:Zs.z,x:Zs.x,y:Zs.y}; return; }
+   if(pts.size>2) return;
+   if(h.down&&h.down(worldOf(cvs,ev))){ mode='h'; return; }
+   mode='pan'; st={sx:ev.clientX,sy:ev.clientY,x:Zs.x,y:Zs.y,moved:false}; });
+  wrap.addEventListener('pointermove',ev=>{ if(!pts.has(ev.pointerId)) return; pts.set(ev.pointerId,rel(ev));
+   if(mode==='pinch'&&pts.size>=2){ const [a,b]=[...pts.values()], d=Math.hypot(a.x-b.x,a.y-b.y), cx=(a.x+b.x)/2, cy=(a.y+b.y)/2, nz=Math.max(1,Math.min(5,st.z*d/st.d)); const px=(st.cx-st.x)/st.z, py=(st.cy-st.y)/st.z; Zs.z=nz; Zs.x=cx-px*nz; Zs.y=cy-py*nz; apply(); }
+   else if(mode==='h'){ h.move&&h.move(worldOf(cvs,ev),ev); }
+   else if(mode==='pan'){ const dx=ev.clientX-st.sx, dy=ev.clientY-st.sy; if(Math.hypot(dx,dy)>6) st.moved=true; if(st.moved&&Zs.z>1){ Zs.x=st.x+dx; Zs.y=st.y+dy; apply(); } } });
+  const up=ev=>{ if(!pts.has(ev.pointerId)) return; pts.delete(ev.pointerId);
+   if(mode==='pinch'){ if(!pts.size) mode=null; return; }
+   if(mode==='h'){ h.up&&h.up(worldOf(cvs,ev),ev); mode=null; return; }
+   if(mode==='pan'){ if(!st.moved&&h.tap) h.tap(worldOf(cvs,ev)); mode=null; } };
+  wrap.addEventListener('pointerup',up);
+  wrap.addEventListener('pointercancel',ev=>{ pts.delete(ev.pointerId); if(mode==='h'&&h.cancel) h.cancel(); if(!pts.size) mode=null; });
+  wrap.addEventListener('wheel',ev=>{ if(!ev.ctrlKey) return; ev.preventDefault(); const p0=rel(ev), nz=Math.max(1,Math.min(5,Zs.z*(ev.deltaY<0?1.15:1/1.15))); const px=(p0.x-Zs.x)/Zs.z, py=(p0.y-Zs.y)/Zs.z; Zs.z=nz; Zs.x=p0.x-px*nz; Zs.y=p0.y-py*nz; apply(); },{passive:false});
+  GAPPLY.add(apply); requestAnimationFrame(apply); return {apply}; }
+
+ const hide=()=>{ pn.style.display='none'; if(G) G.panel=null; lastActSig=''; };
+ const modal=$('modal');
+ const paused=()=>pn.style.display==='block'||modal.style.display==='block'||!!(G&&G.tut&&UI.tutHold&&UI.tutHold());
+ function showModal(h,focus){ modal.innerHTML=h; modal.style.display='block'; if(G) G.focus=focus||null; $('acts').innerHTML=''; lastActSig='?'; }
+ function hideModal(){ modal.style.display='none'; if(G){ G.focus=null; G.focusA=null; } lastActSig=''; }
+ function confirmBox(title,body,focus,okLabel,canOk,onOk){
+  showModal(`<h3>${title}</h3>${body}<div class="row" style="margin-top:10px"><button type="button" class="big" id="mOk"${canOk?'':' disabled'}>${okLabel}</button><button type="button" id="mNo">취소</button></div>`,focus);
+  $('mOk').onclick=()=>{ hideModal(); onOk(); }; $('mNo').onclick=hideModal; }
+ function confirmAttack(p,o){
+  if(p.item.w==='poison') return confirmBox(`독 타기 — ${o.name}`,`<p>${o.name}의 잔에 몰래 독을 탄다. 20~40분 뒤 효과가 나타난다.</p><p class="dim">같은 방에 있는 사람은 눈치챌 수 있다.</p>`,[p.id,o.id],'독을 탄다',true,()=>startAttack(p,o));
+  const gp=attackGroups(p,o);
+  confirmBox(`습격 — ${o.name}`,`<p>습격은 그 자리의 모두를 노린다. 대상: <b>${[...gp.D,...gp.J].map(d=>d.name+(d.arrested?'(체포됨)':'')).join(', ')}</b></p>
+   <p class="dim">이쪽 ${gp.A.length}명 (${gp.A.map(a=>a.name).join(', ')}) · 상대 ${gp.D.length}명${gp.J.length?` · 증언을 막기 위해 체포된 ${gp.J.length}명도 함께 처리 (수에는 세지 않음)`:''}${gp.N.length?' · 가담하지 않는 공모자: '+gp.N.map(x=>x.name).join(', '):''}</p>
+   ${gp.can?'':'<p class="minus">상대가 더 많아 습격할 수 없다. (양과 늑대: 습격하는 쪽 수가 습격당하는 쪽 이상이어야 한다)</p>'}`,[...gp.A,...gp.D,...gp.J].map(x=>x.id),'습격한다',gp.can,()=>{ if(!startAttack(p,o)) UI.toast('그 사이 상황이 바뀌어 습격할 수 없었다.'); }); G.focusA=new Set(gp.A.map(x=>x.id)); }
+ function confirmRelease(p,o){ const others=G.ents.filter(x=>x!==p&&x!==o&&x.alive&&x.room===p.room);
+  confirmBox(`몰래 풀어주기 — ${o.name}`,`<p>6분 동안 ${o.name}의 결박을 푼다. 그동안 움직일 수 없다.</p><p class="dim">누군가에게 들키면 중단되고, 본 사람은 당신을 크게 의심한다.${others.length?` 지금 이 방에 ${others.map(x=>x.name).join(', ')}이(가) 있다.`:''}</p>`,[p.id,o.id],'풀어준다',true,()=>startRelease(p,o)); }
+ function openEscort(o){ const p=P(), bad=bodyRooms(p), rooms=RIDS.filter(r=>r!==p.room);
+  confirmBox(`동행 제의 — ${o.name}`,`<p>${o.name}에게 잠깐 같이 가자고 한다. 상대는 목적지를 모른 채 당신에 대한 생각만으로 수락 여부를 정한다.</p>
+   <div class="row"><span class="dim">목적지</span><select id="eDest">${rooms.map(r=>`<option value="${r}"${r===quietRoom(p)?' selected':''}>${RN[r]}${bad.has(r)?' (시신 있음)':''}</option>`).join('')}</select></div>`,[p.id,o.id],'같이 가자고 한다',true,()=>{});
+  const dSel=$('eDest'); let dest=dSel.value; dSel.onchange=()=>{ dest=dSel.value; };
+  $('mOk').onclick=()=>{ hideModal(); if(!o.alive||o.room!==p.room){ UI.toast('그 사이 자리를 떴다.'); return; }
+   if(o.bot&&!acceptEscort(o,p)){ UI.toast(`${J(o.name,'은','는')} 고개를 저었다.`); return; } startEscort(p,o,dest,'player'); UI.toast(`${J(o.name,'이','가')} 따라온다. ${RN[dest]}(으)로 가자.`); }; }
+ function reqTalk(o){ const p=P(); if(o.bot&&!G.tut&&!(o.arrested?Math.random()<.85&&threat(o,p.id)<.5:acceptTalk(o,p))){ UI.toast(`${J(o.name,'은','는')} 대화를 피했다.`); return; } openTalk(o); }
+ function openTalk(o){ const p=P(), others=G.ents.filter(x=>x.alive&&x.room===p.room&&x!==p&&x!==o), alive=G.ents.filter(x=>x.alive&&x!==p);
+  const mine=G.interests.filter(i=>i.o===p.id);
+  showModal(`<h3>${o.name}와(과) 대화</h3><p class="dim">듣는 사람: ${others.length?others.map(x=>x.name).join(', '):'둘뿐'} — 다른 사람이 있으면 털어놓는 말이 그들에게도 들린다. 대화는 몇 분 걸리고, 누가 들어오거나 큰 소리가 나면 끊길 수 있다.</p>
+   <div class="dim" style="margin-top:6px">털어놓을 이해관계</div>${mine.map((i,k)=>i.t===o.id&&i.al<0?'':`<label class="ck"><input type="checkbox" data-rv="${k}"><span>${N(i.t)}${i.al>0?'이(가) 살아 나가야 한다':'이(가) 사라지길 바란다'} <span class="dim">(${i.al>0?'긍정':'민감'})</span></span></label>`).join('')||'<p class="dim">없음</p>'}
+   <div class="row" style="margin-top:8px"><span class="dim">의심 공유</span><select id="tSus"><option value="">하지 않음</option>${alive.filter(x=>x!==o).map(x=>`<option value="${x.id}">${x.name}</option>`).join('')}</select></div>
+   <div class="row" style="margin-top:8px"><span class="dim">공모 제의 (넌지시)</span><select id="tPact"><option value="">하지 않음</option>${alive.filter(x=>x!==o&&!x.arrested).map(x=>`<option value="${x.id}">${x.name}을(를) 함께…</option>`).join('')}</select></div>
+   <div class="row" style="margin-top:10px"><button type="button" class="big" id="mOk">대화한다</button><button type="button" id="mNo">그만두기</button></div>`,[p.id,o.id]);
+  $('mNo').onclick=hideModal;
+  $('mOk').onclick=()=>{ const say0={reveal:[...modal.querySelectorAll('[data-rv]')].filter(c=>c.checked).map(c=>+c.dataset.rv),sus:$('tSus').value===''?null:+$('tSus').value,pact:$('tPact').value===''?null:+$('tPact').value};
+   hideModal(); if(o.room!==p.room||!o.alive||o.busy||p.busy){ UI.toast('대화할 수 없게 되었다.'); return; } startTalk(p,o,say0); UI.toast(`${o.name}와(과) 이야기를 시작했다…`); }; }
+ const knowTxt=k=>{ const S=N(k.s), O=k.o!=null?N(k.o):'';
+  return {pos:`${S}: ${J(O,'이','가')} 살아 나가야 한다고 말함`,neg:`${S}: ${J(O,'이','가')} 사라지길 바란다고 털어놓음`,dis:`${S}: ${J(O,'을','를')} 헐뜯음`,sus:`${S}: ${J(O,'을','를')} 의심한다고 함${k.why?' ('+k.why+')':''}`,pact:`${S}와(과) ${O}에 대해 공모함`,ext:`${J(O,'은','는')} 독을 먹고도 멀쩡했다 — 몰살자일지 모른다`}[k.k]; };
+ UI.talkDone=(o,got,why)=>{ if(!got.length) UI.toast(`${o.name}와(과) 이야기했지만 별 소득이 없었다.${why?' ('+why+'에 끊김)':''}`);
+  else { for(const k of got.slice(0,3)) UI.toast(knowTxt(k)); if(got.length>3) UI.toast(`외 ${got.length-3}건 — 수첩 ‘대화’에 기록했다.`); } lastActSig=''; };
+ UI.talkAsk=e=>{ lastActSig=''; if(e) UI.toast(`${J(e.name,'이','가')} 말을 걸어온다.`); };
+ UI.askPact=(p,T,cb)=>{ showModal(`<h3>넌지시 건네는 말</h3><p>${p.name}: “${E(T).name}만 없으면 우리 둘 다 편해질 텐데…”</p><p class="dim">공모하면 함께 습격할 때 수가 맞춰지고(양과 늑대), 서로를 감싼다. 제의 자체는 증거가 되지 않는다.</p>
+  <div class="row" style="margin-top:10px"><button type="button" class="big" id="mOk">공모한다</button><button type="button" id="mNo">못 알아들은 척한다</button></div>`,[p.id,T]);
+  $('mOk').onclick=()=>{ hideModal(); cb(true); }; $('mNo').onclick=()=>{ hideModal(); cb(false); }; };
+
+ const N=NM;
+ function itLine(i){ if(i.kb!=null) return `<li>${N(i.t)} — ${itText(i)}<br><span class="dim">생존 시 <span class="minus">${i.al}</span> · 그냥 죽으면 0 · 당신이나 공모자 손에 죽으면 <span class="plus">+${i.kb}</span></span></li>`; return `<li>${itText(i)}<br><span class="dim">${N(i.t)} 생존 시 <span class="${i.al>=0?'plus':'minus'}">${i.al>0?'+':''}${i.al}</span> · 생존 못 하면 <span class="${i.de>=0?'plus':'minus'}">${i.de>0?'+':''}${i.de}</span> · ${i.mutual?'서로 아는 관계':'당신만 아는 관계'}</span></li>`; }
+ function bar(v,mx){ return `<span style="display:inline-block;width:46px;height:6px;background:#3a2c36;border-radius:3px;vertical-align:middle"><span style="display:block;height:6px;width:${Math.round(100*Math.max(0,Math.min(1,v/mx)))}%;background:var(--gold);border-radius:3px"></span></span>`; }
+ const ENC=[
+ ['basic','개요',`<p>산사태로 고립된 저택에서 저녁 7시부터 구조대가 오는 아침(설정에 따라 01:00 또는 06:00)까지 버틴다. <b>누구도 살인자로 정해져 있지 않다.</b> 각자 받은 이해관계가 사건을 일으킬 이유를 줄 뿐이다.</p>
+  <p>결과는 승패가 아니라 승점이다. 최악은 언제나 사망이다.</p>
+  <ul class="list"><li>시간은 1분 단위로 흐르고, 수첩·정보·확인 창을 여는 동안 멈춘다.</li><li>다른 사람은 같은 방에 있을 때만 보인다.</li><li>사망·체포 상태이거나 관전 중이면 ×8 배속까지 쓸 수 있다.</li></ul>`],
+ ['score','승점·이해관계',`<table><tbody><tr><td>살아서 자유로운 채 아침</td><td class="n">0 + 이해관계</td></tr><tr><td>살인 1건으로 체포된 채 아침</td><td class="n">−6 + 이해관계</td></tr><tr><td>사망, 또는 2건 이상으로 체포</td><td class="n">정확히 −10</td></tr><tr><td>그 밖의 경우 하한</td><td class="n">−10</td></tr></tbody></table>
+  <p>이해관계는 특정 인물이 ‘생존’(사망·체포가 아님)했는지에 따라 승점이 오르내린다. 언제나 ±n 대칭이다.</p>
+  <table><tbody><tr><td>동업 (서로 앎)</td><td class="n">±3</td></tr><tr><td>소송 (서로 앎)</td><td class="n">±2</td></tr><tr><td>약점 (혼자 앎)</td><td class="n">±3</td></tr><tr><td>협박 (협박당하는 사람끼리는 서로 모름)</td><td class="n">±3</td></tr><tr><td>채권 (혼자 앎)</td><td class="n">±2</td></tr><tr><td>치명적 약점 (혼자 앎)</td><td class="n">±4</td></tr><tr><td>몰살자 → 모두</td><td class="n">생존 −2 · 죽음 0 · 직접 처리 +1</td></tr></tbody></table>
+  <p class="dim">치명적 약점(±4)은 죽이고 1건으로 잡혀도(−6+4) 가만히 있는 것(−4)보다 낫지만, 2건으로 잡히면 손해다.</p>`],
+ ['weap','흉기·흔적',`<table><thead><tr><th>흉기</th><th>소리</th><th>흔적</th><th>시간</th></tr></thead><tbody>
+  <tr><td>날붙이</td><td>작음(같은 방)</td><td>현장·습격자 혈흔 많음</td><td class="n">2분</td></tr>
+  <tr><td>둔기</td><td>큼(옆방까지)</td><td>혈흔 보통, 겉으로 보임</td><td class="n">2분</td></tr>
+  <tr><td>총기</td><td>총성(모두 들음)</td><td>화약 냄새, 겉으로 보임</td><td class="n">1분</td></tr>
+  <tr><td>끈</td><td>없음(실패 시 비명)</td><td>혈흔 없음, 실패 잦음</td><td class="n">4분</td></tr>
+  <tr><td>독</td><td>없음</td><td>20~40분 뒤 사망, 의사·정원사만 입수</td><td class="n">1분</td></tr></tbody></table>
+  <ul class="list"><li>세면대에서 씻으면(3분) 피와 화약이, 옷장에서 갈아입으면(4분) 피가 지워진다.</li><li>회의에 오면 몸과 소지품을 서로 확인한다. 피·화약·흉기는 그대로 물리적 사실이 된다.</li><li>습격에 쓴 흉기는 그 자리에 떨어뜨린다.</li></ul>`],
+ ['testi','목격·증언',`<ul class="list"><li>모두가 같은 방에서 본 사람과 시각(분), 드나든 방향, 핏자국, 겉으로 보이는 흉기, 소리를 기억한다.</li>
+  <li>회의에서 각자 기억을 증언한다. 같은 내용을 일정 인원(설정: 2명 또는 3명) 이상이 말하면 <b>인정된 사실</b>이 된다. 본인 진술도 한 사람으로 센다.</li>
+  <li>거짓말도 할 수 있다. 증언 준비 지도에서 마커를 끌어 위치를 바꾸거나, 빼거나, 보지 않은 목격을 지어낸다.</li>
+  <li>방 사이 이동 시간을 넘어서는 증언 쌍은 <span class="minus">불가능한 증언</span>으로 증언 지도에 빨갛게 표시된다. 정직한 이동은 화살표로 이어진다.</li></ul>`],
+ ['case','사건·추리',`<p>사건은 회의에 온 사람 누군가가 시신을 실제로 봤어야 성립한다. 범행 추정 시간대는 ‘마지막 생존 확인 ~ 처음 발견’과 사망 추정(의사 있으면 ±15분, 없으면 ±45분)이 겹치는 부분이다. 총성이나 그 방의 큰 소리가 사실이면 그 시각으로 좁혀진다.</p>
+  <table><tbody><tr><td>범행 목격</td><td class="n">+10</td></tr><tr><td>범행 시간대에 현장에 있었음 / 현장에서 나옴</td><td class="n">+3</td></tr><tr><td>현장 근처</td><td class="n">+1</td></tr><tr><td>알리바이 (현장에 갈 수 없던 시간 비율)</td><td class="n">최대 −4, 완전하면 −6</td></tr><tr><td>본인 진술이 사실과 모순</td><td class="n">+2</td></tr><tr><td>옷에 핏자국 / 화약 흔적</td><td class="n">+3 / +4</td></tr><tr><td>맞는 흉기 소지 / 직업상 접근</td><td class="n">+2 / +1</td></tr><tr><td>호출에 응하지 않음</td><td class="n">+2</td></tr><tr><td>다른 사람의 범행이 목격됨</td><td class="n">−5</td></tr></tbody></table>
+  <p class="dim">범행 시간대 내내 체포되어 있던 사람은 용의자가 될 수 없다. 일부만 체포되어 있었다면 그 시간은 현장에 갈 수 없던 시간으로 친다.</p>`],
+ ['meet','회의·체포',`<ul class="list"><li>응접홀(대연회장) 중앙 테이블에서 종을 울리면 모두에게 모이라는 호출이 간다. 전원이 모이거나 대기 시간(설정)이 지나면 회의가 열린다.</li>
+  <li>오지 않은 사람은 ‘호출에 응하지 않음’이 기록된다. 회의에 없으면 증언도 투표도 못 한다.</li>
+  <li>추리는 인정된 사실로 계산한 개연성을 단다. 과반이 찬성하면 지목된 사람을 제압해 체포한다. 개연성이 더 높은 추리가 나오면 기존 지목을 뒤집고 석방한다.</li>
+  <li>체포된 사람은 움직일 수 없지만 회의에서 증언·추리 제시는 할 수 있다(투표는 못 한다). 아침까지 체포가 유지되어야 체포로 확정된다.</li>
+  <li>흉기를 든 진범은 체포될 때 저항하기도 한다.</li></ul>`],
+ ['talk','대화·공모·동행',`<ul class="list"><li><b>대화</b>: 3~9분 걸린다. 누가 들어오거나 큰 소리가 나면 끊길 수 있고, 절반을 넘기지 못하면 소득이 없다. 같은 방 사람들도 듣는다.</li>
+  <li>긍정적 이해관계는 쉽게 털어놓는다. 부정적 이해관계와 의심은 신뢰가 높고 단둘이며 대상이 없을 때만 털어놓고, 그 밖에는 <b>헐뜯는 것</b>으로만 드러난다(이유는 알 수 없다). 사건 전 초반 대화일수록 값지다.</li>
+  <li><b>공모</b>: 같은 사람을 껄끄러워한다는 걸 서로 알면 넌지시 제의할 수 있다. 제의는 증거가 되지 않는다. 공모자는 함께 덮치고, 서로 감싼다.</li>
+  <li><b>동행</b>: 같은 방 사람에게 같이 가자고 청한다. 목적지는 청한 사람만 안다. 은밀한 대화, 공모 제의, 함께 있기, 혹은 단둘이 되어 습격하기 위해 쓰인다.</li></ul>`],
+ ['atk','습격 규칙',`<ul class="list"><li><b>양과 늑대</b>: 습격은 그 자리의 모두를 노린다. 습격하는 쪽(같은 방의 공모자 포함) 수가 자유로운 상대 수 이상이어야 한다.</li>
+  <li>체포된 사람은 수에 세지 않지만, 증언을 막기 위해 함께 처리된다.</li>
+  <li>여럿이 한 사람을 덮치면 성공률이 크게 오른다. 흉기 없는 공모자는 맨손으로 거든다.</li>
+  <li>습격자를 경계하던 사람은 잘 막아 낸다. 살아남은 사람은 습격자를 똑똑히 기억한다.</li></ul>`],
+ ['special','특수 규칙',`<ul class="list"><li><b>최후의 1인</b>: 사망하지도 체포되지도 않은 사람이 1명만 남으면 즉시 끝난다. 그 1인이 체포된 사람마다 석방·체포 유지·처단을 정한다.</li>
+  <li><b>몰래 풀어주기</b> (설정): 체포된 사람의 결박을 6분간 푼다. 누군가에게 보이면 중단되고 크게 의심받는다. 풀려난 사람은 다시 체포될 수 있다.</li>
+  <li><b>몰살자</b> (설정): 모두가 사라지길 바라며, 되도록 자기나 공모자의 손으로 처리하려 한다. 매 순간 목숨을 걸고 있다는 걸 알기에, <b>혼자 덤빈 습격자에게는 죽지 않는다</b> — 자기 흉기로, 맨손이면 습격자의 흉기를 빼앗아 되받아친다(습격자가 살아남을 수도 있다). 단, <b>총기</b>로 쏘거나 둘 이상이 덮치면 보통과 같다. 의심스러운 것은 마시지 않아 <b>독도 듣지 않는다</b>. 독을 탄 사람은 얼마 뒤 상대가 멀쩡한 것을 보고 정체를 눈치채지만, 그걸 밝히기는 어렵다.</li>
+  <li>사람들은 시신이 있는 방에 머무르려 하지 않는다.</li></ul>`],
+ ['ctrl','조작',`<ul class="list"><li>왼쪽 화면을 끌어 이동 (키보드: WASD·화살표). 오른쪽 아래 버튼으로 행동 (키보드: E·스페이스).</li><li>습격·몰래 풀어주기는 확인 창이 뜨고 그동안 시간이 멈춘다.</li><li>증언 지도: 두 손가락으로 확대, 확대 중 한 손가락으로 이동. 지도 밖을 누르면 조작이 초기화된다.</li><li>관전 중: 인물을 누르면 따라가고, 화면을 끌면 자유 시점.</li></ul>`]];
+
+ /* 플레이어가 아는 이해관계 (관전자는 전부) */
+ function knownRels(){ const p=P(), R=[];
+  const add=(o,t,sg,un)=>{ if(o===t) return; const ex=R.find(r=>r.o===o&&r.t===t); if(ex){ if(ex.un&&!un){ ex.un=false; ex.sg=sg; } return; } R.push({o,t,sg,un}); };
+  if(G.spec) for(const i of G.interests) add(i.o,i.t,i.kb!=null||i.al<0?-1:1,false);
+  else { for(const i of G.interests){ if(i.o===p.id||(i.mutual&&i.t===p.id)) add(i.o,i.t,i.kb!=null||i.al<0?-1:1,false); }
+   for(const k of p.know){ if(k.k==='pos') add(k.s,k.o,1,false); else if(k.k==='neg') add(k.s,k.o,-1,false); else if(k.k==='dis') add(k.s,k.o,-1,true); } }
+  return {R,pacts:G.spec?G.pacts:G.pacts.filter(x=>x.m.includes(p.id))}; }
+ function relSVG(){ const {R,pacts}=knownRels(), n=G.ents.length, W=360, H=350, cx=180, cy=168, rad=n<=6?120:n<=10?130:140, p=P();
+  const pos=G.ents.map((e,i)=>{ const a=-Math.PI/2+i*2*Math.PI/n; return {x:cx+rad*Math.cos(a),y:cy+rad*Math.sin(a)}; });
+  const col=r=>r.sg>0?'#5fd06a':'#ff5a64';
+  let ed='';
+  for(const x of pacts){ const [a,b]=x.m.map(id=>pos[id]); ed+=`<g class="ed" data-a="${x.m[0]}" data-b="${x.m[1]}"><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#f2cd6e" stroke-width="7" opacity=".35"/><text x="${(a.x+b.x)/2}" y="${(a.y+b.y)/2-8}" fill="#f2cd6e" font-size="10" text-anchor="middle">공모→${E(x.t).name}</text></g>`; }
+  for(const r of R){ const a=pos[r.o], b=pos[r.t], dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy), ux=dx/L, uy=dy/L, rev=R.find(q=>q.o===r.t&&q.t===r.o), same=rev&&rev.sg===r.sg&&!!rev.un===!!r.un;
+   if(same&&r.o>r.t) continue; const both=rev&&!same, off=both?16:0;
+   const x0=a.x+ux*20, y0=a.y+uy*20, x1=b.x-ux*22, y1=b.y-uy*22, mx=(x0+x1)/2-uy*off, my=(y0+y1)/2+ux*off;
+   ed+=`<path class="ed" data-a="${r.o}" data-b="${r.t}" d="M${x0.toFixed(1)} ${y0.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="${col(r)}" stroke-width="2.2"${r.un?' stroke-dasharray="5 4"':''}${same?` marker-start="url(#ar${r.sg>0?'g':'r'})"`:''} marker-end="url(#ar${r.sg>0?'g':'r'})"/>`; }
+  const nodes=G.ents.map((e,i)=>{ const q=pos[i], st=!e.alive?'#ff6b6b':e.arrested?'#c9a0ff':(!G.spec&&e===p)?'#f2cd6e':'#efe4cc';
+   return `<g class="nd2" data-n="${e.id}" style="cursor:pointer"><circle cx="${q.x}" cy="${q.y}" r="17" fill="${e.look.cloth}" stroke="${st}" stroke-width="${(!G.spec&&e===p)?3:2}"/><text x="${q.x}" y="${q.y+5}" font-size="15" text-anchor="middle">${JOBS[e.job].ic}</text>
+    <text x="${q.x}" y="${q.y+(q.y>cy?32:-23)}" font-size="11.5" text-anchor="middle" fill="${st}" font-weight="600">${e.pname}${!e.alive?' ✕':''}${(!G.spec&&e===p)?' (나)':''}</text></g>`; }).join('');
+  return `<svg class="rel" viewBox="0 0 ${W} ${H}" role="img" aria-label="이해관계도"><defs>${['g','r'].map(c=>`<marker id="ar${c}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c==='g'?'#5fd06a':'#ff5a64'}"/></marker>`).join('')}</defs>${ed}${nodes}</svg>
+   <p class="dim" style="text-align:center"><span class="plus">━ 살아 나가길 바람</span> · <span class="minus">━ 사라지길 바람</span> · <span class="minus">┅ 헐뜯는 것만 들음(이유 불확실)</span> · ⟷ 서로 같은 마음 · <span style="color:#f2cd6e">━ 공모</span><br>${G.spec?'관전자에게는 모든 관계가 보인다.':'당신이 아는 만큼만 보인다.'} 인물을 누르면 그 사람의 관계만 강조한다.</p>`; }
+ function bindRel(){ const svg=pc.querySelector('.rel'); if(!svg) return; let f=null;
+  svg.querySelectorAll('[data-n]').forEach(g=>g.onclick=()=>{ const id=g.dataset.n; f=f===id?null:id; svg.classList.toggle('f',!!f);
+   svg.querySelectorAll('.ed').forEach(x=>x.classList.toggle('hl',!!f&&(x.dataset.a===f||x.dataset.b===f))); svg.querySelectorAll('.nd2').forEach(x=>x.classList.toggle('hl',!!f&&x.dataset.n===f)); }); }
+ function personCard(e){ const p=P(), me=!G.spec&&e===p, {R}=knownRels();
+  const st=!e.alive?'<span class="minus">사망</span>':e.arrested?`<span style="color:#c9a0ff">체포됨 · 혐의 ${e.cases.size}건</span>`:e.escaped?'풀려나 자유':'자유';
+  let h=`<div class="card${me?' me':''}"><b style="font-size:18px">${NM(e.id)}</b>${me?' (나)':''} <span class="dim">${JOBS[e.job].n}</span> · ${st}${(G.spec||me)&&isExt(e)?' <span class="tag r">몰살자</span>':''}<br><span class="dim">${JOBS[e.job].d}</span>
+   ${G.spec?`<div class="row" style="margin-top:6px"><button type="button" data-f="${e.id}" style="min-height:32px;padding:2px 10px">따라가기</button></div>`:''}</div>`;
+  if(me){ h+=`${isExt(p)?'<p class="minus"><b>당신은 몰살자다.</b> 모두가 사라지길 바란다. 되도록 당신이나 공모자의 손으로. 총기가 아닌 한 혼자 덤비는 습격자에게는 죽지 않고 되받아치며, 독도 마시지 않는다.</p>':''}<h3>당신의 이해관계</h3><ul class="list">${G.interests.filter(i=>i.o===p.id).map(itLine).join('')}</ul>
+   <p class="dim">사망 또는 2건 이상 체포 −10(고정) · 1건 체포 −6 · 한 판의 하한 −10. ‘생존’은 사망·체포가 아닌 상태다.</p>`;
+   const pcs=pactsOf(p.id); if(pcs.length) h+=`<h3>공모</h3><ul class="list">${pcs.map(x=>`<li>${x.m.filter(i=>i!==p.id).map(NM).join(', ')} — ${NM(x.t)}</li>`).join('')}</ul>`; }
+  else { const rs=R.filter(r=>r.o===e.id||r.t===e.id);
+   h+=`<h3>알려진 관계</h3><ul class="list">${rs.map(r=>`<li>${NM(r.o)} → ${NM(r.t)}: ${r.sg>0?'<span class="plus">살아 나가길 바람</span>':'<span class="minus">사라지길 바람</span>'}${r.un?' <span class="dim">(헐뜯는 것만 들음)</span>':''}</li>`).join('')||'<li class="dim">아직 아는 것이 없다.</li>'}</ul>`;
+   if(!G.spec&&p.know.some(k=>k.k==='ext'&&k.o===e.id)) h+='<p class="minus">독을 먹고도 멀쩡했다 — 몰살자일지 모른다.</p>';
+   if(!G.spec){ const sus=p.know.filter(k=>k.s===e.id&&k.k==='sus'); if(sus.length) h+=`<h3>이 사람이 의심한다고 한 사람</h3><ul class="list">${sus.map(k=>`<li>${NM(k.o)}${k.why?' <span class="dim">('+k.why+')</span>':''}</li>`).join('')}</ul>`; } }
+  const cs=G.cases.filter(c=>c.acc===e.id||c.v===e.id); if(cs.length) h+=`<h3>사건</h3><ul class="list">${cs.map(c=>`<li>${c.v===e.id?`피해자 — ${RN[c.r]}, ${c.wound}`:`${NM(c.v)} 사건의 범인으로 지목됨 (개연성 ${c.score})`}</li>`).join('')}</ul>`;
+  if(G.spec){ const sus=Object.entries(e.S||{}).filter(([,o])=>o.th>0.05).sort((a,b)=>b[1].th-a[1].th).slice(0,4), t=intent(e), Rk=e.A&&e.A.risk, it=G.interests.filter(i=>i.o===e.id);
+   h+=`<h3>속사정</h3><div class="dim">정직 ${bar(e.h,1)} 대담 ${bar(e.bold,1.25)} 도덕 ${bar(e.moral,3)}</div>
+    ${e.alive?`<p>지금: <span style="color:${t.col||'inherit'}">${t.txt}</span>${Rk?` <span class="dim">· 들킬 위험 ${Math.round(Rk.p*100)}%, 걸리면 −${Rk.pen}</span>`:''}</p>`:''}
+    <ul class="list">${it.map(i=>`<li>${NM(i.t)}: 생존 ${i.al>0?'+':''}${i.al} / 아니면 ${i.de>0?'+':''}${i.de}${i.kb!=null?' / 직접 처리 +'+i.kb:''} <span class="dim">(${i.mutual?'서로 앎':'혼자 앎'})</span></li>`).join('')}</ul>
+    ${sus.length?`<p>경계: ${sus.map(([id,o])=>`${NM(+id)} <span class="tag ${o.th>=.5?'r':''}">위협 ${o.th.toFixed(2)}</span><span class="dim">${o.atk?' 습격당함':''}${o.g>0?` 혐의 ${o.g}${o.why?'('+o.why+')':''}`:''}${o.mot>0?` 동기 ${o.mot}`:''}</span>`).join(' · ')}</p>`:''}`; }
+  return h; }
+ function openInfo(){ G.panel='info'; const p=P(), def=G.spec?(G.follow!=null?String(G.follow):'0'):String(p.id);
+  show(`<h2>정보</h2>${tabsHTML('info',[
+   {id:'ppl',label:'인물',html:tabsHTML('who',G.ents.map(e=>({id:String(e.id),label:NM(e.id)+((!G.spec&&e===p)?' (나)':''),html:personCard(e)})),def,true)},
+   {id:'rel',label:'관계',html:relSVG()},
+   {id:'enc',label:'백과사전',html:tabsHTML('enc',ENC.map(([id,l,h])=>({id,label:l,html:h})),null,true)}])}
+   <div class="bar"><button class="big" id="xClose" type="button">${G.spec?'돌아가기':'저택으로'}</button></div>`);
+  bindTabs(); bindRel(); pc.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ G.follow=+b.dataset.f; hide(); }); $('xClose').onclick=hide; }
+ function timeline(F){ const by={}; for(const d of F) if(d.k==='loc'){ (by[d.p]||(by[d.p]={}))[d.b]=(by[d.p][d.b]?by[d.p][d.b]+', ':'')+RN[d.r]; }
+  return G.ents.map(e=>{ const m=by[e.id]; if(!m) return `<div class="card"><b>${e.name}</b> <span class="dim">— 인정된 행적 없음</span></div>`;
+   const bs=Object.keys(m).map(Number).sort((a,b)=>a-b), seg=[]; for(const b of bs){ const l=seg[seg.length-1]; if(l&&l.r===m[b]&&l.e===b-1) l.e=b; else seg.push({s:b,e:b,r:m[b]}); }
+   return `<div class="card"><b>${e.name}</b><br><span class="dim">${seg.map(s=>`${tb(s.s)}${s.e>s.s?'–'+clock(s.e*10+9):''} ${s.r}`).join(' · ')}</span></div>`; }).join(''); }
+ function conflicts(){ const m={}; for(const c of G.claims.values()){ const d=c.d; if(d.k!=='loc'||isFact(c)) continue; const k=d.p+':'+d.b; (m[k]||(m[k]=[])).push(c); }
+  const out=[]; for(const k in m){ const cs=m[k]; const rooms=new Set(cs.map(c=>c.d.r)); const [p,b]=k.split(':').map(Number);
+   const fr=facts().filter(d=>d.k==='loc'&&d.p===p&&d.b===b).map(d=>d.r); for(const r of fr) rooms.add(r);
+   if(rooms.size>1) out.push({p,b,txt:cs.map(c=>`${[...c.sp].map(s=>s===p?'본인':N(s)).join('·')}: ${RN[c.d.r]}`).concat(fr.map(r=>`인정: ${RN[r]}`)).join(' / ')}); }
+  return out.sort((a,b)=>b.b-a.b).slice(0,14); }
+ /* ---- 증언 지도 (분 단위, 이동 화살표, 거리 기반 모순) ---- */
+ const WIN=4;
+ let INI={};
+ function mkIni(){ INI={}; const used=new Set(); for(const e of G.ents){ INI[e.id]=JOBS[e.job].ic; } }
+ const sawIt=(p,r,b)=>{ if(G.spec){ const e=E(p); return !!(e.pos[b]&&e.pos[b][r]); } const me=P(); return p===me.id?!!(me.pos[b]&&me.pos[b][r]):me.mem.has(keyOf({k:'loc',p,r,b})); };
+ const impossible=(a,b)=>a.r!==b.r&&Math.abs(b.t0-a.t1)<DIST[a.r][b.r];
+ function layoutMarks(list){ const per={}; for(const m of list) (per[m.r]||(per[m.r]=[])).push(m);
+  for(const r in per){ const L=per[r].sort((a,b)=>a.p-b.p||(a.ghost?1:0)-(b.ghost?1:0)||a.t0-b.t0), Rr=RC[r], sp=26, perRow=Math.max(1,Math.floor((Rr.w-6)/sp)), rows=Math.ceil(L.length/perRow), cx=Rr.x+Rr.w/2, cy=Rr.y+Rr.h/2;
+   L.forEach((m,i)=>{ const row=Math.floor(i/perRow), inRow=Math.min(perRow,L.length-row*perRow), col=i%perRow; m.x=cx+(col-(inRow-1)/2)*sp; m.y=cy+(row-(rows-1)/2)*sp+(Rr.h>40?4:0); }); }
+  return list; }
+ function arrowsOf(marks){ const by={}, out=[]; for(const m of marks) if(!m.ghost) (by[m.p]||(by[m.p]=[])).push(m);
+  for(const p in by){ const L=by[p].sort((a,b)=>a.t0-b.t0||a.t1-b.t1); for(let i=1;i<L.length;i++) if(L[i].r!==L[i-1].r) out.push({a:L[i-1],b:L[i],red:impossible(L[i-1],L[i])}); }
+  return out; }
+ function dot(x,m,F,sel){ const e=E(m.p), rr=10, arc=r=>{x.beginPath();x.arc(m.x,m.y,r,0,7)};
+  x.globalAlpha=m.ghost?.25:m.weak?.45:1; x.fillStyle=e.look.cloth; arc(rr); x.fill();
+  x.setLineDash(m.ghost||m.weak?[3,2]:[]); let plain=true;
+  if(m.red){ plain=false; x.lineWidth=3; x.strokeStyle='#ff3a4a'; arc(rr+2); x.stroke(); }
+  if(m.green){ plain=false; x.lineWidth=2.5; x.strokeStyle='#5fd06a'; arc(m.red?rr-.5:rr+1); x.stroke(); }
+  if(m.gold){ plain=false; x.lineWidth=2.5; x.strokeStyle='#f2a83a'; arc(rr+1); x.stroke(); }
+  if(plain){ x.lineWidth=1.5; x.strokeStyle='#efe4cc'; arc(rr); x.stroke(); }
+  x.setLineDash([]);
+  if(!m.ghost&&F.some(d=>d.k==='blood'&&d.p===m.p&&d.b>=m.t0-1&&d.b<=m.t1+1)){ x.fillStyle='#d01020'; x.beginPath(); x.arc(m.x+8,m.y-8,3.5,0,7); x.fill(); }
+  if(!m.ghost&&sel&&sel.p===m.p){ x.strokeStyle='#ffe9a8'; x.lineWidth=2; arc(rr+5); x.stroke(); }
+  x.fillStyle='#fff'; x.font='12px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.fillText(INI[m.p],m.x,m.y+1); x.globalAlpha=1; }
+ function arrow(x,a,b,red,dim){ const dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy); if(L<24) return; const ux=dx/L, uy=dy/L, x0=a.x+ux*13, y0=a.y+uy*13, x1=b.x-ux*14, y1=b.y-uy*14;
+  x.globalAlpha=dim?.35:.9; x.strokeStyle=red?'#ff3a4a':'#efe4cc'; x.fillStyle=x.strokeStyle; x.lineWidth=red?2.5:1.8; x.setLineDash(red?[5,3]:[]);
+  x.beginPath(); x.moveTo(x0,y0); x.lineTo(x1,y1); x.stroke(); x.setLineDash([]);
+  x.beginPath(); x.moveTo(x1,y1); x.lineTo(x1-ux*7-uy*4,y1-uy*7+ux*4); x.lineTo(x1-ux*7+uy*4,y1-uy*7-ux*4); x.closePath(); x.fill(); x.globalAlpha=1; }
+ function drawBoard(x,marks,m,sel,drag){
+  x.setTransform(2,0,0,2,0,0); x.imageSmoothingEnabled=false; x.drawImage(MAP,0,0); x.fillStyle='rgba(8,6,14,.5)'; x.fillRect(0,0,MW*TS,MH*TS);
+  x.font='600 10px "Noto Sans KR",sans-serif'; x.textAlign='left'; x.textBaseline='top'; x.fillStyle='#efe4cca0';
+  for(const r in RC) x.fillText(RN[r],RC[r].x+3,RC[r].y+2);
+  x.textAlign='center'; x.textBaseline='middle';
+  const F=facts();
+  x.font='700 10px "Noto Sans KR",sans-serif'; x.textBaseline='top';
+  for(const d of F) if(d.k==='death'){ const Rr=RC[d.r]; x.textAlign='right'; x.fillStyle='#ff6070'; x.fillText(`✕ ${E(d.v).name}`,Rr.x+Rr.w-3,Rr.y+2); }
+  for(const d of F) if((d.k==='gunshot'||(d.k==='sound'&&d.l>=2))&&Math.abs(d.b-m)<=WIN){ const Rr=RC[d.r]; x.strokeStyle='#ffd24a'; x.lineWidth=2; x.strokeRect(Rr.x+1,Rr.y+1,Rr.w-2,Rr.h-2); x.textAlign='left'; x.fillStyle='#ffd24a'; x.fillText(`${d.k==='gunshot'?'총성':'큰 소리'} ${clock(d.b)}`,Rr.x+3,Rr.y+Rr.h-13); }
+  x.textAlign='center'; x.textBaseline='middle';
+  for(const a of arrowsOf(marks)) arrow(x,a.a,a.b,a.red,a.a.weak||a.b.weak);
+  for(const mk of marks){ if(drag&&drag.moved&&drag.m===mk) continue; dot(x,mk,F,sel); }
+  if(drag&&drag.moved) dot(x,{...drag.m,x:drag.x,y:drag.y},F,sel);
+ }
+ const worldOf=(cvs,ev)=>{ const r=cvs.getBoundingClientRect(); return {x:(ev.clientX-r.left)/r.width*MW*TS, y:(ev.clientY-r.top)/r.height*MH*TS}; };
+ function roomAtW(wx,wy){ const tx=Math.floor(wx/TS),ty=Math.floor(wy/TS);
+  for(const [dx,dy] of [[0,0],[0,1],[0,-1],[1,0],[-1,0]]){ const X=tx+dx,Y=ty+dy; if(X>=0&&Y>=0&&X<MW&&Y<MH&&ROOM[Y*MW+X]!==null) return ROOM[Y*MW+X]; } return null; }
+ function hitMark(marks,w){ let best=null,bd=15; for(const m of marks){ if(m.ghost) continue; const d=Math.hypot(m.x-w.x,m.y-w.y); if(d<bd){bd=d;best=m} } return best; }
+ const span=m=>m.t1>m.t0?`${clock(m.t0)}–${clock(m.t1)}`:clock(m.t0);
+ function tmControls(mn,mx,chips){ return `<div class="row tmc"><button type="button" data-d="-10" aria-label="10분 전">«</button><button type="button" data-d="-1" aria-label="1분 전">‹</button><input type="range" min="${mn}" max="${mx}" step="1" aria-label="시각"><button type="button" data-d="1" aria-label="1분 뒤">›</button><button type="button" data-d="10" aria-label="10분 뒤">»</button></div><div class="row" style="justify-content:space-between"><b class="tmt"></b><span class="dim">앞뒤 ${WIN}분의 증언을 함께 보여준다</span></div>${chips}`; }
+ function bindControls(el,mn,mx,get,set,render){ const rg=el.querySelector('input[type=range]');
+  rg.oninput=()=>{ set(+rg.value); render(); };
+  el.querySelectorAll('[data-d]').forEach(btn=>btn.onclick=()=>{ set(Math.max(mn,Math.min(mx,get()+ +btn.dataset.d))); render(); });
+  return m=>{ rg.value=m; el.querySelector('.tmt').textContent=`${clock(Math.max(mn,m-WIN))} – ${clock(Math.min(mx,m+WIN))}`; }; }
+ /* 취합된 증언 지도 (읽기) */
+ function claimPts(){ const by={}; for(const c of G.claims.values()){ const d=c.d; if(d.k!=='loc'&&d.k!=='pres') continue; const r=d.k==='pres'?'H':d.r;
+   (by[d.p]||(by[d.p]=[])).push({p:d.p,r,b:d.b,sp:c.sp,fact:isFact(c),phys:c.phys,key:d.p+':'+r+':'+d.b}); }
+  for(const p in by) by[p].sort((a,b)=>a.b-b.b); return by; }
+ function conflictsOf(by){ const bad=new Set(), mins=new Set();
+  for(const p in by){ const L=by[p]; for(let i=0;i<L.length;i++) for(let j=i+1;j<L.length&&L[j].b-L[i].b<30;j++){ const a=L[i],b=L[j]; if(a.r!==b.r&&b.b-a.b<DIST[a.r][b.r]){ bad.add(a.key); bad.add(b.key); mins.add(Math.floor(a.b/5)*5); } } }
+  return {bad,mins:[...mins].sort((a,b)=>a-b)}; }
+ function mountTMap(el){
+  mkIni(); const mx=G.t, by=claimPts(), CF=conflictsOf(by), F=facts();
+  const caseCh=G.cases.map(c=>({c,w:caseWin(c,F)}));
+  if(G.tmB==null||G.tmB>mx) G.tmB=caseCh.length?caseCh[caseCh.length-1].w.start:CF.mins.length?CF.mins[CF.mins.length-1]:Math.max(0,mx-5);
+  const chips=`<div class="row tmchips">${caseCh.map(o=>`<button type="button" data-j="${o.w.start}" style="border-color:#c9a24e">${N(o.c.v)} 사건 ${clock(o.w.start)}</button>`).join('')}${CF.mins.length?'<span class="dim">불가능한 증언</span>'+CF.mins.slice(-10).map(b=>`<button type="button" data-j="${b+2}">${clock(b)}</button>`).join(''):'<span class="dim">물리적으로 불가능한 증언 없음</span>'}</div>`;
+  el.innerHTML=`<div class="tmap"><canvas width="${MW*TS*2}" height="${MH*TS*2}"></canvas>${tmControls(0,mx,chips)}
+   <div class="tminfo card"></div>
+   <div class="tmleg dim">${G.ents.map(e=>`<span><i style="background:${e.look.cloth}"></i>${e.name}</span>`).join('')}<br>진한 원: 인정된 사실 · 흐린 원: 한 명만 증언 · 화살표: 이동 순서 · <span style="color:#ff6070">빨간 테두리·점선</span>: 이동 시간상 불가능한 증언 · <span style="color:#5fd06a">초록 테두리</span>: ${G.spec?'실제로 그곳에 있었음(진실)':'내가 직접 본 것'}</div></div>`;
+  const cvs=el.querySelector('canvas'), x=cvs.getContext('2d'), info=el.querySelector('.tminfo');
+  let sel=null, marks=[];
+  const N2=s=>s==='PHYS'?'모임 참석 확인':N(s);
+  function render(){ const m=G.tmB; setT(m);
+   const g={}; for(const p in by) for(const pt of by[p]){ if(pt.b<m-WIN||pt.b>m+WIN) continue;
+    const k=p+':'+pt.r; const o=g[k]||(g[k]={p:+p,r:pt.r,t0:pt.b,t1:pt.b,sp:new Set(),fact:false,phys:false,green:false,red:false});
+    o.t0=Math.min(o.t0,pt.b); o.t1=Math.max(o.t1,pt.b); pt.sp.forEach(s=>o.sp.add(s)); if(pt.fact)o.fact=true; if(pt.phys)o.phys=true; if(CF.bad.has(pt.key)) o.red=true; if(sawIt(+p,pt.r,pt.b)) o.green=true; }
+   marks=layoutMarks(Object.values(g).map(o=>({...o,weak:!o.fact}))); drawBoard(x,marks,m,sel,null);
+   if(sel){ const mine=marks.filter(k=>k.p===sel.p).sort((a,b)=>a.t0-b.t0);
+    info.innerHTML=!mine.length?`<b>${N(sel.p)}</b> <span class="dim">— 이 시각 앞뒤로 위치 증언이 없다.</span>`:
+     `<b>${N(sel.p)}</b>`+mine.map(k=>`<div style="margin-top:4px">${span(k)} ${RN[k.r]} — ${[...k.sp].map(s=>s===sel.p?'본인':N2(s)).join(', ')}${k.phys?(k.sp.size?', ':'')+'모임 참석 확인':''} <span class="tag ${k.fact?'g':''}">${k.fact?'인정됨':'미확인'}</span>${k.green?' <span class="tag g">내가 직접 봄</span>':''}${k.red?' <span class="tag r">불가능한 이동</span>':''}</div>`).join('');
+   } else info.innerHTML=`<span class="dim">${marks.length?'인물을 누르면 그 위치를 누가 증언했는지 보인다.':'이 시각 앞뒤로는 위치 증언이 없다.'}</span>`;
+  }
+  const setT=bindControls(el,0,mx,()=>G.tmB,v=>G.tmB=v,render);
+  el.querySelectorAll('[data-j]').forEach(btn=>btn.onclick=()=>{ G.tmB=Math.min(mx,+btn.dataset.j); render(); });
+  gest(cvs,'read',{tap:w=>{ const k=hitMark(marks,w); sel=k?{p:k.p}:null; render(); }});
+  render();
+ }
+ /* 증언 준비 지도 (편집): 내가 실제로 있었던 곳과 본 것을 구간(세그먼트)으로 묶는다 */
+ function baseSegs(b0,b1){ const me=P(), by={};
+  for(let b=b0;b<=b1;b++){ const pc=me.pos[b]; if(pc) for(const r in pc) (by[me.id]||(by[me.id]=[])).push({r,b}); }
+  for(const m of me.mem.values()){ const d=m.d; if(d.k==='loc'&&d.b>=b0&&d.b<=b1) (by[d.p]||(by[d.p]=[])).push({r:d.r,b:d.b}); }
+  const segs=[]; for(const p in by){ const L=by[p].sort((a,b)=>a.b-b.b); let cur=null;
+   for(const o of L){ if(cur&&cur.r===o.r&&o.b-cur.t1<=1){ cur.t1=o.b; continue; } cur={id:p+':'+o.r+':'+o.b,p:+p,r:o.r,t0:o.b,t1:o.b}; segs.push(cur); } }
+  return segs; }
+ function edOutput(ed,b0,b1){ const out=[], at={};
+  const put=(p,r,b)=>{ out.push({k:'loc',p,r,b}); at[p+':'+b]=r; };
+  for(const s of baseSegs(b0,b1)){ if(ed.omit[s.id]) continue; for(let b=s.t0;b<=s.t1;b++) put(s.p,ed.ov[s.id]||s.r,b); }
+  for(const a of ed.add) for(let b=a.t0;b<=a.t1;b++) put(a.p,a.r,b);
+  const me=P(), mv=[];
+  for(let b=b0+1;b<=b1;b++){ const a=me.pos[b-1], c=me.pos[b]; if(a&&c){ const f=Object.keys(a)[0], r=Object.keys(c)[0]; if(f!==r) mv.push({k:'move',p:me.id,f,r,b}); } }
+  for(const m of me.mem.values()) if(m.d.k==='move'&&m.d.b>b0&&m.d.b<=b1) mv.push(m.d);
+  for(const d of mv) if(at[d.p+':'+(d.b-1)]===d.f&&at[d.p+':'+d.b]===d.r) out.push(d);
+  return out; }
+ function mountTEdit(el,ed,b0,b1){
+  mkIni(); const me=P(), segs=baseSegs(b0,b1); if(ed.m==null) ed.m=Math.max(b0,b1-5);
+  el.innerHTML=`<div class="tmap"><canvas width="${MW*TS*2}" height="${MH*TS*2}" style="touch-action:none"></canvas>${tmControls(b0,b1,`<div class="row tmchips"><span class="dim">지어낸 목격 놓기</span>${G.ents.map(e=>`<button type="button" data-add="${e.id}" style="border-color:#f2a83a">${e.name}</button>`).join('')}</div>`)}
+   <div class="tminfo card"></div>
+   <div class="tmleg dim">${G.ents.map(e=>`<span><i style="background:${e.look.cloth}"></i>${e.name}${e===me?' (나)':''}</span>`).join('')}<br><span style="color:#5fd06a">초록 테두리</span>: 실제 그대로 · <span style="color:#f2a83a">주황 테두리</span>: 바꾸거나 지어낸 증언 · 흐린 원: 실제 위치 · <span style="color:#ff6070">빨간 점선</span>: 이동 시간상 불가능해져 들통나기 쉬운 부분<br>마커를 끌어 다른 방에 놓으면 그 구간 전체를 그 방으로 증언한다. 누르면 증언하지 않기 등을 고른다.</div></div>`;
+  const cvs=el.querySelector('canvas'), x=cvs.getContext('2d'), info=el.querySelector('.tminfo');
+  let sel=null, marks=[], drag=null, placing=null;
+  const inWin=s=>s.t1>=ed.m-WIN&&s.t0<=ed.m+WIN;
+  function build(){ const out=[];
+   for(const s of segs){ if(!inWin(s)) continue; const ov=ed.ov[s.id];
+    if(ed.omit[s.id]) out.push({...s,ghost:true,key:s.id});
+    else if(ov&&ov!==s.r){ out.push({...s,ghost:true,key:s.id}); out.push({...s,r:ov,gold:true,key:s.id}); }
+    else out.push({...s,green:true,key:s.id}); }
+   ed.add.forEach((a,i)=>{ if(inWin(a)) out.push({...a,gold:true,add:i}); });
+   const ls=layoutMarks(out);
+   const by={}; for(const k of ls) if(!k.ghost) (by[k.p]||(by[k.p]=[])).push(k);
+   for(const p in by){ const L=by[p].sort((a,b)=>a.t0-b.t0); for(let i=1;i<L.length;i++) if(impossible(L[i-1],L[i])){ L[i-1].red=true; L[i].red=true; } }
+   return ls; }
+  function render(){ setT(ed.m); marks=build(); drawBoard(x,marks,ed.m,sel,drag);
+   el.querySelectorAll('[data-add]').forEach(c=>c.classList.toggle('on',+c.dataset.add===placing));
+   if(drag) return;
+   if(placing!=null) info.innerHTML=`<b>${N(placing)}</b>${J(N(placing),'을','를').slice(N(placing).length)} ${clock(ed.m-2)}–${clock(ed.m+2)}에 보았다고 할 방을 지도에서 누른다. <button type="button" data-act="cancel">취소</button>`;
+   else if(sel){ const rows=[];
+    for(const s of segs.filter(s=>s.p===sel.p&&inWin(s))){ const ov=ed.ov[s.id], om=ed.omit[s.id];
+     rows.push(`<div class="row" style="margin-top:4px"><span>${span(s)} ${sel.p===me.id?'실제':'내가 봄'}: ${RN[s.r]} → ${om?'<span class="minus">증언하지 않음</span>':ov&&ov!==s.r?`<span style="color:#f2a83a">${RN[ov]}(으)로 증언</span>`:'그대로'}</span>
+      ${ov&&ov!==s.r?`<button type="button" data-act="reset" data-k="${s.id}">원래대로</button>`:''}<button type="button" data-act="${om?'unomit':'omit'}" data-k="${s.id}">${om?'다시 증언':'증언하지 않기'}</button></div>`); }
+    ed.add.forEach((a,i)=>{ if(a.p===sel.p&&inWin(a)) rows.push(`<div class="row" style="margin-top:4px"><span style="color:#f2a83a">${span(a)} 지어낸 목격: ${RN[a.r]}</span><button type="button" data-act="del" data-i="${i}">삭제</button></div>`); });
+    info.innerHTML=`<b>${N(sel.p)}</b>`+(rows.join('')||'<div class="dim">이 시각 앞뒤로 이 인물에 대해 증언할 것이 없다.</div>'); }
+   else info.innerHTML='<span class="dim">마커를 끌어 증언을 바꾸거나, 눌러서 세부 조정한다.</span>';
+   info.querySelectorAll('[data-act]').forEach(btn=>btn.onclick=()=>{ const a=btn.dataset.act, k=btn.dataset.k;
+    if(a==='reset') delete ed.ov[k]; else if(a==='omit') ed.omit[k]=1; else if(a==='unomit') delete ed.omit[k]; else if(a==='del') ed.add.splice(+btn.dataset.i,1); else if(a==='cancel') placing=null; render(); });
+  }
+  const setT=bindControls(el,b0,b1,()=>ed.m,v=>{ed.m=v},render);
+  el.querySelectorAll('[data-add]').forEach(btn=>btn.onclick=()=>{ placing=placing===+btn.dataset.add?null:+btn.dataset.add; sel=null; render(); });
+  gest(cvs,'edit',{lock:true,
+   down:w=>{ if(placing!=null){ const r=roomAtW(w.x,w.y); if(r){ ed.add.push({p:placing,r,t0:Math.max(b0,ed.m-2),t1:Math.min(b1,ed.m+2)}); sel={p:placing}; placing=null; render(); } drag=null; return true; }
+    const k=hitMark(marks,w); if(!k) return false; drag={m:k,x:w.x,y:w.y,moved:false,w0:w}; return true; },
+   move:w=>{ if(!drag) return; if(Math.hypot(w.x-drag.w0.x,w.y-drag.w0.y)>4) drag.moved=true; drag.x=w.x; drag.y=w.y; if(drag.moved) render(); },
+   up:w=>{ if(!drag) return; const d=drag; drag=null;
+    if(!d.moved){ sel={p:d.m.p}; render(); return; }
+    const r=roomAtW(w.x,w.y), k=d.m;
+    if(r){ if(k.add!=null) ed.add[k.add].r=r; else { const orig=segs.find(s=>s.id===k.key).r; if(r===orig) delete ed.ov[k.key]; else ed.ov[k.key]=r; delete ed.omit[k.key]; } }
+    sel={p:k.p}; render(); },
+   tap:()=>{ sel=null; render(); },
+   cancel:()=>{ drag=null; render(); }});
+  render();
+ }
+ function openNote(tab){ G.panel='note'; const p=P(); let body='';
+  if(tab==='truth'){ body=`<h3>지금까지의 진상</h3><ul class="list">${G.crimes.map(c=>`<li>${clock(c.t)} ${J(c.co?c.co.map(N).join(', '):N(c.a),'이','가')} ${J(N(c.v),'을','를')} ${WEAP[c.w]?WEAP[c.w].n:''}${c.fail?'로 습격했으나 실패':c.w==='poison'?'로 독살 시도':'로 살해'}</li>`).join('')||'<li class="dim">아직 아무 일도 없었다.</li>'}</ul>
+   <h3>공모</h3><ul class="list">${G.pacts.map(x=>`<li>${clock(x.t0)} ${x.m.map(N).join(', ')} — ${N(x.t)}</li>`).join('')||'<li class="dim">없음</li>'}</ul>
+   <h3>발견되지 않은 시신</h3><ul class="list">${G.deaths.filter(d=>!d.found).map(d=>`<li>${N(d.v)} — ${RN[d.r]} (${clock(d.t)} 사망)${d.seen.size?' · 본 사람: '+[...d.seen].map(N).join(', '):''}</li>`).join('')||'<li class="dim">없음</li>'}</ul>`; }
+  else if(tab==='mem'){ const items=[], segs={};
+   for(const m of p.mem.values()){ const d=m.d; if(d.k==='loc'){ (segs[d.p]||(segs[d.p]=[])).push(d); } else items.push({t:d.b,txt:describe(d)}); }
+   for(const q in segs){ const L=segs[q].sort((a,b)=>a.b-b.b); let cur=null; for(const d of L){ if(cur&&cur.r===d.r&&d.b-cur.t1<=1){cur.t1=d.b;continue} cur={r:d.r,t0:d.b,t1:d.b,p:+q}; items.push(cur); } }
+   for(const it of items) if(it.r){ it.t=it.t0; it.txt=`${span(it)} ${N(it.p)} — ${RN[it.r]}`; }
+   items.sort((a,b)=>b.t-a.t); body=items.length?`<ul class="list">${items.slice(0,200).map(it=>`<li>${it.txt}</li>`).join('')}</ul>`:'<p class="dim">아직 기록이 없다.</p>'; }
+  else if(tab==='fact'){ const F=facts(); body=`<h3>물리 증거와 사건</h3><ul class="list">${F.filter(d=>!['loc','pres','move'].includes(d.k)).map(d=>`<li>${describe(d)}</li>`).join('')||'<li class="dim">없음</li>'}</ul><h3>증언 지도</h3><div id="tm"></div>`; }
+  else if(tab==='talk'){ const ks=[...p.know].filter(k=>k.s!==p.id).sort((a,b)=>b.t-a.t); const pcs=pactsOf(p.id);
+   body=`${pcs.length?`<h3>공모</h3><ul class="list">${pcs.map(x=>`<li>${x.m.filter(i=>i!==p.id).map(N).join(', ')}와(과) — ${N(x.t)} (${clock(x.t0)})</li>`).join('')}</ul>`:''}<h3>대화로 알게 된 것</h3><ul class="list">${ks.map(k=>`<li>${clock(k.t)} ${knowTxt(k)}${k.x?'':' <span class="dim">(속내는 모름)</span>'}</li>`).join('')||'<li class="dim">아직 없다. 가까이 있는 사람에게 말을 걸어 보자.</li>'}</ul>`; }
+  else { body=caseCards(); }
+  show(`<h2>수첩</h2><div class="tabs">${G.spec?`<button type="button" data-t="truth" class="${tab==='truth'?'on':''}">진상</button>`:`<button type="button" data-t="mem" class="${tab==='mem'?'on':''}">내 기억</button><button type="button" data-t="talk" class="${tab==='talk'?'on':''}">대화</button>`}<button type="button" data-t="fact" class="${tab==='fact'?'on':''}">인정된 사실</button><button type="button" data-t="case" class="${tab==='case'?'on':''}">사건</button></div>${body}<div class="row" style="margin-top:14px"><button class="big" id="xClose" type="button">닫기</button></div>`);
+  pc.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>openNote(b.dataset.t)); $('xClose').onclick=hide; if(tab==='fact') mountTMap($('tm')); }
+ function caseCards(){ if(!G.cases.length) return '<p class="dim">아직 사건이 없다.</p>'; const F=facts();
+  return G.cases.map(c=>{ const w=caseWin(c,F); return `<div class="card"><b>${N(c.v)}</b> — ${RN[c.r]} · ${c.wound}<br><span class="dim">범행 추정 ${clock(w.start)}${w.end>w.start?'–'+clock(w.end):''} (${w.src}) · 마지막 생존 확인 ${clock(w.last)} · 처음 발견 ${clock(c.foundT)}</span><br>${c.acc!==null?`지목된 범인: <b>${N(c.acc)}</b> <span class="tag r">개연성 ${c.score}</span>`:'<span class="dim">지목된 범인 없음</span>'}</div>`; }).join(''); }
+ /* ---- 모임 ---- */
+ UI.openGather=()=>{ G.panel='gather'; TABST.tf=TABST.fc=TABST.dd=null; renderGather(); };
+ function renderGather(){ const g=G.gather, p=P(), canT=p.alive&&g.pres.has(p.id), canV=canT&&!p.arrested;
+  if(g.step==='phys'){
+   const list=g.newPhys.filter(d=>d.k!=='pres');
+   show(`<div class="hero"><h2>${g.reason}</h2><p>${clock(G.t)}, 응접홀에 모인 사람: ${G.ents.filter(e=>g.pres.has(e.id)).map(e=>e.name).join(', ')}. 서로의 몸과 소지품을 확인한다.</p></div>
+   <h3>새로 확인된 물리적 사실</h3><ul class="list">${list.map(d=>`<li>${describe(d)}</li>`).join('')||'<li class="dim">새로 확인된 것이 없다.</li>'}</ul>
+   <div class="bar"><button class="big" id="gNext" type="button">${canT?'증언하기':'증언을 지켜본다'}</button></div>`);
+   $('gNext').onclick=()=>{ if(canT){g.step='testify';renderGather()} else { g.newFacts=collectTestimony([]); g.step='facts'; renderGather(); } };
+  }
+  else if(g.step==='testify'){
+   const b0=G.lastGT, b1=G.t, ed=g.ed||(g.ed={ov:{},omit:{},add:[],m:null});
+   const ms=[...p.mem.values()].filter(m=>m.t>=G.lastGT&&m.d.k!=='loc'&&m.d.k!=='move').sort((a,b)=>a.t-b.t);
+   const bOpts=[]; for(let b=Math.floor(b0/5)*5;b<=b1;b+=5) bOpts.push(`<option value="${b}"${b+5>b1?' selected':''}>${tb(b)}</option>`);
+   show(`<h2>증언 준비</h2>${tabsHTML('tf',[
+    {id:'loc',label:'위치 증언',html:`<p class="dim">당신이 실제로 있었던 곳과 직접 본 사람들의 위치다. 그대로 말하거나, 끌어서 바꾸거나, 빼거나, 지어낼 수 있다.</p><div id="te"></div>`},
+    {id:'seen',label:`그 밖에 본 것 (${ms.length})`,html:`<p class="dim">체크한 것만 말한다.</p>${ms.map((m,i)=>`<label class="ck"><input type="checkbox" data-m="${i}" checked><span>${describe(m.d)}</span></label>`).join('')||'<p class="dim">새로 본 것이 없다.</p>'}`},
+    {id:'fake',label:'지어낸 증언',html:`<p class="dim">흔적이나 흉기에 관한 거짓 목격을 덧붙인다. (위치는 ‘위치 증언’ 지도에서 지어낸다)</p><div class="row"><select id="fP">${G.ents.filter(e=>e!==p).map(e=>`<option value="${e.id}">${e.name}</option>`).join('')}</select><select id="fK"><option value="blood">의 옷에 피</option><option value="carry">이(가) 흉기 소지</option></select><select id="fW">${Object.keys(WEAP).map(w=>`<option value="${w}">${WEAP[w].n}</option>`).join('')}</select><select id="fB">${bOpts.join('')}</select><button type="button" id="fAdd">추가</button></div><ul class="list" id="fList"></ul>`}])}
+   <div class="bar"><button class="big" id="gNext" type="button">증언 제출</button><span class="dim" style="align-self:center">둘 이상이 같은 내용을 말해야 ‘인정된 사실’이 된다.</span></div>`);
+   bindTabs(); mountTEdit($('te'),ed,b0,b1);
+   const fake=g.fake||(g.fake=[]); const drawFake=()=>{ $('fList').innerHTML=fake.map((d,i)=>`<li>${describe(d)} <button type="button" data-x="${i}" style="min-height:30px;padding:2px 8px">삭제</button></li>`).join('')||'<li class="dim">없음</li>'; $('fList').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{fake.splice(+b.dataset.x,1);drawFake()}); };
+   drawFake();
+   $('fAdd').onclick=()=>{ const k=$('fK').value, pp=+$('fP').value, b=+$('fB').value; fake.push(k==='blood'?{k,p:pp,b}:{k,p:pp,w:$('fW').value,b}); drawFake(); };
+   $('gNext').onclick=()=>{ if(window.__edHook) window.__edHook(ed,baseSegs(b0,b1),b0,b1); const out=edOutput(ed,b0,b1);
+    pc.querySelectorAll('[data-m]').forEach(c=>{ if(c.checked) out.push(ms[+c.dataset.m].d); });
+    out.push(...fake); g.newFacts=collectTestimony(out); g.step='facts'; renderGather(); };
+  }
+  else if(g.step==='facts'){
+   const nf=g.newFacts.filter(d=>d.k!=='pres'), oth=nf.filter(d=>d.k!=='loc'&&d.k!=='move'), nl=nf.length-oth.length;
+   show(`<h2>인정된 사실</h2>${tabsHTML('fc',[
+    {id:'new',label:`새로 인정 (${nf.length})`,html:`<p>이번 증언으로 위치·이동 사실 <b>${nl}</b>건, 그 밖의 사실 <b>${oth.length}</b>건이 새로 인정되었다.</p><ul class="list">${oth.map(d=>`<li>${describe(d)}</li>`).join('')||'<li class="dim">흔적·사건에 관해 새로 인정된 것은 없다.</li>'}</ul>`},
+    {id:'map',label:'증언 지도',html:'<div id="tm"></div>'},
+    {id:'case',label:`사건 (${G.cases.length})`,html:caseCards()}])}
+   <div class="bar"><button class="big" id="gNext" type="button">${G.cases.length?'추리로':'모임을 마친다'}</button></div>`);
+   bindTabs(); mountTMap($('tm'));
+   $('gNext').onclick=()=>{ if(G.cases.length){ g.props=botProposals(); g.step='deduce'; renderGather(); } else { g.verdict=[]; finishG(); } };
+  }
+  else if(g.step==='deduce'){
+   const F=facts();
+   const propHtml=g.props.map(pr=>{ const c=G.cases[pr.c]; const me=pr.s===p.id; const v=g.pv[pr.id];
+    return `<div class="card${me?' me':''}"><b>${N(pr.s)}</b> — ${N(c.v)} 사건 <span class="tag r">개연성 ${pr.score}</span><br><span class="dim">근거: ${pr.parts.join(', ')||'없음'}<br>제시: ${pr.by.map(N).join(', ')}</span>
+    <div class="row vote" style="margin-top:6px">${me?'<span class="minus">당신이 지목되었다</span>':canV?`<button type="button" class="y${v?' on':''}" data-v="${pr.id}" data-y="1">찬성</button><button type="button" class="n${!v?' on':''}" data-v="${pr.id}" data-y="0">반대</button>`:'<span class="dim">투표할 수 없다</span>'}</div></div>`; }).join('');
+   const nYes=g.props.filter(pr=>g.pv[pr.id]).length;
+   show(`<h2>추리</h2>${tabsHTML('dd',[
+    {id:'prop',label:`제시된 추리 (${g.props.length})`,html:`<p class="dim">과반이 찬성하면 지목된 사람을 제압해 체포한다. 개연성이 더 높은 추리는 기존 지목을 뒤집을 수 있다.</p>${propHtml||'<p class="dim">아직 아무도 추리를 내놓지 않았다.</p>'}`},
+    canT&&{id:'mine',label:'내 추리',html:`<p class="dim">인정된 사실만이 근거가 된다.</p><div class="row"><select id="dC">${G.cases.map(c=>`<option value="${c.id}">${E(c.v).name} 사건</option>`).join('')}</select><select id="dS">${G.ents.filter(e=>e.alive&&e!==p).map(e=>`<option value="${e.id}">${e.name}</option>`).join('')}</select><button type="button" id="dAdd">추리 제시</button></div><p class="dim" id="dPrev"></p>`},
+    {id:'case',label:`사건 (${G.cases.length})`,html:caseCards()},
+    {id:'map',label:'증언 지도',html:'<div id="tm"></div>'}])}
+   <div class="bar"><button class="big" id="gNext" type="button">표결</button><span class="dim" style="align-self:center">${canV?`찬성한 추리 ${nYes}건`:'당신은 투표할 수 없다'}</span></div>`);
+   bindTabs();
+   pc.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ g.pv[b.dataset.v]=b.dataset.y==='1'; renderGather(); });
+   mountTMap($('tm'));
+   if(canT){ const prev=()=>{ const c=G.cases[+$('dC').value], r=scoreCase(c,+$('dS').value,F); $('dAdd').disabled=!!r.impossible; $('dPrev').textContent=r.impossible?'범행 시간대 내내 체포되어 있었으므로 용의자가 될 수 없다.':`개연성 ${r.s} — ${r.parts.join(', ')||'근거 없음'}${r.s<=c.score?' (기존 지목보다 낮아 뒤집을 수 없다)':''}`; };
+    $('dC').onchange=prev; $('dS').onchange=prev; prev();
+    $('dAdd').onclick=()=>{ const c=G.cases[+$('dC').value]; const pr=addProp(g.props,c,+$('dS').value,p.id,F); g.pv[pr.id]=true; TABST.dd='prop'; renderGather(); }; }
+   $('gNext').onclick=()=>{ g.verdict=resolve(g.props,g.pv); g.step='verdict'; renderGather(); };
+  }
+  else if(g.step==='verdict'){
+   show(`<h2>표결 결과</h2><ul class="list">${g.verdict.map(l=>`<li>${l}</li>`).join('')||'<li class="dim">아무도 체포되지 않았다.</li>'}</ul>
+   <h3>현재 사건</h3>${caseCards()}<div class="bar"><button class="big" id="gNext" type="button">${g.final?'아침을 맞는다':'흩어진다'}</button></div>`);
+   $('gNext').onclick=finishG;
+  }
+ }
+ UI.openSpecMeet=()=>{ G.panel='gather'; TABST.sm=null; const g=G.gather; const vis=g.newPhys.filter(d=>d.k!=='pres');
+  show(`<div class="hero"><h2>${g.reason}</h2><p>${clock(G.t)} · 모인 사람: ${G.ents.filter(e=>g.pres.has(e.id)).map(e=>e.name).join(', ')}</p></div>
+  ${tabsHTML('sm',[
+   {id:'res',label:'결과',html:`<ul class="list">${g.verdict.map(l=>`<li>${l}</li>`).join('')||'<li class="dim">아무도 체포되지 않았다.</li>'}</ul>`},
+   {id:'fact',label:`확인된 사실 (${vis.length})`,html:`<ul class="list">${vis.map(d=>`<li>${describe(d)}</li>`).join('')||'<li class="dim">없음</li>'}</ul>`},
+   {id:'case',label:`사건 (${G.cases.length})`,html:caseCards()},
+   {id:'prop',label:`추리·표결 (${g.props.length})`,html:`${g.props.map(pr=>{ const c=G.cases[pr.c], vs=g.votes[pr.id]||[]; const guilty=G.deaths.some(d=>d.v===c.v&&d.a===pr.s);
+   return `<div class="card"><b>${N(pr.s)}</b> — ${N(c.v)} 사건 <span class="tag r">개연성 ${pr.score}</span> <span class="tag ${guilty?'g':''}">${guilty?'진범':'무고'}</span><br><span class="dim">근거: ${pr.parts.join(', ')||'없음'}<br>제시: ${pr.by.map(N).join(', ')}</span><br>${vs.map(v=>`<span class="tag ${v.y?'g':'r'}">${N(v.id)} ${v.y?'찬성':'반대'}</span>`).join(' ')}</div>`; }).join('')||'<p class="dim">아무도 추리를 내놓지 않았다.</p>'}`},
+   {id:'map',label:'증언 지도',html:'<div id="tm"></div>'}])}
+  <div class="bar"><button class="big" id="gNext" type="button">${g.final?'아침을 맞는다':'계속 관전'}</button></div>`);
+  bindTabs(); mountTMap($('tm')); $('gNext').onclick=finishG; };
+ function finishG(){ G.log.push(...(G.gather.verdict||[])); hide(); endGathering(); }
+ function lastHtml(){ const L=G.lastOne; if(!L) return ''; if(L.by==null) return '<h3>최후의 1인</h3><p>자유로운 사람이 아무도 남지 않아 밤이 끝났다.</p>';
+  const ks=Object.keys(L.dec); return `<h3>최후의 1인 — ${N(L.by)}</h3><p>${J(N(L.by),'이','가')} 유일하게 남아 체포된 사람들의 처우를 정했다.</p>${ks.length?`<ul class="list">${ks.map(id=>`<li>${N(+id)} — ${{free:'석방',keep:'체포 유지',kill:'처단'}[L.dec[id]]}</li>`).join('')}</ul>`:''}`; }
+ UI.openLastOne=(s,jailed)=>{ const dec={}; for(const j of jailed) dec[j.id]='keep';
+  const rel=j=>G.interests.filter(i=>i.o===s.id&&i.t===j.id).map(i=>`<span class="dim">당신과의 이해관계: 생존 시 ${i.al>0?'+':''}${i.al} / 생존 못 하면 ${i.de>0?'+':''}${i.de}</span>`).join('<br>')||'<span class="dim">당신과의 이해관계 없음</span>';
+  const draw=()=>{ show(`<div class="hero"><h2>최후의 1인</h2><p>사망하지도 체포되지도 않은 사람은 이제 당신뿐이다. 체포된 사람들을 어떻게 할지 정하면 그대로 아침을 맞는다.</p></div>
+   ${jailed.map(j=>`<div class="card"><b>${j.name}</b> <span class="dim">${JOBS[j.job].n} · 혐의 ${j.cases.size}건</span><br>${rel(j)}<div class="row vote" style="margin-top:6px">${[['free','석방','y'],['keep','체포 유지','n'],['kill','처단','n']].map(([k,l,c])=>`<button type="button" class="${c}${dec[j.id]===k?' on':''}" data-j="${j.id}" data-k="${k}">${l}</button>`).join('')}</div></div>`).join('')}
+   <p class="dim">석방된 사람은 생존으로, 체포 유지는 체포로(혐의 1건 −6, 2건 이상 −10), 처단은 사망(−10)으로 계산된다. 석방된 사람이 무언가를 할 기회는 없다.</p>
+   <div class="row" style="margin-top:14px"><button class="big" id="xDone" type="button">결정하고 아침을 맞는다</button></div>`);
+   pc.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{ dec[b.dataset.j]=b.dataset.k; draw(); }); $('xDone').onclick=()=>finishLast(dec); };
+  draw(); };
+ UI.openResult=()=>{ const R=results(); const me=R.findIndex(r=>r.e.isPlayer);
+  show(`<div class="hero"><h1>${clock(END_T)}, 구조대</h1><div class="rain"></div><p>폭풍이 그쳤다. ${me>=0?`당신의 결과는 <b>${R[me].total>0?'+':''}${R[me].total}점</b>, ${R.length}명 중 ${me+1}위.`:`관전한 밤의 결과다. 1위는 ${R[0].e.name}(${R[0].total>0?'+':''}${R[0].total}점).`}</p></div>
+  <h3>최종 승점</h3><table><tbody>${R.map(r=>`<tr><td><b>${r.e.name}</b>${r.e.isPlayer?' (나)':''}<br><span class="dim">${JOBS[r.e.job].n} · ${r.st}${isExt(r.e)?' · 몰살자':''}${r.fixed?' · −10 고정':r.floored?' · 하한 −10':''}</span></td><td><span class="dim">기본 ${r.base}</span>${r.its.map(x=>`<br><span class="dim">${N(x.i.t)} ${x.ts?'생존':x.kb?'직접 처리':'생존 못 함'}</span> <span class="${x.v>=0?'plus':'minus'}">${x.v>0?'+':''}${x.v}</span>`).join('')}</td><td class="n"><b>${r.total>0?'+':''}${r.total}</b></td></tr>`).join('')}</tbody></table>
+  ${lastHtml()}<h3>진상</h3><ul class="list">${G.crimes.map(c=>`<li>${c.w==='exec'?`최후의 1인 ${J(N(c.a),'이','가')} 체포된 ${J(N(c.v),'을','를')} 처단`:`${clock(c.t)} ${J(N(c.a),'이','가')} ${J(N(c.v),'을','를')} ${WEAP[c.w].n}${c.fail?'로 습격했으나 실패':c.w==='poison'?'로 독살':'로 살해'}`}</li>`).join('')||'<li>아무도 죽지 않은 밤이었다.</li>'}</ul>
+  <h3>모든 이해관계</h3><ul class="list">${G.interests.map(i=>`<li><b>${N(i.o)}</b> → ${N(i.t)}: <span class="dim">생존 시 ${i.al} / ${i.kb!=null?`그냥 죽으면 ${i.de} / 직접·공모로 처치 시 +${i.kb}`:`아니면 ${i.de}`} (${{partner:'동업',feud:'소송',secret:'약점',debt:'채권',black:'협박',extreme:'치명적 약점',exterm:'몰살 대상'}[i.kind]||'기타'})</span></li>`).join('')}</ul>
+  <div class="row" style="margin-top:14px"><button class="big" id="xNew" type="button">새 게임</button></div>`);
+  $('xNew').onclick=title; };
+ let OPT=(()=>{ try{ return {...DEF_OPT,...JSON.parse(localStorage.getItem('mansion_opt')||'{}')}; }catch(_){ return {...DEF_OPT}; } })(); if(OPT.wait>45) OPT.wait=45;
+ const MENU=[['mode','방식',[['play','직접 플레이'],['spec','관전자 (전지 시점)']]],['map','무대',[['small','저택 (4~6명)'],['large','큰 저택 (2층, 6~10명)'],['huge','거대 저택 (3층, 8~14명)']]],['n','손님 수',null],
+  ['style','봇의 살인 성향',[['calm','온건'],['normal','보통'],['wild','과격']]],['factN','‘인정된 사실’이 되는 증언 수',[[2,'2명'],[3,'3명']]],
+  ['wait','호출 후 회의까지 최대 대기',[[20,'20분'],[30,'30분'],[45,'45분']]],['night','밤의 길이',[[360,'짧은 밤 (19:00–01:00)'],[660,'긴 밤 (19:00–06:00)']]],
+  ['ext','몰살자',[['none','없음'],['maybe','있을 수도'],['always','항상']]],['release','체포된 사람 몰래 풀어주기',[[true,'허용'],[false,'불허']]],
+  ['stopMeet','관전 중 회의마다 멈춤',[[true,'멈춤'],[false,'멈추지 않음']]]];
+ function title(){ G=null; TUT=null; hideHud(true); tutEl.style.display='none'; tutEl.className=''; document.body.appendChild(tutEl);
+  let seen=null; try{ seen=localStorage.getItem('mansion_tut'); }catch(_){ seen='x'; }
+  if(!seen){ show(`<div class="hero"><h1>폭풍의 저택</h1><div class="rain"></div>
+   <p>산사태로 길이 끊긴 외딴 저택. 구조대는 아침에 온다. 손님들은 저마다 누군가가 살아 나가길, 혹은 살아 나가지 않길 바란다.</p>
+   <p>처음 오셨군요. 작은 저택에서 이 게임의 규칙을 하나씩 직접 해 보는 <b>튜토리얼</b>을 먼저 진행합니다. 10분 남짓 걸립니다.</p></div>
+   <div class="row" style="margin-top:18px"><button class="big" id="xTut" type="button">튜토리얼 시작</button><button class="big" id="xSkip" type="button">건너뛰기</button></div>
+   <p class="dim" style="margin-top:10px">튜토리얼은 4장(기본 · 추리 · 습격자 · 공모)으로 되어 있고, 메인 메뉴에서 언제든 다시 할 수 있습니다.</p>`);
+   $('xTut').onclick=()=>startTut(1,true); $('xSkip').onclick=()=>{ tutMark('skip'); title(); }; return; }
+  show(`<div class="hero"><h1>폭풍의 저택</h1><div class="rain"></div>
+  <p>산사태로 길이 끊긴 외딴 저택. 전화선도 끊겼다. 구조대는 아침에 도착한다.</p>
+  <p>손님들은 저마다 누군가가 살아 나가길, 혹은 살아 나가지 않길 바란다.</p>
+  <p class="dim">누구도 살인자로 정해져 있지 않다. 흉기는 흔적을 남기고, 사람들은 본 것을 기억한다. 시신을 발견하거나 수상한 일이 생기면 누구든 응접홀 중앙 테이블의 종을 울려 사람들을 모으고, 증언하고 추리한다.</p></div>
+  <h3>게임 설정</h3>${MENU.map(([k,l,opts])=>{ if(!opts){ const M=MAPS[OPT.map]; opts=[]; for(let v=M.min;v<=M.max;v++) opts.push([v,v+'명']); } return [k,l,opts]; }).map(([k,l,opts])=>(k==='stopMeet'&&OPT.mode!=='spec')?'':`<div style="margin:10px 0"><div class="dim" style="margin-bottom:4px">${l}</div><div class="row vote">${opts.map(([v,t])=>`<button type="button" class="y${OPT[k]===v?' on':''}" data-o="${k}" data-v='${JSON.stringify(v)}'>${t}</button>`).join('')}</div></div>`).join('')}
+  <div class="row" style="margin-top:18px"><button class="big" id="xNew" type="button">${OPT.mode==='spec'?'관전 시작':'손님으로 입장'}</button><button class="big" id="xTut" type="button">튜토리얼</button></div>
+  <p class="dim" style="margin-top:10px">프로토타입 v0.18</p>`);
+  pc.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{ const k=b.dataset.o, v=JSON.parse(b.dataset.v);
+   if(k==='map'&&v!==OPT.map){ OPT.n={small:6,large:8,huge:11}[v]; OPT.wait={small:30,large:45,huge:45}[v]; }
+   OPT[k]=v; { const M=MAPS[OPT.map]; OPT.n=Math.max(M.min,Math.min(M.max,OPT.n)); } try{localStorage.setItem('mansion_opt',JSON.stringify(OPT))}catch(_){} title(); });
+  $('xNew').onclick=start; $('xTut').onclick=tutMenu; }
+
+ /* ===================== 튜토리얼 ===================== */
+ const tutEl=$('tut');
+ const tutMark=v=>{ try{ localStorage.setItem('mansion_tut',v); }catch(_){} };
+ const tutDone=()=>{ try{ return JSON.parse(localStorage.getItem('mansion_tutc')||'[]'); }catch(_){ return []; } };
+ const tutSetDone=ch=>{ const d=tutDone(); if(!d.includes(ch)) d.push(ch); try{ localStorage.setItem('mansion_tutc',JSON.stringify(d)); }catch(_){} tutMark('done'); };
+ let TUT=null;
+ const nm=i=>E(i).name;
+ const at=(e,x,y)=>{ e.x=x*TS+8; e.y=y*TS+8; e.room=roomAt(e.x,e.y); e.path=[]; };
+ const pCl=f=>[...G.claims.values()].filter(c=>c.sp.has(0)&&f(c.d)).map(c=>({...c.d}));
+ const ck=()=>G.tut&&G.tut.kt!=null?clock(G.tut.kt):'범행 시각';
+ function tutGame(ch,roles,ints){
+  newGame({mode:'play',map:'tut',n:roles.length,style:'calm',factN:2,wait:20,night:660,ext:'none',release:true});
+  roles.forEach(([job,name,lk,x,y],i)=>{ const e=E(i); e.job=job; e.pname=name; e.name=JOBS[job].ic+name; e.look=LOOK[lk]; e.bold=.3; e.moral=3; e.h=.9; e.talkCool=9999; at(e,x,y); });
+  G.interests=ints.map(([o,t,al,de,kind,mutual])=>({o,t,al,de,kind,mutual:!!mutual}));
+  for(const e of G.ents) updateSusp(e);
+  G.tut={ch,freeze:1,m:0,f:{}}; }
+ const goTile=(e,x,y)=>{ e.path=bfs(tileOf(e),y*MW+x)||[]; };
+ const spotOf=(t,w)=>G.spots.find(s=>s.t===t&&(!w||s.w===w));
+ /* 범인 대본: 흉기를 집어 들고 → 피해자에게 가서 → 습격(반드시 성공) */
+ function scriptKill(T,k,v,w,next){
+  if(T.m==='go'){ const sp=spotOf('w',w); if(k.item){ T.m='hunt'; return; } if(nearSpot(k,sp)&&sp.n>0) pickup(k,sp); else if(!k.path.length) goTo(k,sp.ax); return; }
+  if(T.m==='hunt'){ if(!v.alive){ T.m='after'; return; }
+   if(k.room===v.room&&nearPx(k,v.x,v.y,TS*1.3)&&!k.busy&&!v.busy){ G.tutSure=1; if(startAttack(k,v)!==false) T.m='after'; else G.tutSure=0; return; }
+   if(!k.path.length||G.t%2===0) k.path=bfs(tileOf(k),tileOf(v))||[]; return; }
+  if(T.m==='after'){ if(k.busy||v.alive) return; G.tutSure=0; T.m=next; } }
+ /* 발견자 대본: 시신이 있는 방으로 가서 보고 → 종을 울린다 */
+ function scriptFind(T,f,v){
+  if(T.m==='find'){ goTo(f,tileOf(v)); T.m='find2'; return; }
+  if(T.m==='find2'){ if(G.deaths.some(d=>d.v===v.id&&d.seen.has(f.id))){ startSummon(f.id,`${v.name}의 시신 발견`); T.m='done'; } else if(!f.path.length) goTo(f,tileOf(v)); } }
+ const meetKey=()=>G.gather?G.gather.step:'';
+ const meetGeneric={phys:`<p><b>회의 — 물리적 사실</b></p><p>시신, 그리고 각자의 몸과 소지품(피·화약·흉기)은 확인 즉시 사실이 됩니다.</p>`,
+  facts:`<p><b>회의 — 인정된 사실</b></p><p>2명 이상이 같은 내용을 말한 것이 인정된 사실이 됩니다.</p>`,
+  verdict:`<p><b>회의 — 표결 결과</b></p><p>결과를 확인하고 다음으로 넘어가세요.</p>`};
+ const STEPS1=[
+  {next:1,h:()=>`<p><b>폭풍의 저택</b> 튜토리얼에 오신 것을 환영합니다.</p><p>산사태로 고립된 저택에서 아침 구조대가 올 때까지 버티는 게임입니다. <b>누구도 살인자로 정해져 있지 않습니다.</b> 각자 받은 <b>이해관계</b>가 사건을 일으킬 이유를 줄 뿐입니다.</p><p>이 작은 저택에서 규칙을 하나씩 직접 해 봅니다. 설명이 떠 있는 동안에는 시간이 멈춥니다.</p>`},
+  {h:()=>`<p><b>1. 정보 창</b></p><p>오른쪽 위 <b>정보</b> 버튼을 눌러 당신의 직업과 <b>이해관계</b>를 확인하고 닫으세요.</p><p class="dim">당신은 ${nm(3)}와(과) 동업 관계입니다. 그가 아침까지 살아 있으면 +3, 아니면 −3. 결과는 승패가 아니라 이런 승점의 합이고, 최악은 언제나 당신의 사망(−10)입니다.</p>`,
+   done:()=>{ if(G.panel==='info') G.tut.f.info=1; return G.tut.f.info&&!G.panel; }},
+  {h:()=>`<p><b>2. 이동</b></p><p>왼쪽 화면을 끌면 조이스틱이 나타납니다 (키보드: WASD·방향키). 응접홀을 나가 복도를 지나 <b>서재</b>로 가 보세요.</p><p class="dim">다른 사람은 <b>같은 방에 있을 때만</b> 보입니다. 화면 위쪽에 지금 있는 곳이 표시됩니다.</p>`,
+   done:()=>P().room==='L'},
+  {h:()=>`<p><b>3. 대화</b></p><p>${nm(1)}에게 다가가 오른쪽 아래 <b>대화 걸기: ${nm(1)}</b>를 누르고, 창에서 <b>대화한다</b>를 누르세요.</p><p class="dim">대화 창에서 털어놓을 이해관계, 의심 공유, 공모 제의를 고를 수 있습니다. 같은 방 사람들도 대화를 듣습니다. 지금은 둘뿐입니다.</p>`,
+   done:()=>{ if(G.talks.some(t=>t.a===0||t.b===0)) G.tut.f.talk=1; return !!G.tut.f.talk; }},
+  {h:()=>`<p><b>대화 중…</b></p><p>대화는 3~9분 걸립니다. 누가 들어오거나 큰 소리가 나면 끊길 수 있습니다. 끝날 때까지 기다리세요.</p><p class="dim">긍정적인 이해관계는 쉽게 털어놓지만, 누군가 사라지길 바라는 마음은 신뢰가 높고 단둘일 때만 털어놓습니다. 그 밖에는 ‘헐뜯는 것’으로만 드러납니다.</p>`,
+   done:()=>!P().busy&&!G.talks.some(t=>t.a===0||t.b===0)},
+  {h:()=>`<p><b>4. 흉기</b></p><p>대화로 알게 된 것은 <b>수첩</b>에 남습니다. 이제 <b>주방</b>으로 가서 <b>식칼</b>을 주워 보세요 (조리대 앞에서 <b>줍기</b>).</p><p class="dim">흉기를 든 모습은 같은 방 사람들이 기억합니다 — 주방에 있는 ${nm(4)}도 지금 당신을 보고 있습니다. 직업에 따라 다루기 익숙한 흉기가 있고(요리사→칼, 집사→집기 등), 그것도 의심 거리가 됩니다.</p>`,
+   done:()=>!!P().item},
+  {next:1,h:()=>`<p><b>흉기와 흔적</b></p><table><tbody><tr><td>날붙이</td><td>소리 작음 · 피 많이 묻음</td></tr><tr><td>둔기</td><td>옆방까지 들림 · 피가 겉으로 보임</td></tr><tr><td>총기</td><td>총성은 저택 전체 · 화약 냄새</td></tr><tr><td>끈</td><td>소리·피 없음 · 실패가 잦음</td></tr><tr><td>독</td><td>20~40분 뒤 사망 · 의사·정원사만 입수</td></tr></tbody></table><p class="dim">피는 세면대(3분)나 옷장(4분)에서 지울 수 있습니다. 습격에 쓴 흉기는 그 자리에 떨어집니다.</p>`},
+  {h:()=>`<p><b>흉기 내려놓기</b></p><p>이유 없이 흉기를 들고 다니면 의심받습니다. 오른쪽 아래 <b>버리기</b>로 내려놓으세요.</p>`,
+   done:()=>!P().item},
+  {h:()=>`<p><b>5. 사건</b></p><p>주방에서 잠시 기다려 보세요. 시간이 흐르는 동안 저택 어딘가에서는 다른 사람들이 저마다 움직입니다…</p><p class="dim">${nm(4)}와(과) 같은 방에 있는 동안은 서로가 서로의 <b>알리바이</b>가 됩니다. 혼자 있던 시간은 증명할 길이 없습니다.</p>`,
+   on:()=>{ G.tut.m='go'; }, done:()=>G.tut.m==='done'},
+  {h:()=>`<p><b>복도 쪽이 소란스럽습니다.</b></p><p>무슨 일이 있었는지 <b>객실 1</b>로 가 보세요.</p><p class="dim">둔기는 옆방까지 소리가 들리고, 총성은 저택 전체에 들립니다. 들은 소리도 기억으로 남습니다.</p>`,
+   done:()=>G.deaths.some(d=>d.seen.has(0))},
+  {h:()=>`<p><b>6. 종 울리기</b></p><p>${nm(3)}의 시신을 발견했습니다. <b>응접홀 중앙 테이블</b>로 가서 <b>종 울리기</b>를 누르세요.</p><p class="dim">종이 울리면 모두에게 모이라는 호출이 갑니다. 전원이 모이거나 대기 시간이 지나면 회의가 열립니다. 오지 않은 사람은 ‘호출에 응하지 않음’으로 기록됩니다.</p>`,
+   done:()=>!!G.summon||G.phase==='gather', after:()=>{ G.tut.freeze=0; for(const e of G.ents) if(e.bot){ e.A.mode='wander'; e.A.target=null; } }},
+  {h:()=>`<p><b>모이는 중…</b></p><p>사람들이 응접홀로 모입니다. 그동안 사람들을 살펴보세요. <b>옷에 핏자국</b>이 있는 사람이 보이면 화면 위에 알림이 뜹니다.</p>`,
+   done:()=>G.phase==='gather'},
+  {key:()=>G.gather?G.gather.step:'',h:()=>{ const st=G.gather?G.gather.step:'';
+    return ({phys:`<p><b>7. 회의 — 물리적 사실</b></p><p>시신, 그리고 각자의 몸과 소지품(피·화약·흉기)은 확인 즉시 <b>물리적 사실</b>이 됩니다. 확인하고 다음으로 넘어가세요.</p>`,
+     testify:`<p><b>회의 — 증언</b></p><p>당신이 기억하는 것(누구를 어디서 몇 시에 봤는지)을 증언합니다. 증언 준비 지도에서 마커를 끌어 바꾸거나 빼서 <b>거짓말</b>을 할 수도 있습니다.</p><p class="dim">지금은 그대로 제출해 보세요. 두 손가락으로 지도를 확대할 수 있습니다.</p>`,
+     facts:`<p><b>회의 — 인정된 사실</b></p><p>같은 내용을 2명 이상이 말하면 <b>인정된 사실</b>이 됩니다(본인 진술 포함). 증언 지도에서 시간 슬라이더로 누가 어디 있었는지 볼 수 있고, 방 사이 이동 시간상 <b>불가능한 증언</b>은 빨갛게 표시됩니다.</p>`,
+     deduce:`<p><b>회의 — 추리</b></p><p>사건마다 인정된 사실로 용의자 점수를 매깁니다: 범행 목격 +10, 범행 시간대에 현장에 있었거나 나오는 모습 +3, 옷에 핏자국 +3, 알리바이 −… 가장 그럴듯한 사람을 <b>체포하자고 제안</b>할 수 있습니다.</p><p class="dim">‘제시된 추리’마다 찬성·반대를 고르고 <b>표결</b>을 누르세요. 범인은 거짓 증언으로 엉뚱한 사람을 지목하기도 합니다. 근거와 개연성을 비교해 보세요.</p>`,
+     verdict:`<p><b>회의 — 투표</b></p><p>과반이 찬성하면 지목된 사람을 제압해 체포합니다. 개연성이 더 높은 추리가 나오면 나중에 뒤집고 석방할 수도 있습니다.</p>`})[st]||`<p><b>회의</b></p><p>화면의 안내를 따라 진행하세요.</p>`; },
+   done:()=>G.phase!=='gather'&&G.gCount>=1},
+  {next:1,h:()=>{ const b=E(2); return `<p><b>회의가 끝났습니다.</b></p><p>${b.arrested?`${J(b.name,'이','가')} 체포되었습니다. 진범이 맞습니다 — 그는 ${nm(3)}의 치명적인 약점을 쥐고 있었습니다.`:`진범 ${J(b.name,'은','는')} 체포되지 않았습니다. 증거가 모자랐거나 표가 갈린 것입니다. 실제 게임이라면 다음 회의에서 다시 몰아붙여야 합니다.`}</p>
+    <p class="dim">체포된 사람은 응접홀 구석에 묶여 움직이지 못하지만, 회의에서 증언과 추리는 할 수 있습니다. 아침까지 체포가 유지되어야 확정되며, 살인 1건이면 −6, 2건 이상이면 사망과 같은 −10입니다. 누군가 몰래 결박을 풀어 줄 수도 있습니다.</p>`; }},
+  {h:()=>`<p><b>8. 수첩</b></p><p>오른쪽 위 <b>수첩</b>을 열어 보고 닫으세요. 당신의 기억, 대화로 알게 된 것, 인정된 사실과 증언 지도가 모여 있습니다.</p>`,
+   done:()=>{ if(G.panel==='note') G.tut.f.note=1; return G.tut.f.note&&!G.panel; }},
+  {next:1,h:()=>`<p><b>9. 습격</b></p><p>흉기를 든 채 누군가에게 다가가면 <b>습격</b>할 수 있습니다(확인 창이 뜹니다). 다만 <b>양과 늑대</b> 규칙이 있습니다: 습격하는 쪽(같은 방의 공모자 포함)이 그 방의 자유로운 사람 수 이상이어야 합니다. 셋이 있는 방에서 혼자서는 습격할 수 없습니다.</p><p class="dim">같은 사람을 껄끄러워하는 사람끼리는 대화 중 넌지시 <b>공모</b>를 제의할 수 있고, <b>동행</b>을 청해 단둘이 될 수도 있습니다. 습격은 실패할 수 있고, 살아남은 사람은 습격자를 똑똑히 기억합니다.</p>`},
+  {next:1,last:1,h:()=>`<p><b>1장 끝</b></p><p>다음 장에서는 증언 지도로 추리하기, 습격자가 되어 흔적 지우기와 누명 씌우기, 공모하기를 차례로 해 봅니다. 실제 게임은 4~14명이 함께하고, 누가 무엇을 바라는지 모르는 채 시작합니다. 아침 구조대가 오면 살아 있는지, 체포됐는지, 이해관계가 어떻게 됐는지로 승점을 매깁니다.</p><p class="dim">모든 규칙은 정보 창의 <b>백과사전</b> 탭에 있습니다. 최후의 1인, 몰래 풀어주기, 몰살자 같은 특수 규칙도 그곳에 있습니다.</p>`}];
+ const tick1=()=>{ const T=G.tut, b=E(2), c=E(3), a=E(1); if(!b.alive) return;
+  if(T.m==='go'){ const sp=G.spots.find(s=>s.t==='w'&&s.w==='blunt');
+   if(!T.wit){ T.wit=1; a.path=bfs(tileOf(a),9*MW+21)||[]; }
+   if(b.item){ T.m='hunt'; return; }
+   if(nearSpot(b,sp)&&sp.n>0) pickup(b,sp); else if(!b.path.length) goTo(b,sp.ax); return; }
+  if(T.m==='hunt'){ if(!c.alive){ T.m='after'; return; }
+   if(b.room==='1'&&nearPx(b,c.x,c.y,TS*1.3)&&!b.busy&&!c.busy){ G.tutSure=1; const ok=startAttack(b,c); G.tutSure=ok===false?0:1; if(ok!==false) T.m='after'; return; }
+   if(!b.path.length||G.t%2===0) b.path=bfs(tileOf(b),tileOf(c))||[]; return; }
+  if(T.m==='after'){ if(b.busy||c.alive) return; G.tutSure=0; b.blood=1; b.A.mode='wander'; b.path=bfs(tileOf(b),3*MW+16)||[]; T.m='done'; } };
+ /* ---- 1장 ---- */
+ const setup1=()=>tutGame(1,[['writer','한서윤',0,2,12],['reporter','윤재혁',2,16,5],['butler','최도진',1,24,4],['merchant','강세라',4,23,14],['cook','박미령',3,3,4]],
+  [[0,3,3,-3,'partner',1],[3,0,3,-3,'partner',1],[2,3,-4,4,'extreme'],[1,0,2,-2,'debt']]);
+
+ /* ---- 2장: 추리 ---- 0 나, 1 최도진(범인), 2 윤재혁(목격자), 3 오민규(누명), 4 유지안(거짓 동조), 5 강세라(피해자) */
+ function setup2(){ tutGame(2,[['writer','한서윤',0,14,5],['butler','최도진',1,4,4],['reporter','윤재혁',2,21,9],['painter','오민규',5,16,5],['actor','유지안',6,4,12],['merchant','강세라',4,23,14]],
+  [[1,5,-4,4,'extreme'],[4,3,-3,3,'secret'],[0,3,2,-2,'debt']]);
+  const T=G.tut, lieI=()=>{ const o=[]; for(let b=T.kt-3;b<=T.kt+1;b++) o.push({k:'loc',p:3,r:'1',b}); return o; };
+  T.testi={1:(out,e)=>{ const w0=T.kt-25, w1=T.kt+12;
+    const r=out.filter(d=>!(d.b>=w0&&d.b<=w1&&(d.p===e.id||d.a===e.id||d.r==='1'||d.r==='C')));
+    for(let b=w0;b<=w1;b++){ const pc=e.pos[b]; if(pc&&!pc.H) r.push({k:'loc',p:e.id,r:'K',b}); }
+    return r.concat(lieI()); },
+   4:out=>out.concat(lieI())};
+  T.props=()=>{ const c=G.cases[0]; if(!c) return null; const F=facts(), pr=[]; addProp(pr,c,3,1,F); addProp(pr,c,3,4,F); addProp(pr,c,1,2,F); return pr; };
+  T.vote=(e,p)=>p.s===3?(e.id===1||e.id===4):p.s===1?(e.id===2||e.id===3):null; }
+ function tick2(){ const T=G.tut, k=E(1), w=E(2), v=E(5);
+  if(['go','hunt','after'].includes(T.m)) return scriptKill(T,k,v,'knife','wash0');
+  if(T.m==='wash0'){ k.blood=1; const sp=spotOf('sink'); goTo(k,sp.ax); T.m='wash'; return; }
+  if(T.m==='wash'){ const sp=spotOf('sink'); if(nearSpot(k,sp)&&!k.busy){ startBusy(k,3,'wash',()=>{k.blood=0;}); T.m='wash2'; } else if(!k.path.length) goTo(k,sp.ax); return; }
+  if(T.m==='wash2'){ if(!k.busy){ goTile(k,5,12); T.m='wait'; T.dt=G.t+4; } return; }
+  if(T.m==='wait'){ if(G.t>=T.dt) T.m='find'; return; }
+  scriptFind(T,w,v); }
+ const STEPS2=[
+  {next:1,h:()=>`<p><b>2장 — 추리: 증언 지도 읽기</b></p><p>당신은 서재에서 ${nm(3)}와(과) 함께 책을 읽고 있습니다. 저택 어딘가에서 일이 벌어집니다. 당신은 서재를 떠나지 않습니다.</p><p class="dim">이번 장의 목표: 회의에서 증언 지도를 보고, 당신의 한 표로 진범을 체포하는 것.</p>`},
+  {h:()=>`<p><b>서재에서…</b></p><p>시간이 빠르게 흐릅니다(×4). 당신은 계속 ${nm(3)}와(과) 서재에 있습니다.</p>`,
+   on:()=>{ G.tut.lock=1; G.speed=4; $('bSpd').textContent='×4'; G.tut.m='go'; }, done:()=>!!G.summon,
+   after:()=>{ G.tut.lock=0; G.tut.freeze=0; G.speed=1; $('bSpd').textContent='×1'; for(const e of G.ents) if(e.bot){ e.A.mode='wander'; e.A.target=null; } }},
+  {h:()=>`<p><b>종이 울렸습니다.</b></p><p>${J(nm(2),'이','가')} ${nm(5)}의 시신을 발견했습니다. 응접홀로 가세요.</p>`, done:()=>G.phase==='gather'},
+  {key:meetKey,h:()=>({...meetGeneric,
+    testify:`<p><b>증언</b></p><p>당신은 그 시각 내내 ${nm(3)}와(과) 서재에 있었습니다. 기억 그대로 제출하세요.</p>`,
+    facts:`<p><b>증언 지도 읽기</b></p><p>인정된 사실 화면의 <b>증언 지도</b>에서 시간 슬라이더를 <b>${ck()}</b> 근처로 옮겨 보세요.</p><p>${J(nm(3),"이","가")} <b>객실 1</b>에 있었다는 증언과 <b>서재</b>에 있었다는 증언이 같은 시각에 함께 있어 <span class="minus">빨간 테두리</span>(이동 시간상 불가능)로 표시됩니다. 마커를 누르면 누가 증언했는지 보입니다.</p><p class="dim">${J(nm(2),'이','가')} 복도에서 본 ${nm(1)}의 모습도 찾아보세요. 한 사람만 말한 증언은 흐리게 보입니다.</p>`,
+    deduce:`<p><b>당신의 한 표</b></p><p>추리가 둘 제시됐습니다. 개연성은 ${nm(3)} 쪽이 높습니다 — ${nm(1)}와(과) ${J(nm(4),'이','가')} 그를 객실 1에서 봤다고 했으니까요. 하지만 당신은 그 시각 ${J(nm(3),'을','를')} 서재에서 직접 봤습니다.</p><p>표는 정확히 갈려 있어 <b>당신의 한 표가 결과를 정합니다.</b> 진범이라고 생각하는 쪽에 찬성, 아닌 쪽에 반대하고 <b>표결</b>하세요.</p>`})[meetKey()]||`<p>화면의 안내를 따라 진행하세요.</p>`,
+   done:()=>G.phase!=='gather'&&G.gCount>=1},
+  {next:1,h:()=>{ const k=E(1), i=E(3); return k.arrested?`<p><b>정답입니다.</b></p><p>${J(k.name,'이','가')} 체포됐습니다. 그는 칼을 들고 객실 1로 들어갔고, 주방에서 피를 씻은 뒤 자신은 줄곧 주방에 있었다고 했습니다. ${J(nm(4),'은','는')} ${J(i.name,'을','를')} 싫어해 거짓말에 동조했습니다.</p><p class="dim">개연성은 인정된 사실로만 계산됩니다. 거짓말도 둘이 맞추면 사실이 되지만, 다른 사실과 부딪히면 증언 지도에 빨갛게 드러납니다.</p>`
+    :i.arrested?`<p><b>누명입니다.</b></p><p>${J(i.name,'이','가')} 체포됐습니다. 진범은 ${nm(1)}였습니다. 당신은 그 시각 ${J(i.name,'을','를')} 서재에서 봤죠. 증언 지도의 빨간 테두리가 그 거짓말을 가리키고 있었습니다.</p>`
+    :`<p><b>진범을 놓쳤습니다.</b></p><p>아무도 체포되지 않았습니다. 진범은 ${nm(1)}였습니다. ${J(nm(2),'이','가')} 그가 칼을 들고 객실 1로 들어가는 것을 봤다고 증언했죠.</p>`; }},
+  {next:1,last:1,h:()=>`<p><b>2장 끝</b></p><p>실제 게임에서는 봇들도 저마다 이해관계에 따라 거짓말을 하고, 투표합니다. 누가 누구를 감싸고 누구를 몰아가는지가 단서가 됩니다.</p>`}];
+
+ /* ---- 3장: 습격자 ---- 0 나, 1 남궁철(피해자), 2 서하린(누명), 3 유지안(동조), 4 박미령 */
+ function setup3(){ tutGame(3,[['writer','한서윤',0,4,12],['lawyer','남궁철',7,16,4],['mechanic','서하린',8,23,4],['actor','유지안',6,12,12],['cook','박미령',3,14,12]],
+  [[0,1,-4,4,'extreme'],[3,2,-3,3,'secret']]);
+  const T=G.tut;
+  T.testi={3:out=>out.concat(pCl(d=>d.k==='loc'&&d.p===2))};
+  const framed=()=>G.cases[0]&&scoreCase(G.cases[0],2,facts()).s>=3;
+  T.props=()=>{ if(!framed()) return null; const pr=[]; addProp(pr,G.cases[0],2,3,facts()); return pr; };
+  T.vote=(e,p)=>p.s===2&&framed()?true:null; }
+ function tick3(){ const T=G.tut, p=P(), v=E(1), z=E(4);
+  if(T.armed&&v.alive) G.tutSure=1;
+  if(!v.alive&&!T.killed&&!p.busy){ T.killed=1; G.tutSure=0; p.blood=1; }
+  if(T.m==='dw'){ if(p.room==='H'||G.t>=T.dw) T.m='find'; return; }
+  scriptFind(T,z,v); }
+ const STEPS3=[
+  {next:1,h:()=>`<p><b>3장 — 습격자</b></p><p>이번에는 당신이 일을 저지릅니다. ${J(nm(1),'은','는')} 당신의 <b>치명적 약점</b>을 쥐고 있습니다(그가 살아 나가면 −4, 아니면 +4). 그는 지금 혼자 서재에 있습니다.</p><p class="dim">응접홀에는 ${nm(3)}와(과) ${J(nm(4),'이','가')} 있고, ${J(nm(2),'은','는')} 욕실에 혼자 있습니다.</p>`},
+  {h:()=>`<p><b>흉기 고르기</b></p><p>주방으로 가서 <b>식칼</b>을 주우세요. 주방엔 아무도 없으니 흉기를 드는 모습을 본 사람은 없습니다.</p><p class="dim">둔기는 옆방까지 소리가 들리고, 총성은 저택 전체에 들립니다. 칼은 조용하지만 피가 많이 묻습니다.</p>`, done:()=>!!P().item},
+  {h:()=>`<p><b>습격</b></p><p>서재로 가서 ${nm(1)}에게 다가가 <b>습격: ${nm(1)}</b>를 누르고 확인하세요.</p><p class="dim">양과 늑대: 습격하는 쪽이 그 방의 자유로운 사람 수 이상이어야 합니다. 둘이 있는 방에서 혼자서는 습격할 수 없습니다. (튜토리얼에서는 반드시 성공합니다.)</p>`,
+   on:()=>{ G.tut.armed=1; }, done:()=>!E(1).alive&&!P().busy},
+  {h:()=>`<p><b>흔적 지우기</b></p><p>옷에 피가 묻었습니다. 이대로 회의에 가면 ‘옷에 핏자국’이 물리적 사실이 됩니다. 욕실에는 ${J(nm(2),'이','가')} 있으니, 아무도 없는 <b>주방 세면대</b>에서 씻으세요(3분).</p><p class="dim">흉기는 현장에 떨어졌습니다. 옷장에서 갈아입어도(4분) 피는 지워집니다.</p>`, done:()=>!P().blood},
+  {h:()=>`<p><b>태연하게</b></p><p>응접홀로 돌아가 사람들 사이에 섞이세요. 곧 누군가 시신을 발견할 겁니다.</p>`,
+   on:()=>{ G.tut.m='dw'; G.tut.dw=G.t+10; }, done:()=>!!G.summon, after:()=>{ G.tut.freeze=0; for(const e of G.ents) if(e.bot){ e.A.mode='wander'; e.A.target=null; } }},
+  {h:()=>`<p><b>모이는 중…</b></p><p>모두 응접홀로 모입니다.</p>`, done:()=>G.phase==='gather'},
+  {key:meetKey,h:()=>({...meetGeneric,
+    phys:`<p><b>물리적 사실</b></p><p>피를 지웠으니 당신 몸에서는 아무것도 나오지 않습니다. 현장의 식칼은 누구 것인지 알 수 없습니다.</p>`,
+    testify:`<p><b>누명 씌우기</b></p><p>증언 준비 지도에서:</p><p>① 시간 슬라이더를 <b>${ck()}</b>에 맞춥니다.<br>② ‘지어낸 목격 놓기’에서 <b>${nm(2)}</b>를 누른 뒤, 지도의 <b>서재</b>를 누릅니다.<br>③ 서재에 있는 <b>당신의 마커</b>를 끌어 <b>주방</b>에 놓습니다.</p><p>그리고 증언을 제출하세요.</p><p class="dim">주황 테두리는 바꾸거나 지어낸 증언입니다. 빨간 점선이 생기면 이동 시간상 불가능해 들통나기 쉽습니다.</p>`,
+    facts:(()=>{ const f=facts().some(d=>d.k==='loc'&&d.p===2&&d.r==='L'); return f?`<p><b>누명이 사실이 됐습니다.</b></p><p>${J(nm(3),'도','도')} ${J(nm(2),'을','를')} 서재에서 봤다고 똑같이 증언했습니다. ${J(nm(3),'은','는')} 마침 ${J(nm(2),'이','가')} 사라지길 바라고 있었죠. 두 사람이 말했으니 <b>인정된 사실</b>입니다.</p>`
+     :`<p><b>누명이 사실이 되지 못했습니다.</b></p><p>지어낸 증언에 동조한 사람이 없거나, 시각·장소가 맞지 않았습니다. 혼자 한 말은 사실이 되지 않습니다.</p>`; })(),
+    deduce:`<p><b>추리</b></p><p>${E(2).name}에 대한 추리가 있다면 찬성하고 <b>표결</b>하세요.</p>`})[meetKey()]||`<p>화면의 안내를 따라 진행하세요.</p>`,
+   done:()=>G.phase!=='gather'&&G.gCount>=1},
+  {next:1,h:()=>{ const s=E(2), p=P(); return p.arrested?`<p><b>들켰습니다.</b></p><p>당신이 체포됐습니다. 지어낸 증언이 다른 사실과 부딪혔거나, 흔적이 남았던 겁니다.</p>`
+    :s.arrested?`<p><b>누명 씌우기 성공.</b></p><p>${J(s.name,'이','가')} 체포됐습니다. 아침까지 이대로라면 당신은 ${nm(1)}의 죽음으로 +4, 자유로운 몸으로 0.</p><p class="dim">거짓말은 혼자서는 사실이 되지 않습니다. 같은 사람을 미워하는 누군가가 마침 같은 말을 해 줘야 합니다. 반대로, 누군가 지나치게 한 사람을 몰아간다면 그 사람의 이해관계를 의심해 볼 만합니다.</p>`
+    :G.ents.some(e=>e.arrested)?`<p><b>엉뚱한 사람이 체포됐습니다.</b></p><p>${G.ents.filter(e=>e.arrested).map(e=>e.name).join(', ')} — 시신을 발견하러 현장에 드나든 것이 오히려 의심을 샀습니다. 당신은 무사하지만, 노린 대로 된 것은 아닙니다.</p><p class="dim">누명을 씌우려면 같은 거짓말을 해 줄 사람이 필요합니다. ${J(nm(3),'은','는')} ${J(nm(2),'이','가')} 사라지길 바라고 있었습니다.</p>`
+    :`<p><b>아무도 체포되지 않았습니다.</b></p><p>당신은 무사하지만, 누명은 씌우지 못했습니다. 다음 회의에서 다시 시도하거나, 조용히 아침을 기다리는 것도 방법입니다.</p>`; }},
+  {next:1,last:1,h:()=>`<p><b>3장 끝</b></p><p>습격 → 흔적 지우기 → 증언 조작. 실제 게임에서는 목격자, 소리, 피, 흉기 소지, 호출에 늦은 것까지 모두 단서가 됩니다.</p>`}];
+
+ /* ---- 4장: 공모 ---- 0 나, 1 문채원(공모자), 2 남궁철(피해자), 3 윤재혁, 4 박미령 */
+ function setup4(){ tutGame(4,[['writer','한서윤',0,4,12],['maid','문채원',9,6,12],['lawyer','남궁철',7,12,12],['reporter','윤재혁',2,14,12],['cook','박미령',3,6,15]],
+  [[0,2,-3,3,'black'],[1,2,-3,3,'black']]);
+  const T=G.tut; T.open=[1];
+  T.testi={1:(out,e)=>{ if(T.kt==null) return out; const w0=T.kt-12, w1=T.kt+8, ids=[0,e.id];
+   const r=out.filter(d=>!(d.b>=w0&&d.b<=w1&&(d.r==='L'||ids.includes(d.p)||ids.includes(d.a))));
+   return r.concat(pCl(d=>d.k==='loc'&&ids.includes(d.p)&&d.b>=w0&&d.b<=w1)); }}; }
+ function tick4(){ const T=G.tut, p=P(), q=E(1), v=E(2), w=E(3);
+  if(T.armed&&v.alive) G.tutSure=1;
+  if(T.follow&&!escOf(q)&&!q.busy&&(q.room!==p.room||!nearPx(q,p.x,p.y,TS*2))&&(G.t%2===0||!q.path.length)) q.path=bfs(tileOf(q),tileOf(p))||[];
+  if(T.lure&&!T.lured){ T.lured=1; goTile(v,16,4); }
+  if(!v.alive&&!T.killed&&!p.busy&&!q.busy){ T.killed=1; G.tutSure=0; T.follow=0; p.blood=1; q.blood=0; goTile(q,3,4); }
+  if(T.m==='dw'){ if(p.room==='H'||G.t>=T.dw) T.m='find'; return; }
+  scriptFind(T,w,v); }
+ const STEPS4=[
+  {next:1,h:()=>`<p><b>4장 — 공모</b></p><p>${J(nm(2),'이','가')} 당신을 <b>협박</b>하고 있습니다(그가 살아 나가면 −3, 아니면 +3). 그런데 협박당하는 사람이 당신만은 아닐지도 모릅니다.</p><p class="dim">응접홀엔 다섯 명이 모여 있습니다. 양과 늑대 규칙 때문에 혼자서는 손쓸 수 없습니다. 하지만 둘이라면…</p>`},
+  {h:()=>`<p><b>불러내기</b></p><p>${nm(1)}에게 다가가 <b>동행 제의: ${nm(1)}</b>를 누르고, 목적지를 <b>욕실</b>로 골라 같이 가자고 하세요.</p><p class="dim">상대는 목적지를 모른 채, 당신에 대한 생각만으로 수락 여부를 정합니다. 응접홀 사람들은 둘이 함께 나가는 모습을 기억합니다.</p>`,
+   done:()=>G.escorts.some(x=>x.lead===0&&x.fol===1)||(P().room==='B'&&E(1).room==='B')},
+  {h:()=>`<p><b>욕실로</b></p><p>욕실로 가세요. ${J(nm(1),'이','가')} 따라옵니다. 도착하면 동행이 끝납니다.</p>`, done:()=>P().room==='B'&&E(1).room==='B'&&!escOf(P())},
+  {h:()=>`<p><b>떠보기와 제의</b></p><p>단둘입니다. <b>대화 걸기: ${nm(1)}</b> → 털어놓을 이해관계에서 <b>${J(nm(2),'이','가')} 사라지길 바란다</b>를 체크하고, 공모 제의에서 <b>${nm(2)}을(를) 함께…</b>를 골라 대화하세요.</p><p class="dim">부정적인 이해관계는 단둘일 때만 털어놓을 수 있습니다. 상대가 같은 사람을 껄끄러워해야 제의가 통합니다. 제의 자체는 증거가 되지 않습니다.</p>`,
+   done:()=>G.pacts.some(x=>x.m.includes(0)&&x.m.includes(1))&&!P().busy},
+  {next:1,h:()=>`<p><b>공모 성립</b></p><p>${nm(1)}도 ${nm(2)}에게 협박당하고 있었습니다. 이제 둘은 한 편입니다. 공모자는 함께 덮치고(양과 늑대에서 같은 편으로 셈), 회의에서 서로를 감쌉니다.</p><p class="dim">마침 ${J(nm(2),'이','가')} 혼자 서재로 향했습니다.</p>`,
+   after:()=>{ G.tut.follow=1; G.tut.lure=1; }},
+  {h:()=>`<p><b>준비</b></p><p>주방에서 <b>식칼</b>을 주우세요. ${J(nm(1),'이','가')} 당신을 따라다닙니다.</p>`, done:()=>!!P().item},
+  {h:()=>`<p><b>함께 덮치기</b></p><p>서재로 가서 ${nm(2)}에게 <b>습격</b>하세요. ${J(nm(1),'이','가')} 같은 방에 있으면 맨손으로 거듭니다. 여럿이 덮치면 성공률이 크게 오릅니다.</p>`,
+   on:()=>{ G.tut.armed=1; }, done:()=>!E(2).alive&&!P().busy},
+  {h:()=>`<p><b>흔적 지우기</b></p><p>주방 세면대에서 피를 씻으세요. ${J(nm(1),'은','는')} 주방으로 갑니다.</p>`, done:()=>!P().blood},
+  {h:()=>`<p><b>돌아가기</b></p><p>응접홀로 돌아가세요. 곧 누군가 시신을 발견합니다.</p>`,
+   on:()=>{ G.tut.m='dw'; G.tut.dw=G.t+10; }, done:()=>!!G.summon, after:()=>{ G.tut.freeze=0; for(const e of G.ents) if(e.bot){ e.A.mode='wander'; e.A.target=null; } }},
+  {h:()=>`<p><b>모이는 중…</b></p>`, done:()=>G.phase==='gather'},
+  {key:meetKey,h:()=>({...meetGeneric,
+    testify:`<p><b>거짓 알리바이</b></p><p>① 시간 슬라이더를 <b>${ck()}</b>에 맞춥니다.<br>② 서재에 있는 <b>당신의 마커</b>를 끌어 <b>주방</b>에 놓습니다.<br>③ 서재에 있는 <b>${nm(1)}의 마커</b>도 끌어 <b>주방</b>에 놓습니다.</p><p>그리고 제출하세요. ${J(nm(1),'도','도')} 당신과 똑같이 증언합니다.</p>`,
+    facts:(()=>{ const f=facts(), a=f.some(d=>d.k==='loc'&&d.p===0&&d.r==='K'), b=f.some(d=>d.k==='loc'&&d.p===1&&d.r==='K'); return a&&b?`<p><b>알리바이 성립</b></p><p>당신과 ${J(nm(1),'이','가')} 서로를 주방에서 봤다고 말했습니다. 본인 진술도 한 사람으로 세니, 둘 다 그 시각 주방에 있었다는 것이 <b>인정된 사실</b>이 됐습니다. 서재까지 갈 수 없었다는 알리바이입니다.</p>`
+     :`<p><b>알리바이가 맞지 않았습니다.</b></p><p>두 사람의 증언이 같은 시각·같은 방을 가리키지 않으면 사실이 되지 않습니다.</p>`; })(),
+    deduce:`<p><b>추리</b></p><p>누가 지목되는지 보세요. 당신이나 ${J(nm(1),'이','가')} 지목된다면 반대하세요.</p>`})[meetKey()]||`<p>화면의 안내를 따라 진행하세요.</p>`,
+   done:()=>G.phase!=='gather'&&G.gCount>=1},
+  {next:1,h:()=>{ const p=P(), q=E(1); return p.arrested||q.arrested?`<p><b>들켰습니다.</b></p><p>${[p,q].filter(e=>e.arrested).map(e=>e.name).join(', ')} 체포. 알리바이가 맞지 않았거나 다른 목격이 있었습니다.</p>`
+    :`<p><b>공모 성공.</b></p><p>아무도 체포되지 않았습니다. ${nm(2)}의 협박은 끝났고(+3), 당신과 ${J(nm(1),'은','는')} 서로의 알리바이가 되어 주었습니다.</p><p class="dim">공모자는 서로 감싸지만, 한쪽이 체포되면 다른 쪽을 끌어들일 수도 있습니다. 응접홀 사람들은 둘이 함께 나가는 걸 봤다는 것도 잊지 마세요.</p>`; }},
+  {next:1,last:1,h:()=>`<p><b>4장 끝 — 튜토리얼 완료</b></p><p>이제 실제 저택으로 갈 차례입니다. 실제 게임에서는 누가 무엇을 바라는지 모르는 채 시작하고, 봇들도 당신처럼 떠보고, 공모하고, 거짓말합니다.</p><p class="dim">모든 규칙은 정보 창의 백과사전에 있습니다.</p>`}];
+
+ const CH=[null,
+  {name:'기본 — 저택의 하룻밤',d:'이동, 정보 창, 대화, 흉기, 시신 발견, 종, 회의, 수첩',start:setup1,steps:null,tick:null},
+  {name:'추리 — 증언 지도 읽기',d:'거짓 증언이 섞인 회의에서, 증언 지도를 보고 당신의 한 표로 진범을 가려낸다',start:setup2,steps:STEPS2,tick:tick2},
+  {name:'습격자 — 흔적 지우기와 누명',d:'습격하고, 피를 씻고, 다른 사람의 행적을 조작해 증언한다',start:setup3,steps:STEPS3,tick:tick3},
+  {name:'공모 — 함께 저지르고 서로 감싸기',d:'불러내어 떠보고, 공모하고, 함께 덮친 뒤 서로의 거짓 알리바이가 된다',start:setup4,steps:STEPS4,tick:tick4}];
+ CH[1].steps=STEPS1; CH[1].tick=tick1;
+ const curSteps=()=>TUT?CH[TUT.ch].steps:null;
+ function startTut(ch,first){ ch=ch||1; CH[ch].start(); G.tut.ch=ch; TUT={ch,i:0,sig:'',min:false,first:!!first};
+  tutEl.className=''; document.body.appendChild(tutEl);
+  hideHud(false); G.speed=1; $('bSpd').textContent='×1'; lastActSig=''; hide(); const s=curSteps()[0]; if(s.on) s.on(); tutRender(); }
+ function tutMenu(){ G=null; TUT=null; hideHud(true); tutEl.style.display='none'; tutEl.className=''; document.body.appendChild(tutEl); const done=tutDone();
+  show(`<div class="hero"><h2>튜토리얼</h2><p>작은 저택에서 이 게임의 규칙을 하나씩 직접 해 봅니다. 순서대로 하는 것을 권합니다.</p></div>
+   ${CH.slice(1).map((c,i)=>`<div class="card" style="margin:10px 0"><b>${i+1}장. ${c.name}</b> ${done.includes(i+1)?'<span style="color:#5fd06a">✔ 완료</span>':''}<br><span class="dim">${c.d}</span>
+    <div class="row" style="margin-top:8px"><button type="button" class="big" data-ch="${i+1}">시작</button></div></div>`).join('')}
+   <div class="row" style="margin-top:14px"><button type="button" id="xBack">메인 메뉴로</button></div>`);
+  pc.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>startTut(+b.dataset.ch)); $('xBack').onclick=title; }
+ function tutEnd(ch){ tutSetDone(ch); G=null; TUT=null; hideHud(true); tutEl.style.display='none'; tutEl.className=''; document.body.appendChild(tutEl); if(modal.style.display==='block') hideModal();
+  const nx=CH[ch+1];
+  show(`<div class="hero"><h2>${ch}장 완료</h2><p>${CH[ch].name}</p>${nx?`<p>다음은 <b>${ch+1}장. ${nx.name}</b> — <span class="dim">${nx.d}</span></p>`:'<p>모든 장을 마쳤습니다.</p>'}</div>
+   <div class="row" style="margin-top:14px">${nx?`<button type="button" class="big" id="xNext">${ch+1}장 시작</button>`:''}<button type="button" class="big" id="xList">튜토리얼 목록</button><button type="button" id="xBack">메인 메뉴로</button></div>`);
+  if(nx) $('xNext').onclick=()=>startTut(ch+1); $('xList').onclick=tutMenu; $('xBack').onclick=title; }
+ UI.tutHold=()=>{ if(!TUT) return false; const s=curSteps()[TUT.i]; return !!(s&&s.next&&G.phase==='play'&&!TUT.min); };
+ UI.tutTick=()=>{ const T=G.tut; if(!T||!TUT) return; if(END_T-G.t<60) END_T=G.t+180;
+  if(T.kt==null&&G.deaths.length) T.kt=G.deaths[0].t;
+  const f=CH[TUT.ch].tick; if(f) f(); };
+ function tutRender(){ if(!TUT){ tutEl.style.display='none'; return; } const S=curSteps(), s=S[TUT.i]; const k=TUT.ch+'|'+TUT.i+'|'+(s.key?s.key():'')+'|'+TUT.min+'|'+(G.gather?G.gather.step:''); if(k===TUT.sig) return; TUT.sig=k;
+  tutEl.style.display='block'; tutEl.classList.toggle('min',TUT.min);
+  tutEl.innerHTML=`<div class="th"><span>튜토리얼 ${TUT.ch}장 · ${TUT.i+1}/${S.length}</span><span><button type="button" id="tuMin">${TUT.min?'펼치기':'접기'}</button></span></div><div class="tb">${s.h()}</div>
+   <div class="row">${s.next?`<button type="button" class="big" id="tuNext">${s.last?'끝내기':'다음'}</button>`:''}${s.last?'':'<button type="button" id="tuSkip">튜토리얼 나가기</button>'}</div>`;
+  if(!s.last) $('tuSkip').onclick=()=>{ const first=TUT.first; tutMark('done'); TUT=null; if(modal.style.display==='block') hideModal(); if(first) title(); else tutMenu(); };
+  $('tuMin').onclick=()=>{ TUT.min=!TUT.min; tutRender(); };
+  if(s.next) $('tuNext').onclick=()=>{ if(s.last) tutEnd(TUT.ch); else tutAdvance(); }; }
+ function tutAdvance(){ const S=curSteps(), s=S[TUT.i]; if(s.after) s.after(); TUT.i++; TUT.min=false; const n=S[TUT.i]; if(n&&n.on) n.on(); tutRender(); }
+ UI.tutUpdate=()=>{ if(!TUT||!G||!G.tut) return; const s=curSteps()[TUT.i]; if(!s) return;
+  if(!s.next&&s.done&&s.done()){ tutAdvance(); return; } tutRender();
+  const mo=modal.style.display==='block', dock=pn.style.display==='block'&&!mo; tutEl.classList.toggle('top',mo); tutEl.classList.toggle('dock',dock);
+  if(dock&&tutEl.parentNode!==pn) pn.insertBefore(tutEl,pn.firstChild); else if(!dock&&tutEl.parentNode!==document.body) document.body.appendChild(tutEl); };
+ function hideHud(h){ $('hud').style.visibility=h?'hidden':'visible'; $('acts').innerHTML=''; }
+ function start(){ TUT=null; tutEl.style.display='none'; tutEl.className=''; document.body.appendChild(tutEl); newGame(OPT); hideHud(false); $('bSpd').textContent='×1'; lastActSig='';
+  if(G.spec){ G.speed=2; $('bSpd').textContent='×2'; G.cam=null; hide(); UI.toast('관전 모드 — 인물을 누르면 따라가고, 화면을 끌면 자유 시점. 정보 버튼에 모든 속사정이 있다.'); } else openInfo(); }
+ let last=performance.now();
+ function frame(now){ const dt=Math.min(50,now-last); last=now;
+  if(G&&G.phase==='play'&&!paused()){ const sdt=dt*G.speed; movePlayer(sdt/1000); moveBots(sdt/1000); G.acc+=sdt; while(G.acc>=MIN_MS&&G.phase==='play'){ G.acc-=MIN_MS; tick(); } }
+  if(G){ updActs(); updHud(); if(UI.tutUpdate) UI.tutUpdate(); } draw(); requestAnimationFrame(frame); }
+ if(location.hash==='#dbg') window.DBG={get G(){return G},get ROOM(){return ROOM},get MW(){return MW},facts:()=>facts(),score:(c,s)=>scoreCase(G.cases[c],s,facts())};
+ title(); requestAnimationFrame(frame);
+}
+}
+</script>
+</body>
+</html>
