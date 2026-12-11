@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>전열 시뮬레이션</title>
+<meta name="claude:search" content="픽셀아트로 그린 전근대 보병 전열 시뮬레이션 게임 화면. 병사 수백 명이 자기 주변만 보고 명령을 이웃에게 전파하며, 스트레스가 개인 임계값을 넘으면 패주하고 패주는 전염되거나 후열에 막혀 재집결로 끝난다. 위쪽 HUD에서 재생·배속·보기 전환, 아래쪽 HUD의 탭에서 부대 지휘와 상세 정보, 전황, 규칙 조절, 설명을 다룬다. 토탈 워 같은 진형 전투를 단순 규칙의 창발로 보여주는 관전형 시뮬레이션.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700&family=Silkscreen&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 관전형 워게임 — 소재는 진지하게, 화면은 장난감 같은 픽셀 디오라마
+   IDEA: 게임 화면 — 위 HUD(진행), 가운데 전장, 아래 HUD(지휘·정보 탭)
+   PICTURE: 수백 명의 픽셀 병사가 대열을 짓고 부딪치고 흩어지는 전장 캔버스(화면 높이의 절반)
+   COLOUR/TYPE: 짙은 이끼색 판과 리넨 글씨, 강조는 청·적 두 군대 색 / Black Han Sans + Noto Sans KR + Silkscreen 숫자
+   LAYOUT: 100dvh 한 화면, 아래 HUD는 고른 탭 내용만 스크롤 */
+:root{color-scheme:dark;--bg:#151c11;--pan:#212b1b;--pan2:#2c3925;--line:#3c4c32;--hi:#55684a;--ink:#efe9da;--mute:#a7b199;--blue:#6b97f5;--red:#ec6a4f;--px:"Silkscreen",ui-monospace,monospace}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.app{height:100dvh;min-height:520px;display:flex;flex-direction:column}
+.pbtn{min-height:40px;min-width:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;border:0;background:var(--pan2);border-radius:4px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.35),inset 0 0 0 1px var(--hi);cursor:pointer}
+.pbtn:hover{background:#36452d}.pbtn:active{box-shadow:inset 0 2px 0 rgba(0,0,0,.35),inset 0 0 0 1px var(--hi)}
+.pbtn svg{width:16px;height:16px;fill:currentColor}
+.seg{display:inline-flex;border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--hi)}
+.seg button{min-height:40px;padding:0 10px;border:0;background:var(--pan2);cursor:pointer}
+.seg button+button{box-shadow:inset 1px 0 0 var(--hi)}
+.seg button.on{background:var(--ink);color:var(--bg);font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px max(2vw,8px);background:linear-gradient(#26311f,#1d2618);border-bottom:2px solid #0d120a;box-shadow:0 1px 0 var(--line)}
+.brand{font-family:"Black Han Sans",sans-serif;font-size:20px;line-height:1;margin-right:2px;white-space:nowrap}
+.clock{font:15px/1 var(--px);background:#0d120a;padding:8px 9px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line);font-variant-numeric:tabular-nums}
+.tug{flex:1 1 140px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;font:12px/1 var(--px)}
+.tug .bar{height:10px;background:#0d120a;border-radius:2px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;display:flex}
+.tug .bar i{display:block;height:100%;transition:width .4s}
+.tug b{font-weight:400}
+.top .grow{flex:1 0 0;min-width:0}
+@media(max-width:700px){.brand{display:none}#rng{order:8}.tug{order:9;flex-basis:100%}#view{order:8;flex:1 1 auto}#view button{flex:1}}
+</style>
+<header class="top">
+  <span class="brand">전열</span>
+  <span class="clock" id="clock">00:00</span>
+  <button class="pbtn" id="play" aria-label="일시정지"></button>
+  <div class="seg" id="speed" aria-label="배속"><button data-v="1">1×</button><button data-v="2" class="on">2×</button><button data-v="4">4×</button></div>
+  <div class="seg" id="rng" aria-label="범위 표시"><button data-r="v" title="병사별 시야 범위">시야</button><button data-r="h" title="옆 사람에게 명령이 들리는 거리와 깃발의 직접 명령 반경">전달</button></div>
+  <div class="seg" id="view" aria-label="표시 정보"><button data-v="0" class="on">기본</button><button data-v="1">스트레스</button><button data-v="2">걸음</button><button data-v="3">상황</button></div>
+  <div class="tug" aria-label="양군 대열 병력"><b style="color:var(--blue)" id="tb">0</b><div class="bar"><i id="tbb" style="background:var(--blue)"></i><i id="trb" style="background:var(--red);margin-left:auto"></i></div><b style="color:var(--red)" id="tr">0</b></div>
+  <button class="pbtn" id="fit" aria-label="전체 보기" title="전체 보기"><svg viewBox="0 0 16 16"><path d="M1 1h5v2H3v3H1zm9 0h5v5h-2V3h-3zM1 10h2v3h3v2H1zm12 0h2v5h-5v-2h3z"/></svg></button>
+  <button class="pbtn" id="reset" aria-label="처음부터" title="처음부터"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 1-5.6 3.9l1.9.7A4 4 0 1 0 8 4v2.5L4 3.3 8 0z"/></svg></button>
+</header>
+
+<style>
+.map{position:relative;flex:0 0 auto;height:max(240px,50dvh);background:#131a0f;border-bottom:2px solid #0d120a}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#cv:active{cursor:grabbing}
+.banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-family:"Black Han Sans",sans-serif;font-size:clamp(18px,3vw,26px);background:rgba(12,16,9,.85);padding:8px 16px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--hi);white-space:nowrap;pointer-events:none}
+.zoomhint{position:absolute;right:8px;bottom:8px;font-size:12px;color:var(--mute);background:rgba(12,16,9,.65);padding:3px 8px;border-radius:4px;pointer-events:none}
+.legend{position:absolute;left:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;background:rgba(12,16,9,.72);padding:4px 8px;border-radius:4px;pointer-events:none;max-width:calc(100% - 16px)}
+.legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.legend i{width:10px;height:10px;border-radius:2px;background:var(--c)}
+.legend .grad{width:54px;background:linear-gradient(90deg,#e9e4d4,#f2c94c,#e5412b)}
+@media(max-width:600px){.zoomhint{display:none}}
+</style>
+<main class="map">
+  <canvas id="cv" aria-label="전장"></canvas>
+  <div class="banner" id="banner" hidden></div>
+  <div class="legend" id="legend"></div>
+  <div class="zoomhint">끌어서 이동 · 휠/두 손가락으로 확대 · 병사를 탭해 부대 선택</div>
+</main>
+
+<style>
+.bot{flex:1 1 0;min-height:0;display:flex;flex-direction:column;background:var(--pan)}
+.tabs{display:flex;gap:2px;padding:6px max(2vw,8px) 0;background:#1a2216;border-bottom:2px solid var(--hi)}
+.tabs button{flex:0 1 auto;min-height:40px;padding:0 16px;border:0;border-radius:4px 4px 0 0;background:#232d1d;color:var(--mute);font-weight:700;cursor:pointer}
+.tabs button.on{background:var(--hi);color:var(--ink)}
+@media(max-width:600px){.tabs button{flex:1;padding:0 6px}}
+.pane{flex:1;min-height:0;overflow:auto;padding:12px max(2vw,10px) 18px}
+.pane[hidden]{display:none}
+.lbl{font-size:12px;color:var(--mute);margin:0 0 6px}
+h3{margin:0 0 8px;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:18px;line-height:1.1}
+.num{font-family:var(--px);font-variant-numeric:tabular-nums}
+/* 지휘 */
+.cmd{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px 20px}
+@media(max-width:760px){.cmd{grid-template-columns:minmax(0,1fr)}}
+.side{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.side>.sn{width:2.6em;font-weight:700;color:var(--c)}
+.chip{position:relative;min-height:46px;min-width:58px;display:inline-flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:3px 10px 8px;border:0;border-radius:4px;background:var(--pan2);box-shadow:inset 0 0 0 1px var(--hi);line-height:1.15;cursor:pointer;overflow:hidden}
+.chip small{font-size:11px;color:var(--mute)}
+.chip i{position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--c) var(--f),#e9e2cf var(--f),#e9e2cf calc(var(--f) + var(--r)),#0d120a 0)}
+.chip.on{background:#3b4a32;box-shadow:inset 0 0 0 2px var(--ink)}
+.chip.all{align-items:center;justify-content:center;padding-bottom:3px;color:var(--mute)}
+.orders{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px;margin-top:4px;align-items:center}
+.orders button{min-height:42px;font-weight:700;font-size:15px}
+.og{font-size:12px;color:var(--mute);padding-right:4px}
+.orders button i{width:10px;height:10px;border-radius:2px;background:var(--c)}
+.msg{font-size:13px;color:var(--mute);margin-top:6px;min-height:1.5em}
+.card{background:#1a2216;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line);padding:10px 12px}
+.card .row{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed #2f3c28;font-size:14px}
+.card .row:last-child{border-bottom:0}
+.card .row span{color:var(--mute)}
+.meter{height:8px;background:#0d120a;border-radius:2px;overflow:hidden;margin:6px 0 2px;box-shadow:inset 0 0 0 1px var(--line)}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,#e9e4d4,#f2c94c,#e5412b);background-size:var(--bs) 100%}
+.empty{color:var(--mute);font-size:14px}
+/* 전황 */
+.stat{display:grid;gap:14px}
+.setup{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.setup select{min-height:40px;padding:0 10px;border:0;border-radius:4px;background:var(--pan2);box-shadow:inset 0 0 0 1px var(--hi)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:5px 6px;text-align:right;border-bottom:1px solid #2f3c28;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:400}
+.tw{overflow-x:auto}
+/* 조절 */
+.sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px 22px}
+.sl label{display:grid;gap:1px}
+.sl .sg{grid-column:1/-1;margin:6px 0 0;font-size:16px}
+.sl .h{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:14px}
+.sl .h output{font-weight:400;color:var(--mute);font-family:var(--px);font-size:12px}
+.sl small{color:var(--mute);font-size:12px}
+.sl input{width:100%;height:28px;accent-color:#e9e2cf}
+.note{color:var(--mute);font-size:12px;margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* 설명 */
+.guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px 26px}
+.guide ul,.guide ol{margin:0;padding-left:1.2em;font-size:14px}
+.guide li{margin:3px 0}
+.sw{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin-right:5px;background:var(--c)}
+</style>
+<section class="bot">
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="on" data-t="cmd" role="tab">지휘</button><button data-t="stat" role="tab">전황</button><button data-t="tune" role="tab">조절</button><button data-t="help" role="tab">설명</button>
+  </nav>
+  <div class="pane" data-p="cmd">
+    <div class="cmd">
+      <div>
+        <div id="units"></div>
+        <div class="orders" id="orders">
+          <span class="og">이동</span><button class="pbtn" data-o="adv"><i style="--c:#f0c64a"></i>전진</button><button class="pbtn" data-o="halt"><i style="--c:#6ad1e3"></i>정지</button><button class="pbtn" data-o="ret"><i style="--c:#b48cf2"></i>후퇴</button>
+          <span class="og">옆걸음</span><button class="pbtn" data-o="left"><i style="--c:#7fd36a"></i>좌로</button><button class="pbtn" data-o="right"><i style="--c:#7fd36a"></i>우로</button><span></span>
+          <span class="og">방향</span><button class="pbtn" data-o="lface">좌향</button><button class="pbtn" data-o="about">뒤로 돌아</button><button class="pbtn" data-o="rface">우향</button>
+          <span class="og">간격</span><button class="pbtn" data-o="close">밀집</button><button class="pbtn" data-o="norm">보통</button><button class="pbtn" data-o="open">산개</button>
+        </div>
+        <div class="msg" id="selinfo"></div>
+      </div>
+      <div class="card" id="detail"></div>
+    </div>
+  </div>
+  <div class="pane" data-p="stat" hidden>
+    <div class="stat">
+      <div class="setup"><select id="scn" aria-label="시나리오"></select><button class="pbtn" id="reset2">처음부터</button></div>
+      <div class="tw"><table id="sides"></table></div>
+      <div class="tw"><table id="utab"></table></div>
+    </div>
+  </div>
+  <div class="pane" data-p="tune" hidden>
+    <div class="sl" id="sliders"></div>
+    <p class="note">수치는 고증이 아니라 실험용 가정이며, 바꾸면 진행 중인 전투에 바로 반영됩니다.<button class="pbtn" id="defaults">기본값</button></p>
+  </div>
+  <div class="pane" data-p="help" hidden>
+    <div class="guide">
+      <div><h3>행동의 세 원천</h3><ol>
+        <li><b>명령</b>: 깃발 곁에서는 직접 듣고, 나머지는 옆 사람에게서 한 박자씩 늦게 전해 들음. 들은 명령의 걸음·정면 방향·적정 간격을 따르되, 깃발 곁일수록 명령을 동조보다 강하게 따름</li>
+        <li><b>동조</b>: 내 정면 기준 좌·우·앞·뒤에서 가장 가까운 한 명씩을 보고, 좌우는 적정 간격, 앞뒤는 그 비율만큼 떨어진 자리로 맞춤. 적정 간격·정면 방향은 그들의 평균을, 걸음은 그들이 실제로 움직이는 속도의 평균을 따르되, 이웃 중 깃발에 가장 가까운 기준병이 맞는 자리에 있다고 보고 그를 가장 따름(나머지 이웃은 '기준병 외 이웃 비중'만큼)</li>
+        <li><b>명령을 알아들은 순간</b>: 방향 명령이면 그만큼 제자리에서 돌고 몇 틱 동안 이웃 방향을 따르지 않음(방향 유지). 정지는 걸음을 멈추고 대열을 정렬하는 명령</li>
+        <li><b>상황 전파</b>: 적을 직접 본 병사는 '교전 중' 신호와 접전 지점을 만들고, 같은 부대 옆 사람(전달 거리 안)에게 틱마다 한 다리씩 건너감. 새로 확인되지 않은 신호는 몇 초 뒤 사라지고, 많이 건너온 신호일수록 약함. 신호를 받은 병사는 목표가 없으면 접전 지점 쪽으로 기움</li>
+        <li><b>지휘관</b>: 깃발을 든 병사는 동조하지 않고 명령대로만 움직이며, 아군은 그를 밀지 않고 비켜 섬. [임시] 가는 방향 앞의 병사들이 멈춰 있으면 지휘관도 멈춤</li>
+        <li><b>몸</b>: 아군이든 적이든 서로 겹치지 않음</li>
+        <li><b>개별 판단</b>: 스트레스, 각개전투, 패주, 재집결</li>
+      </ol><p class="lbl" style="margin-top:6px">모든 병사는 걷기 상한(조절 탭)보다 빨리 걷지 못합니다. 남은 보조 규칙은 깃발 줍기·빼앗김뿐입니다.</p></div>
+      <div><h3>개별 판단의 규칙</h3><ul>
+        <li>스트레스: 피해·측후방 위협·주변 패주가 올리고, 뒤의 아군·깃발이 내림</li>
+        <li>각개전투: 교전 반경 안의 적 하나를 목표로 삼아 몸을 돌리고, 무기가 닿는 거리를 유지하며(겁먹을수록 멀리) 닿으면 찌름. 적이 가까울수록 명령·동조보다 이것을 따르되, 새 명령을 들은 직후에는 명령을 우선함</li>
+        <li>패주: 스트레스가 담력 θ를 넘으면 도주, 길이 막히면 갇힘</li>
+        <li>재집결: 적과 떨어져 깃발이나 아군 셋 이상 곁에서 θ−0.3 아래로 식으면 복귀</li>
+        <li>전투 시나리오는 이번 규칙 개편 뒤 아직 조율하지 않은 상태입니다(부대가 서로 뚫고 지나감)</li>
+      </ul></div>
+      <div><h3>보는 법</h3><ul>
+        <li><b>기본</b>: 옅은 색에 창·방패가 없는 병사는 무기를 버리고 패주 중</li>
+        <li><b>스트레스</b>: 리넨→노랑→빨강이 스트레스÷θ, 분홍은 패주</li>
+        <li><b>걸음</b>: 병사 각자의 걸음 상태 — 금색 앞으로·하늘색 멈춤·보라 뒤로·초록 옆으로. 빨간 투구는 명령을 직접 받는 병사</li>
+        <li>연병장에서 명령을 내리면 깃발 곁에서 시작해 걸음 색이 번져 나가는 모습이 보입니다</li>
+      </ul></div>
+      <div><h3>조작</h3><ul>
+        <li>전장: 끌어서 이동, 휠·두 손가락으로 확대, 병사를 탭하면 그 부대 선택</li>
+        <li>지휘 탭: 부대 칩을 눌러 여러 부대를 고른 뒤 이동·옆걸음·방향·간격 명령</li>
+        <li>오른쪽 쏠림을 올리면 양쪽 전열이 각자 오른쪽으로 흘러가는 투키디데스의 관찰이 재현됩니다</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+</div>
+
+<script>
+{
+const $=q=>document.querySelector(q);
+const PX=8,WW=200,WH=150,BW=WW*PX,BH=WH*PX,DT=0.05,CS=3;
+const P={sigLife:3,sigHops:8,sigW:0.6,engR:3,indiv:0.85,fear:1.5,obeyT:3,other:0.5,cmdr:1,hear:3,sync:6,turnHold:6,spGain:1.5,cmdR:5,cmdW:0.9,relayW:0.4,hop:0.35,walk:1.4,rank:1.25,
+  contagion:0.45,support:0.035,anchor:0.015,spread:0.25,drift:0,
+  contact:0.02,threat:0.006,vicar:0.01,relief:0.3,decay:0.012,grab:0.25,
+  hitShock:0.12,deathShock:0.05,flagShock:0.15,hit:0.1,hyst:0.3,flagR:8,view:6,reach:1.6};
+const SL=[
+  ['대열 (동조와 명령)'],
+  ['other','기준병 외 이웃 비중',0,1,0.05,'기준병(이웃 중 깃발에 가장 가까운 병사)을 1로 볼 때 나머지 이웃을 참고하는 비중. 0이면 기준병만 따름'],
+  ['sync','동조 속도',0.5,8,0.5,'이웃 평균(적정 간격·지향 방향·걸음)을 따라가는 빠르기'],
+  ['turnHold','방향 유지',0,40,1,'돌라는 명령을 들은 병사가 이웃 방향을 따르지 않고 자기 방향을 지키는 틱 수(1틱=0.05초)'],
+  ['spGain','간격 맞추기',0.2,3,0.1,'이웃과의 거리를 적정 간격으로 고치는 세기'],
+  ['cmdR','명령 반경',1,8,0.5,'깃발에서 명령이 직접 들리는 거리(걸음)'],
+  ['cmdW','명령 세기',0.2,1,0.05,'깃발 곁 병사에게 명령이 동조보다 우선하는 정도'],
+  ['hear','전달 거리',1,6,0.25,'옆 사람이 외치는 명령이 들리는 거리(걸음). 간격이 이보다 넓어지면 명령이 끊김'],
+  ['hop','명령 지연',0.05,1.2,0.05,'옆 사람에게 명령이 건너가는 시간(초)'],
+  ['relayW','전해 들은 명령 세기',0,1,0.05,'옆 사람에게서 전해 들은 명령을 동조보다 우선하는 정도'],
+  ['rank','앞뒤 거리 비율',1,2,0.05,'좌우 간격 대비 앞뒤 거리'],
+  ['walk','걷기 상한',0.6,2.5,0.1,'대열 병사의 최고 걸음 속도(걸음/초)'],
+  ['전투 (개별 판단)'],
+  ['indiv','각개 판단 비중',0,1,0.05,'적이 무기 거리에 있을 때 명령·동조 대신 각개 판단을 따르는 최대 비중(낮을수록 규율이 셈)'],
+  ['engR','교전 반경',1.6,6,0.2,'이 거리 안의 적을 목표로 삼음(걸음)'],
+  ['fear','겁에 따른 거리',0,3,0.1,'스트레스가 높을수록 목표와 더 떨어져 섬'],
+  ['sigW','상황 신호 반응',0,1,0.05,'전해 들은 접전 지점 쪽으로 다가가는 정도'],
+  ['sigLife','상황 신호 지속',0.5,8,0.5,'새로 확인되지 않은 교전 신호가 사라지기까지의 시간(초)'],
+  ['sigHops','상황 신호 전달 횟수',1,20,1,'이만큼 건너온 신호에는 반응하지 않음'],
+  ['obeyT','명령 복종 시간',0,8,0.5,'새 명령을 들은 뒤 각개 판단을 누르고 명령을 따르는 시간(초)'],
+  ['contagion','패주 전염',0,1.5,0.05,'주변 패주자 비율이 스트레스를 올리는 세기'],
+  ['support','후열 지지',0,0.1,0.005,'바로 뒤에 선 아군이 스트레스를 낮추는 세기'],
+  ['anchor','깃발 효과',0,0.05,0.0025,'깃발 근처에서 스트레스가 낮아지는 세기'],
+  ['spread','담력 편차',0,0.6,0.05,'개인 임계값 θ의 흩어짐. 0이면 모두 같음'],
+  ['drift','오른쪽 쏠림',0,0.3,0.02,'적이 가까우면 오른쪽 사람 방패 뒤로 숨으려는 편향'],
+];
+const N=[0,-1],SO=[0,1],E=[1,0];
+const line=(W,D)=>[[0,'청1',W,D,64,100,N],[0,'청2',W,D,100,100,N],[0,'청3',W,D,136,100,N],[1,'적1',W,D,64,50,SO],[1,'적2',W,D,100,50,SO],[1,'적3',W,D,136,50,SO]];
+const SC=[
+  {name:'연병장',th:[1,1],mul:[1,1],units:[[0,'청1',30,6,90,95,N],[0,'청2',12,5,140,95,N]],script:[]},
+  {name:'정면 충돌',th:[1,1],mul:[1,1],units:line(30,6),script:[[1.5,0,'adv'],[1.5,1,'adv']]},
+  {name:'측면 공격',th:[1,1],mul:[1,1],units:[...line(30,6).slice(0,5),[1,'적3',24,5,14,93,E]],script:[[1.5,1,'adv']]},
+  {name:'깊이 대 폭',th:[1,1],mul:[1,1],units:[[0,'청1',16,12,100,104,N],[1,'적1',48,4,100,50,SO]],script:[[1.5,0,'adv'],[1.5,1,'adv']]},
+  {name:'신병 대 고참',th:[0.8,1.25],mul:[1.5,0.6],units:line(30,6),script:[[1.5,0,'adv'],[1.5,1,'adv']]},
+];
+const MODES={halt:0,adv:1,ret:2,left:3,right:4},MN=['정지','전진','후퇴','좌로','우로'];
+const SPN=s=>s<0.95?'밀집':s>1.4?'산개':'보통';
+const SP0=1.1;
+
+/* ---------- 상태 ---------- */
+let S=[],U=[],T=0,acc=0,run=true,spd=2,view=0,scn=0,script=[],done=[0,0],cnt,sel=new Set();
+const head=new Int32Array(Math.ceil(WW/CS+1)*Math.ceil(WH/CS+1)),GW=Math.ceil(WW/CS+1),GH=Math.ceil(WH/CS+1);
+let nxt=new Int32Array(4096);
+const gauss=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random())};
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+
+function th(a){const sc=SC[scn];return Math.max(0.25,sc.th[a.side]+P.spread*sc.mul[a.side]*a.z+(a.flag?0.6:0))}
+function mk(u,x,y){const a={i:S.length,u,side:u.side,x,y,vx:0,vy:0,fx:u.cfx,fy:u.cfy,ffx:u.cfx,ffy:u.cfy,sp:SP0,mvx:0,mvy:0,ovx:0,ovy:0,px:x,py:y,w:0,ord:0,pend:0,pendT:0,tHold:0,sgx:0,sgy:0,sgT:-99,sgH:99,nsx:0,nsy:0,nsT:-99,nsH:99,tg:-1,obey:0,atkT:0,hitT:0,wd:Math.random()*2,st:0,eng:false,rec:false,recT:0,hp:3,s:Math.random()*0.1,z:clamp(gauss(),-2.5,2.5),cd:Math.random()*2,flag:false,alive:true};S.push(a);u.men.push(a);return a}
+
+function build(k){
+  scn=k;S=[];U=[];T=0;acc=0;done=[0,0];sel.clear();
+  cnt=[0,1].map(()=>({rout:0,rally:0,dead:0,fled:0}));
+  resetGround();dying=[];
+  SC[k].units.forEach(([side,name,W,D,x,y,f],id)=>{
+    const u={id,side,name,W,D,cfx:f[0],cfy:f[1],hx:-f[0],hy:-f[1],mode:0,cs:SP0,hist:[{m:0,fx:f[0],fy:f[1],cs:SP0,tr:0,halt:false}],ox:x,oy:y,holder:-1,lost:false,fetch:-1,men:[],n0:W*D+1,near:false,cx:x,cy:y,cf:0};
+    U.push(u);
+    const b=mk(u,x,y);b.flag=true;u.holder=b.i;
+    for(let r=0;r<D;r++)for(let c=0;c<W;c++){
+      const fw=(D-r)*SP0*P.rank,lt=(c-(W-1)/2)*SP0;
+      mk(u,x+f[0]*fw-f[1]*lt+(Math.random()-.5)*.15,y+f[1]*fw+f[0]*lt+(Math.random()-.5)*.15);
+    }
+  });
+  if(nxt.length<S.length)nxt=new Int32Array(S.length*2);
+  script=SC[k].script.map(e=>({t:e[0],s:e[1],o:e[2],d:false}));
+  $('#banner').hidden=true;
+  makeChips();fitUnits();
+}
+/* 명령은 깃발의 '의도'만 바꾼다: 걸음 방식, 지향 방향, 적정 간격 */
+/* 명령은 깃발의 '의도'를 바꾼다. 방향 명령은 '얼마나 돌지'(연속 각도)로 전해진다 */
+function order(u,c){
+  let tr=0;
+  if(c in MODES)u.mode=MODES[c];
+  else if(c==='lface')tr=-Math.PI/2;else if(c==='rface')tr=Math.PI/2;else if(c==='about')tr=Math.PI;
+  else if(c==='close')u.cs=0.85;else if(c==='norm')u.cs=SP0;else if(c==='open')u.cs=1.7;
+  if(tr){const cs=Math.cos(tr),sn=Math.sin(tr),x=u.cfx;u.cfx=x*cs-u.cfy*sn;u.cfy=x*sn+u.cfy*cs}
+  u.hist.push({m:u.mode,fx:u.cfx,fy:u.cfy,cs:u.cs,tr,halt:c==='halt'});
+  if(u.holder>=0){const h=S[u.holder];adopt(h,u.hist.length-1);h.pend=h.ord}
+}
+/* 명령을 알아들은 순간: 돌라면 그 자리에서 돌고 잠시 자기 방향을 지킴, 정지면 다음 명령까지 자리 맞추기를 멈춤 */
+function adopt(a,v){
+  const H=a.u.hist;
+  for(let k=a.ord+1;k<=v;k++){const tr=H[k].tr;if(tr){const cs=Math.cos(tr),sn=Math.sin(tr),x=a.ffx;a.ffx=x*cs-a.ffy*sn;a.ffy=x*sn+a.ffy*cs;a.tHold=P.turnHold}}
+  if(v>a.ord)a.obey=1;
+  a.ord=v;
+}
+function cmdVel(h){
+  const m=h.m,fx=h.fx,fy=h.fy;
+  return m===1?[fx,fy]:m===2?[-fx*0.6,-fy*0.6]:m===3?[fy*0.8,-fx*0.8]:m===4?[-fy*0.8,fx*0.8]:[0,0];
+}
+
+function buildGrid(){
+  head.fill(-1);
+  for(let i=0;i<S.length;i++){const a=S[i];if(!a.alive)continue;const k=clamp(a.y/CS|0,0,GH-1)*GW+clamp(a.x/CS|0,0,GW-1);nxt[i]=head[k];head[k]=i}
+}
+function near(x,y,cr,fn){
+  const gx=clamp(x/CS|0,0,GW-1),gy=clamp(y/CS|0,0,GH-1);
+  for(let yy=Math.max(0,gy-cr);yy<=Math.min(GH-1,gy+cr);yy++)for(let xx=Math.max(0,gx-cr);xx<=Math.min(GW-1,gx+cr);xx++)
+    for(let j=head[yy*GW+xx];j>=0;j=nxt[j])fn(S[j],j);
+}
+function rout(a){a.st=2;a.eng=false;a.tg=-1;cnt[a.side].rout++;if(a.u.fetch===a.i)a.u.fetch=-1;if(a.flag)dropFlag(a,true)}
+function rally(a){a.st=0;a.mvx=a.mvy=0;cnt[a.side].rally++}
+function kill(b){
+  b.alive=false;cnt[b.side].dead++;corpse(b);
+  near(b.x,b.y,1,o=>{if(o.alive&&o.side===b.side&&(o.x-b.x)**2+(o.y-b.y)**2<6.25)o.s+=P.deathShock});
+  if(b.flag)dropFlag(b,true);
+}
+function dropFlag(b,shock){
+  const u=b.u;u.holder=-1;b.flag=false;u.ox=b.x;u.oy=b.y;
+  if(shock)for(const o of u.men)if(o.alive&&(o.x-b.x)**2+(o.y-b.y)**2<144)o.s+=P.flagShock;
+}
+function attack(a,b){
+  let p=P.hit;if(b.st===2)p*=2.5;
+  const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy)||1;
+  if((dx*b.fx+dy*b.fy)/d<0.2)p*=1.8;
+  a.atkT=0.5;
+  if(Math.random()<p){b.hitT=0.12;b.hp--;b.s+=P.hitShock;if(b.hp<=0)kill(b)}
+}
+function turn(a,tx,ty,rate){
+  const k=Math.min(1,DT*rate);let x=a.fx+(tx-a.fx)*k,y=a.fy+(ty-a.fy)*k,m=Math.hypot(x,y);
+  if(m<0.15){x=-a.fy;y=a.fx;m=1}a.fx=x/m;a.fy=y/m;
+}
+
+const nbD=new Float64Array(4),nbI=new Int32Array(4);
+/* 한 병사의 판단: 명령 · 동조 · 개별 판단 */
+function think(a){
+  const u=a.u,vr=P.view*P.view,R2=P.reach*P.reach,rx=-a.ffy,ry=a.ffx;nbD.fill(1e9);nbI.fill(-1);
+  let al=0,ro=0,en=0,er=0,engA=0,beh=0,adj=0,thr=0,bd=1e9,best=-1,bdF=1e9,fvx=0,fvy=0,tg=-1,ts=1e9,cT=-99,cH=99,cX=0,cY=0,sex=0,sey=0;const eR2=P.engR*P.engR;
+  const gx=clamp(a.x/CS|0,0,GW-1),gy=clamp(a.y/CS|0,0,GH-1);
+  for(let yy=Math.max(0,gy-2);yy<=Math.min(GH-1,gy+2);yy++)for(let xx=Math.max(0,gx-2);xx<=Math.min(GW-1,gx+2);xx++)
+  for(let j=head[yy*GW+xx];j>=0;j=nxt[j]){
+    if(j===a.i)continue;const b=S[j];if(!b.alive)continue;
+    const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(d2>vr)continue;
+    if(b.side===a.side){
+      al++;
+      if(b.st===2)ro++;
+      else{
+        if(b.eng)engA++;
+        if(d2<3.24)adj++;
+        if(d2<6.76&&dx*a.fx+dy*a.fy<-0.3*Math.sqrt(d2))beh++;
+        if(b.u===u){                                 // 내 정면 기준 좌·우·앞·뒤에서 가장 가까운 한 명씩
+          const lt=dx*rx+dy*ry,fw=dx*a.ffx+dy*a.ffy,q=Math.abs(lt)>=Math.abs(fw)?(lt<0?0:1):(fw>0?2:3);
+          if(d2<nbD[q]&&!b.flag){nbD[q]=d2;nbI[q]=j}
+          if(d2<P.hear*P.hear&&(b.sgT>cT||b.sgT===cT&&b.sgH<cH)){cT=b.sgT;cH=b.sgH;cX=b.sgx;cY=b.sgy}   // 옆 사람이 아는 교전 신호
+          if(b.ord>a.ord&&b.ord>a.pend&&d2<P.hear*P.hear){a.pend=b.ord;a.pendT=P.hop*(0.5+Math.random())}  // 옆 사람에게서 명령 전해 듣기
+        }
+      }
+    }else{
+      en++;
+      if(d2<bd){bd=d2;best=j}
+      if(d2<eR2){const sc=d2*(dx*a.fx+dy*a.fy>0?1:1.6)*(j===a.tg?0.6:1);if(sc<ts){ts=sc;tg=j}}   // 목표: 가깝고 정면에 있는 적, 지금 목표를 조금 더 선호
+      if(b.st===2)er++;
+      else{
+        if(d2<bdF){bdF=d2;sex=b.x;sey=b.y}
+        fvx-=dx/(d2+0.1);fvy-=dy/(d2+0.1);
+        if(d2<9){const d=Math.sqrt(d2)||0.01,dot=(dx*a.fx+dy*a.fy)/d;thr+=(dot>0.4?1:dot>-0.4?2:4)*(1.3-d/3)}
+      }
+    }
+  }
+  const t=th(a),fd=(a.x-u.ox)**2+(a.y-u.oy)**2,inFlag=fd<P.flagR*P.flagR;
+  const anc=(u.holder>=0&&!a.flag&&inFlag)?1:0;
+  const rf=ro/(al+1),erf=er/(en+1),ef=engA/(al+1),sup=Math.min(beh,3)/3;
+  a.tg=a.st!==2?tg:-1;const T_=tg>=0&&a.st!==2?S[tg]:null,tdx=T_?T_.x-a.x:0,tdy=T_?T_.y-a.y:0,tdd=T_?Math.hypot(tdx,tdy)||0.01:1e9;
+  a.eng=!!T_&&T_.st!==2&&tdd*tdd<R2;
+  // 상황 전파: 적을 직접 보면 신호를 만들고, 아니면 같은 부대 옆 사람의 더 새 신호를 한 다리 건너 받음
+  if(a.st===2){a.nsT=-99;a.nsH=99}
+  else if(bdF<vr){a.nsx=sex;a.nsy=sey;a.nsT=T;a.nsH=0}
+  else if(cT>a.sgT||cT===a.sgT&&cH+1<a.sgH){a.nsx=cX;a.nsy=cY;a.nsT=cT;a.nsH=cH+1}
+  else{a.nsx=a.sgx;a.nsy=a.sgy;a.nsT=a.sgT;a.nsH=a.sgH}
+  // 개별 판단 1: 스트레스, 패주, 재집결
+  if(a.st!==2){
+    const ds=P.contact*(a.eng?1:0)+P.threat*Math.min(thr,8)+P.contagion*rf+P.vicar*ef-P.support*sup-P.anchor*anc-P.relief*erf-P.decay;
+    a.s=Math.max(0,a.s+ds*DT);
+    if(a.s>t)rout(a);
+  }else{
+    const ds=P.threat*Math.min(thr,8)+P.contagion*0.5*rf-P.grab*Math.min(adj,4)/4-P.anchor*anc*2-P.decay-(bdF>64?0.03:0);
+    a.s=clamp(a.s+ds*DT,0,t+0.6);
+    if(a.s<Math.max(0.05,t-P.hyst)&&bdF>16&&(anc||adj>=3))rally(a);
+  }
+  // 개별 판단 2: 공격
+  if(T_&&tdd*tdd<R2){a.cd-=DT;if(a.cd<=0){a.cd=1.2+Math.random();attack(a,T_)}}   // 목표가 닿으면 걷는 중에도 찌름
+  let vx=0,vy=0;
+  if(a.st===2){                                       // 패주: 적에게서 멀리, 자기 진영 쪽으로
+    let lx=fvx,ly=fvy,m=Math.hypot(lx,ly);
+    if(m<1e-6){lx=u.hx;ly=u.hy}else{lx=lx/m*0.7+u.hx*0.3;ly=ly/m*0.7+u.hy*0.3;m=Math.hypot(lx,ly)||1;lx/=m;ly/=m}
+    vx=lx*2.2;vy=ly*2.2;turn(a,lx,ly,8);a.w=0;
+  }else{
+    // 명령: 깃발 곁에서 직접 듣거나 옆 사람에게서 전해 들음
+    const latest=u.hist.length-1;
+    if(!u.lost&&fd<P.cmdR*P.cmdR&&a.ord<latest&&a.pend<latest){a.pend=latest;a.pendT=P.hop*(0.5+Math.random())}
+    if(a.flag&&a.ord<latest){adopt(a,latest);a.pend=latest}
+    if(a.pend>a.ord){a.pendT-=DT;if(a.pendT<=0)adopt(a,a.pend)}
+    const turning=a.tHold>0;if(turning)a.tHold--;
+    const hc=u.hist[a.ord];
+    const w=Math.max(u.lost?0:P.cmdW*Math.exp(-fd/(P.cmdR*P.cmdR)),P.relayW);a.w=w;
+    const ks=Math.min(1,P.sync*DT)*(1-w),kc=Math.min(1,3*DT)*w;
+    // 동조: 이웃 평균의 적정 간격·지향 방향·걸음을 따르고, 이웃과의 거리를 적정 간격으로
+    // 동조: 좌·우·앞·뒤 이웃과 정해진 상대 위치(좌우 간격, 앞뒤 거리)를 맞추고 상태값은 이웃 평균을 따름. 깃발에 더 가까운 이웃을 더 따름
+    let sx=0,sy=0,ws=0,msp=0,mfx=0,mfy=0,mvx=0,mvy=0;
+    const rd=a.sp*P.rank,fdm=Math.sqrt(fd);
+    let gq=-1,gd=fdm;                                   // 기준병: 이웃 중 깃발에 가장 가까운 병사(나보다 가까울 때만)
+    for(let q=0;q<4;q++){const j=nbI[q];if(j<0)continue;const b=S[j],d=Math.hypot(b.x-u.ox,b.y-u.oy);if(d<gd){gd=d;gq=q}}
+    for(let q=0;q<4;q++){
+      const j=nbI[q];if(j<0)continue;const b=S[j];
+      const dx=b.x-a.x,dy=b.y-a.y,tl=q===0?-a.sp:q===1?a.sp:0,tf=q===2?rd:q===3?-rd:0;
+      const ex=dx-(rx*tl+a.ffx*tf),ey=dy-(ry*tl+a.ffy*tf);
+      const wb=q===gq?1:P.other;                        // 기준병은 맞는 자리에 있다고 보고, 나머지 이웃은 조금만 참고
+      ws+=wb;sx+=ex*wb;sy+=ey*wb;msp+=b.sp*wb;mfx+=b.ffx*wb;mfy+=b.ffy*wb;mvx+=b.ovx*wb;mvy+=b.ovy*wb;/* 이웃의 의도가 아니라 실제 움직임 */
+    }
+    if(a.flag&&P.cmdr)ws=sx=sy=0;                         // 깃발을 든 지휘관은 동조하지 않음
+    if(ws){
+      a.sp+=(msp/ws-a.sp)*ks;if(!turning){a.ffx+=(mfx/ws-a.ffx)*ks;a.ffy+=(mfy/ws-a.ffy)*ks}
+      a.mvx+=(mvx/ws-a.mvx)*ks;a.mvy+=(mvy/ws-a.mvy)*ks;
+      sx*=P.spGain/ws;sy*=P.spGain/ws;
+    }
+    if(a.flag&&P.cmdr){                                // 지휘관은 명령 그대로
+      let[cx,cy]=cmdVel(hc);a.sp=hc.cs;a.ffx=hc.fx;a.ffy=hc.fy;
+      const cs=Math.hypot(cx,cy);
+      if(cs>0){                                        // [임시방편] 가는 방향 앞의 병사들이 멈춰 있으면 지휘관도 멈춤
+        const dx0=cx/cs,dy0=cy/cs;let n=0,v=0,nd=1e9;
+        near(a.x,a.y,2,b=>{if(!b.alive||b===a||b.u!==u||b.st===2)return;const rx=b.x-a.x,ry=b.y-a.y,f=rx*dx0+ry*dy0,l=Math.abs(-rx*dy0+ry*dx0);
+          if(f>0.3&&f<5&&l<2.5){n++;v+=b.ovx*dx0+b.ovy*dy0;if(l<0.8)nd=Math.min(nd,f)}});
+        if(n){let sp=Math.min(cs,Math.max(0,v/n)+0.15);if(nd<a.sp*P.rank*0.95)sp=Math.min(sp,Math.max(0,v/n));cx=dx0*sp;cy=dy0*sp}
+      }
+      a.mvx=cx;a.mvy=cy;
+    }
+    else{const[cx,cy]=cmdVel(hc);a.sp+=(hc.cs-a.sp)*kc;if(!turning){a.ffx+=(hc.fx-a.ffx)*kc;a.ffy+=(hc.fy-a.ffy)*kc}a.mvx+=(cx-a.mvx)*kc;a.mvy+=(cy-a.mvy)*kc}
+    const fm=Math.hypot(a.ffx,a.ffy);if(fm>0.05){a.ffx/=fm;a.ffy/=fm}else{a.ffx=a.fx;a.ffy=a.fy}
+    vx=a.mvx+sx;vy=a.mvy+sy;if(u.near){vx+=-a.ffy*P.drift;vy+=a.ffx*P.drift}
+    if(T_&&!a.flag){                                   // 각개 판단: 목표와 무기가 닿는 거리를 유지(겁먹을수록 멀리)
+      const pref=P.reach*0.8*(1+P.fear*Math.min(1,a.s/t)),e=clamp((tdd-pref)*1.5,-P.walk,P.walk);
+      const wi=P.indiv*clamp(1-(tdd-P.reach)/Math.max(0.1,P.engR-P.reach),0,1)*(1-a.obey);
+      vx=vx*(1-wi)+tdx/tdd*e*wi;vy=vy*(1-wi)+tdy/tdd*e*wi;
+    }
+    else if(!a.flag&&T-a.sgT<P.sigLife&&a.sgH>0&&a.sgH<P.sigHops){   // 목표는 없지만 전해 들은 접전 지점이 있으면 그쪽으로 기움
+      const dx=a.sgx-a.x,dy=a.sgy-a.y,d=Math.hypot(dx,dy)||0.01;
+      if(d>P.engR*0.8){const ws=P.sigW*P.indiv*(1-a.sgH/P.sigHops)*(1-a.obey);vx=vx*(1-ws)+dx/d*P.walk*0.8*ws;vy=vy*(1-ws)+dy/d*P.walk*0.8*ws}
+    }
+    if(a.obey>0)a.obey=Math.max(0,a.obey-DT/Math.max(0.1,P.obeyT));
+    if(u.fetch===a.i){
+      const dx=u.ox-a.x,dy=u.oy-a.y,d=Math.hypot(dx,dy)||0.01;
+      if(d<0.8){a.flag=true;u.holder=a.i;u.fetch=-1}else{vx=dx/d*P.walk;vy=dy/d*P.walk}
+    }
+    const m=Math.hypot(vx,vy);if(m>P.walk){vx*=P.walk/m;vy*=P.walk/m}   // 걷기 상한
+    if(T_)turn(a,tdx/tdd,tdy/tdd,8)
+    else{a.fx=a.ffx;a.fy=a.ffy}                         // 적이 없으면 몸은 지향 방향 그대로
+  }
+  a.dvx=vx;a.dvy=vy;
+}
+
+function collide(){
+  for(let i=0;i<S.length;i++){
+    const a=S[i];if(!a.alive)continue;
+    near(a.x,a.y,1,(b,j)=>{
+      if(j<=i||!b.alive)return;
+      const same=a.side===b.side,md=same?0.75:1.15,/* 아군이든 적이든 겹치지 않음 */dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
+      if(d2>=md*md)return;
+      let d=Math.sqrt(d2),nx,ny;
+      if(d<1e-4){const g=Math.random()*6.283;nx=Math.cos(g);ny=Math.sin(g);d=0}else{nx=dx/d;ny=dy/d}
+      let wa=0.5;
+      if(same){if(P.cmdr&&a.flag!==b.flag&&a.st!==2&&b.st!==2)wa=a.flag?0:1;else if(a.st===2&&b.st!==2)wa=0.85;else if(b.st===2&&a.st!==2)wa=0.15}  // 아군은 지휘관을 밀지 않고 비켜 섬
+      const o=md-d;a.x-=nx*o*wa;a.y-=ny*o*wa;b.x+=nx*o*(1-wa);b.y+=ny*o*(1-wa);
+    });
+  }
+}
+
+function step(){
+  T+=DT;
+  for(const e of script)if(!e.d&&T>=e.t){e.d=true;for(const u of U)if(u.side===e.s)order(u,e.o)}
+  for(const u of U){let x=0,y=0,n=0;for(const a of u.men)if(a.alive&&a.st!==2){x+=a.x;y+=a.y;n++}u.cf=n;u.cx=n?x/n:u.ox;u.cy=n?y/n:u.oy}
+  for(const u of U){
+    const h=u.holder>=0?S[u.holder]:null;
+    if(h){u.ox=h.x;u.oy=h.y}
+    u.near=U.some(v=>v.side!==u.side&&v.cf&&(v.cx-u.cx)**2+(v.cy-u.cy)**2<1600);
+    if(u.holder<0&&!u.lost){                          // 쓰러진 깃발: 적에 둘러싸이면 빼앗기고, 아니면 가장 가까운 병사가 주우러 감
+      let own=0,foe=0;near(u.ox,u.oy,1,o=>{if(o.alive&&o.st!==2&&(o.x-u.ox)**2+(o.y-u.oy)**2<9)o.side===u.side?own++:foe++});
+      if(foe>own+2){u.lost=true;u.fetch=-1}
+      else if(u.fetch<0&&Math.random()<0.5*DT){
+        let bst=null,bd=100;
+        for(const a of u.men){if(!a.alive||a.st===2)continue;const d=(a.x-u.ox)**2+(a.y-u.oy)**2;if(d<bd){bd=d;bst=a}}
+        if(bst)u.fetch=bst.i;
+      }
+    }
+  }
+  buildGrid();
+  for(const a of S)if(a.alive)think(a);
+  for(const a of S)if(a.alive){a.sgx=a.nsx;a.sgy=a.nsy;a.sgT=a.nsT;a.sgH=a.nsH}   // 신호는 틱마다 한 다리씩만 건너감
+  for(const a of S){
+    if(!a.alive)continue;
+    const k=Math.min(1,DT*5);a.vx+=(a.dvx-a.vx)*k;a.vy+=(a.dvy-a.vy)*k;a.x+=a.vx*DT;a.y+=a.vy*DT;
+  }
+  buildGrid();for(let it=0;it<4;it++)collide();
+  tickAnim();
+  for(const a of S){
+    if(!a.alive)continue;
+    if(a.st===2&&(a.x<0.5||a.y<0.5||a.x>WW-0.5||a.y>WH-0.5)){
+      a.alive=false;a.out=true;cnt[a.side].fled++;
+      if(a.flag){a.flag=false;a.u.holder=-1;a.u.lost=true}
+      continue;
+    }
+    a.x=clamp(a.x,0.5,WW-0.5);a.y=clamp(a.y,0.5,WH-0.5);
+    a.ovx+=((a.x-a.px)/DT-a.ovx)*0.3;a.ovy+=((a.y-a.py)/DT-a.ovy)*0.3;a.px=a.x;a.py=a.y;  // 실제로 움직인 속도
+  }
+}
+
+/* ---------- 픽셀 그리기: 회전 스프라이트(32방향) + 동작 프레임 ---------- */
+const SZ=40,HS=20,NDIR=32,NF=16;      // 프레임: 0~3 걷기, 4~6 찌르기(당김·찌름·회수), 7~10 패주, 11~15 쓰러짐
+const PAL=[{t:'#3f6fd8',ts:'#27468f',tl:'#7aa2f4',sh:'#2c56b8',shl:'#5f8ae6',pl:'#e8eeff',cr:'#9cc2ff'},
+           {t:'#c8462f',ts:'#7d2717',tl:'#ee8063',sh:'#a3301e',shl:'#d65a40',pl:'#ffe2a8',cr:'#ffb07a'}];
+const CM={sk:'#e2b48c',skS:'#a97a55',br:'#c9a24c',brS:'#86652a',brL:'#f2dc8e',wd:'#7a5532',wdS:'#4e3520',st:'#eceef2',stS:'#9aa0aa',ft:'#2a2018',out:'#17120d'};
+const rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const EL=(u,v,cu,cv,a,b)=>((u-cu)/a)**2+((v-cv)/b)**2<=1;
+/* 한 화소의 색: u=병사 기준 오른쪽, v=정면, L=화면 기준 조명(왼쪽 위가 밝음) */
+function sprPix(u,v,L,f,p){
+  const lit=(b,l,s)=>L>1.6?l:L<-1.6?s:b;
+  if(f>=11){                                           // 쓰러짐: 뒤로 넘어가 눕는다
+    const k=(f-11)/4,bv=-k*4.2;
+    if(EL(u,v,0,0.2-k*8.4,2,2))return lit(CM.br,CM.brL,CM.brS);
+    const shu=-4.4,shv=1.4-k*2.2,sa=3.2,sb=1.6+k*1.6;
+    if(EL(u,v,shu,shv,sa,sb))return((u-shu)/sa)**2+((v-shv)/sb)**2>0.65?CM.br:lit(p.sh,p.shl,p.ts);
+    const su=3.6+k*1.6+v*0.2*k;if(Math.abs(u-su)<0.55&&v>-5&&v<8)return CM.wd;
+    if(Math.abs(u-su)<0.8&&v>=8&&v<10.5)return CM.st;
+    if(k>=0.5&&(EL(u,v,-4.8,bv-1,1.2,1.5)||EL(u,v,4.8,bv-1,1.2,1.5)))return CM.sk;
+    if(EL(u,v,0,bv,4.6-k*0.6,3+k*3.2))return v<bv-2.4-k*2.6?p.ts:lit(p.t,p.tl,p.ts);
+    return null;
+  }
+  const rout=f>=7&&f<=10,ph=rout?f-7:f<=3?f:0,fo=[0,2,0,-2][ph]*(rout?1.5:1),th=f===4?-2:f===5?4:f===6?1:0;
+  if(EL(u,v,0,0.2,2,2)){                               // 투구와 깃털장식(군대 색)
+    if(Math.abs(u)<0.75&&v>-2.1&&v<2.1)return p.cr;
+    return lit(CM.br,CM.brL,CM.brS);
+  }
+  if(rout){
+    const sw=ph%2?1.4:-1.4;
+    if(EL(u,v,-4.4,-0.6+sw,1.3,1.6)||EL(u,v,4.4,-0.6-sw,1.3,1.6))return lit(CM.sk,CM.sk,CM.skS);
+  }else{
+    if(EL(u,v,-2.6,2.7,3.3,1.7)){                       // 방패: 왼편 앞, 청동 테두리·문양·돌기
+      const r=((u+2.6)/3.3)**2+((v-2.7)/1.7)**2;
+      if(r<0.07)return CM.brL;
+      if(r>0.68)return lit(CM.br,CM.brL,CM.brS);
+      if(Math.abs(u+2.6)<0.55)return p.pl;
+      return lit(p.sh,p.shl,p.ts);
+    }
+    if(Math.abs(u-3.7)<0.55&&v>-5+th&&v<8+th)return L>0?CM.wd:CM.wdS;      // 창 자루
+    if(v>=8+th&&v<11.5+th&&Math.abs(u-3.7)<0.3+0.85*(11.5+th-v)/3.5)return L>0?CM.st:CM.stS;  // 창날
+    if(EL(u,v,3.5,1.6+th*0.45,1.1,1.1))return CM.sk;                    // 창 쥔 손
+    if(EL(u,v,3.4,0.3+th*0.3,1.5,1.9))return lit(p.t,p.tl,p.ts);       // 팔
+  }
+  if(EL(u,v,0,-0.4,4.6,3))return v<-2.6?p.ts:lit(p.t,p.tl,p.ts);      // 몸통·어깨
+  if(EL(u,v,-1.5,fo*1.2,1,1.4)||EL(u,v,1.5,-fo*1.2,1,1.4))return CM.ft;   // 발
+  return null;
+}
+const ATL=[0,1].map(side=>{
+  const c=document.createElement('canvas');c.width=SZ*NF;c.height=SZ*NDIR;
+  const g=c.getContext('2d'),im=g.createImageData(c.width,c.height),D=im.data,p=PAL[side],cache={};
+  const C=h=>cache[h]||(cache[h]=rgb(h));
+  const cell=new Uint8Array(SZ*SZ);
+  for(let d=0;d<NDIR;d++){
+    const a=d/NDIR*Math.PI*2,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx;
+    for(let f=0;f<NF;f++){
+      const dim=f===15?0.72:1;cell.fill(0);
+      for(let y=0;y<SZ;y++)for(let x=0;x<SZ;x++){
+        const sx=x-HS+0.5,sy=y-HS+0.5,col=sprPix(sx*rx+sy*ry,sx*fx+sy*fy,-(sx+sy)/2.2,f,p);
+        if(!col)continue;cell[y*SZ+x]=1;
+        const [r,gg,b]=C(col),o=((d*SZ+y)*c.width+f*SZ+x)*4;D[o]=r*dim;D[o+1]=gg*dim;D[o+2]=b*dim;D[o+3]=255;
+      }
+      const ol=C(CM.out);
+      for(let y=0;y<SZ;y++)for(let x=0;x<SZ;x++){        // 1화소 외곽선, 그 아래 그림자
+        if(cell[y*SZ+x])continue;const o=((d*SZ+y)*c.width+f*SZ+x)*4;
+        const n=(x>0&&cell[y*SZ+x-1])||(x<SZ-1&&cell[y*SZ+x+1])||(y>0&&cell[(y-1)*SZ+x])||(y<SZ-1&&cell[(y+1)*SZ+x]);
+        if(n){D[o]=ol[0];D[o+1]=ol[1];D[o+2]=ol[2];D[o+3]=f===15?150:220}
+        else if(f<11&&((x-HS-1.2)/5)**2+((y-HS-1.8)/3.6)**2<1){D[o+3]=70}
+      }
+    }
+  }
+  g.putImageData(im,0,0);return c;
+});
+const FLASH=(()=>{const c=document.createElement('canvas');c.width=SZ*NF;c.height=SZ*NDIR;const g=c.getContext('2d');
+  g.drawImage(ATL[0],0,0);g.globalCompositeOperation='source-in';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);return c})();
+const dirOf=(x,y)=>((Math.round(Math.atan2(y,x)/(Math.PI*2)*NDIR)%NDIR)+NDIR)%NDIR;
+
+/* 땅: 풀밭 질감, 풀포기, 흙길, 자갈 */
+const G0=document.createElement('canvas'),G=document.createElement('canvas');G0.width=G.width=BW;G0.height=G.height=BH;
+const gx0=G0.getContext('2d'),gxc=G.getContext('2d');
+function genGround(){
+  const im=gx0.createImageData(BW,BH),D=im.data;
+  const hsh=(x,y)=>{let h=x*374761393+y*668265263;h=(h^(h>>13))*1274126177;return((h^(h>>16))>>>0)/4294967296};
+  const vn=(x,y,s)=>{const X=Math.floor(x/s),Y=Math.floor(y/s),fx=x/s-X,fy=y/s-Y,a=hsh(X,Y),b=hsh(X+1,Y),c=hsh(X,Y+1),d=hsh(X+1,Y+1),ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);return a+(b-a)*ux+(c-a)*uy+(a-b-c+d)*ux*uy};
+  const GR=['#3f5a27','#46622b','#4d6a30','#547335','#5c7b3a','#65843f'].map(rgb),DR=['#6a5b3a','#76664224','#806f48','#5e5034'].map(h=>rgb(h.slice(0,7))),ST=['#8b8a80','#a3a196','#6f6e66'].map(rgb);
+  for(let y=0;y<BH;y++)for(let x=0;x<BW;x++){
+    const n=vn(x,y,90)*0.6+vn(x,y,30)*0.3+vn(x,y,8)*0.1,dn=vn(x+999,y,140)*0.7+vn(x,y+555,40)*0.3,r=hsh(x,y);
+    let c;
+    if(dn>0.72)c=DR[Math.min(3,(r*4)|0)];
+    else c=GR[clamp(Math.floor(n*6+r*1.2-0.6),0,5)];
+    const o=(y*BW+x)*4;D[o]=c[0];D[o+1]=c[1];D[o+2]=c[2];D[o+3]=255;
+  }
+  const set=(x,y,c)=>{if(x<0||y<0||x>=BW||y>=BH)return;const o=(y*BW+x)*4;D[o]=c[0];D[o+1]=c[1];D[o+2]=c[2]};
+  for(let i=0;i<BW*BH/90;i++){                         // 풀포기
+    const x=(hsh(i,7)*BW)|0,y=(hsh(i,11)*BH)|0;if(vn(x+999,y,140)*0.7+vn(x,y+555,40)*0.3>0.7)continue;
+    set(x,y,GR[0]);set(x,y-1,GR[1]);set(x+1,y-1,GR[5]);if(hsh(i,3)<.5){set(x-1,y,GR[0]);set(x-1,y-1,GR[4])}
+  }
+  for(let i=0;i<BW*BH/2600;i++){const x=(hsh(i,21)*BW)|0,y=(hsh(i,23)*BH)|0,c=ST[(hsh(i,5)*3)|0];set(x,y,c);set(x+1,y,c);set(x,y+1,ST[2])}
+  for(let i=0;i<BW*BH/9000;i++){const x=(hsh(i,31)*BW)|0,y=(hsh(i,37)*BH)|0,c=rgb(hsh(i,2)<.5?'#e8d66a':'#e9e4d6');set(x,y,c)}
+  gx0.putImageData(im,0,0);
+}
+function resetGround(){gxc.clearRect(0,0,BW,BH);gxc.drawImage(G0,0,0)}
+let dying=[];
+function corpse(a){dying.push({x:a.x,y:a.y,d:dirOf(a.fx,a.fy),side:a.side,t:0})}
+function tickAnim(){
+  for(const a of S){if(!a.alive)continue;if(a.atkT>0)a.atkT-=DT;if(a.hitT>0)a.hitT-=DT;a.wd+=Math.hypot(a.ovx,a.ovy)*DT}
+  for(const k of dying){k.t+=DT;if(k.t>=0.9){gxc.drawImage(ATL[k.side],15*SZ,k.d*SZ,SZ,SZ,Math.round(k.x*PX)-HS,Math.round(k.y*PX)-HS,SZ,SZ)}}
+  dying=dying.filter(k=>k.t<0.9);
+}
+function frameOf(a){
+  if(a.st===2)return 7+((((T*7)|0)+a.i)%4);
+  if(a.atkT>0){const p=1-a.atkT/0.5;return p<0.35?4:p<0.65?5:6}
+  return Math.hypot(a.ovx,a.ovy)>0.15?((a.wd*2.2)|0)%4:0;
+}
+const HEATC=s=>{const t=Math.min(1,s)*2,k=t<1?0:1,f=t-k,A=[[233,228,212],[242,201,76],[229,65,43]];const c=A[k].map((v,j)=>Math.round(v+(A[k+1][j]-v)*f));return`rgb(${c})`};
+const OCC=['#6ad1e3','#f0c64a','#b48cf2'];
+let order_=[];
+function drawWorld(){
+  ctx.drawImage(G,0,0);
+  if(view){ctx.fillStyle='rgba(8,12,6,.55)';ctx.fillRect(0,0,BW,BH)}
+  order_.length=0;for(const a of S)if(a.alive)order_.push(a);order_.sort((p,q)=>p.y-q.y);
+  if(!view){
+    for(const k of dying){const f=11+Math.min(4,(k.t/0.9*5)|0);ctx.drawImage(ATL[k.side],f*SZ,k.d*SZ,SZ,SZ,Math.round(k.x*PX)-HS,Math.round(k.y*PX)-HS,SZ,SZ)}
+    for(const a of order_){
+      const d=dirOf(a.fx,a.fy),f=frameOf(a),x=Math.round(a.x*PX)-HS,y=Math.round(a.y*PX)-HS;
+      ctx.drawImage(ATL[a.side],f*SZ,d*SZ,SZ,SZ,x,y,SZ,SZ);
+      if(a.hitT>0){ctx.globalAlpha=0.75;ctx.drawImage(FLASH,f*SZ,d*SZ,SZ,SZ,x,y,SZ,SZ);ctx.globalAlpha=1}
+    }
+  }else{
+    for(const a of order_){
+      let c;
+      if(view===3){const ok=a.st!==2&&T-a.sgT<P.sigLife&&a.sgH<P.sigHops;c=a.st===2?'#fff':!ok?'#4a4f45':a.sgH===0?'#ff6a3d':`hsl(${40+a.sgH/P.sigHops*20},90%,${62-a.sgH/P.sigHops*30}%)`}
+      else if(view===1)c=a.st===2?'#ff5fd2':HEATC(a.s/th(a));
+      else if(a.st===2)c='#fff';else if(a.ord<a.u.hist.length-1)c='#5a5f52';
+      else{const m=Math.hypot(a.mvx,a.mvy),fw=a.mvx*a.ffx+a.mvy*a.ffy;c=m<0.2?OCC[0]:fw>0.5*m?OCC[1]:fw<-0.5*m?OCC[2]:'#7fd36a'}
+      ctx.fillStyle=c;ctx.fillRect(Math.round(a.x*PX)-3,Math.round(a.y*PX)-3,6,6);
+      if(view===2&&a.w>0.3){ctx.fillStyle='#ff3b30';ctx.fillRect(Math.round(a.x*PX)-1,Math.round(a.y*PX)-1,2,2)}
+    }
+  }
+  for(const u of U){                                   // 깃발: 장대와 펄럭이는 기
+    if(u.lost)continue;
+    const p=PAL[u.side],h=u.holder>=0?S[u.holder]:null,x=Math.round((h?h.x:u.ox)*PX),y=Math.round((h?h.y:u.oy)*PX);
+    if(h){
+      ctx.fillStyle=CM.out;ctx.fillRect(x+2,y-27,3,29);ctx.fillStyle=CM.wd;ctx.fillRect(x+3,y-26,1,27);ctx.fillStyle=CM.brL;ctx.fillRect(x+2,y-29,3,2);
+      for(let i=0;i<13;i++){
+        const w=Math.round(Math.sin(T*5-i*0.55)*1.3*(i/12)),cx=x+4+i,cy=y-26+w;
+        ctx.fillStyle=CM.out;ctx.fillRect(cx,cy-1,1,11);
+        ctx.fillStyle=p.ts;ctx.fillRect(cx,cy,1,9);
+        ctx.fillStyle=p.t;ctx.fillRect(cx,cy+1,1,7);
+        if(i>3&&i<9){ctx.fillStyle=p.pl;ctx.fillRect(cx,cy+3+((i-6)*(i-6)>3?1:0),1,i===6?3:2)}
+      }
+    }else{
+      ctx.fillStyle=CM.wdS;ctx.fillRect(x-10,y,22,2);
+      ctx.fillStyle=p.ts;ctx.fillRect(x+12,y-2,9,6);ctx.fillStyle=p.t;ctx.fillRect(x+13,y-1,7,4);
+    }
+  }
+}
+
+/* ---------- 화면·카메라 ---------- */
+const cv=$('#cv'),ctx=cv.getContext('2d');
+let dpr=1,cam={x:0,y:0,z:1},box=null,showV=false,showH=false;
+function resize(){
+  dpr=Math.min(2,window.devicePixelRatio||1);const r=cv.getBoundingClientRect();
+  cv.width=Math.max(1,r.width*dpr|0);cv.height=Math.max(1,r.height*dpr|0);
+  if(box)fitBox(...box);
+}
+function fitBox(x0,y0,x1,y1){
+  box=[x0,y0,x1,y1];const z=Math.min(cv.width/(x1-x0),cv.height/(y1-y0));
+  cam.z=z;cam.x=(x0+x1)/2-cv.width/z/2;cam.y=(y0+y1)/2-cv.height/z/2;
+}
+function fitUnits(){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const a of S){x0=Math.min(x0,a.x);y0=Math.min(y0,a.y);x1=Math.max(x1,a.x);y1=Math.max(y1,a.y)}
+  const m=12;fitBox(Math.max(0,(x0-m)*PX),Math.max(0,(y0-m)*PX),Math.min(BW,(x1+m)*PX),Math.min(BH,(y1+m)*PX));
+}
+const ro=new ResizeObserver(resize);ro.observe(cv);
+function zoomAt(cx,cy,f){
+  const r=cv.getBoundingClientRect(),sx=(cx-r.left)*dpr,sy=(cy-r.top)*dpr,wx=cam.x+sx/cam.z,wy=cam.y+sy/cam.z;
+  const fz=Math.min(cv.width/BW,cv.height/BH);cam.z=clamp(cam.z*f,fz*0.8,10);cam.x=wx-sx/cam.z;cam.y=wy-sy/cam.z;box=null;
+}
+function paint(){
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#131a0f';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.imageSmoothingEnabled=false;
+  ctx.setTransform(cam.z,0,0,cam.z,-cam.x*cam.z,-cam.y*cam.z);drawWorld();
+  ctx.setTransform(1,0,0,1,0,0);
+  const sx=wx=>(wx*PX-cam.x)*cam.z,sy=wy=>(wy*PX-cam.y)*cam.z;
+  for(const u of U){
+    if(!sel.has(u.id))continue;
+    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,n=0;
+    for(const a of u.men){if(!a.alive||a.st===2)continue;n++;x0=Math.min(x0,a.x);y0=Math.min(y0,a.y);x1=Math.max(x1,a.x);y1=Math.max(y1,a.y)}
+    if(!n)continue;
+    ctx.setLineDash([5*dpr,4*dpr]);ctx.lineWidth=1.5*dpr;ctx.strokeStyle='rgba(255,255,255,.85)';
+    ctx.strokeRect(sx(x0-1),sy(y0-1),(x1-x0+2)*PX*cam.z,(y1-y0+2)*PX*cam.z);ctx.setLineDash([]);
+  }
+  if(showV||showH){                                    // 범위 표시: 고른 부대(없으면 전체) 병사마다 테두리 원
+    const vis=a=>{const x=sx(a.x),y=sy(a.y),r=P.view*PX*cam.z;return x>-r&&y>-r&&x<cv.width+r&&y<cv.height+r};
+    const who=S.filter(a=>a.alive&&a.st!==2&&(!sel.size||sel.has(a.u.id))&&vis(a));
+    ctx.lineWidth=Math.max(1,dpr);
+    const ring=(r,c)=>{ctx.strokeStyle=c;ctx.beginPath();for(const a of who){const x=sx(a.x),y=sy(a.y);ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,6.2832)}ctx.stroke()};
+    if(showV)ring(P.view*PX*cam.z,'rgba(235,245,255,.22)');
+    if(showH){ring(P.hear*PX*cam.z,'rgba(255,214,102,.4)');
+      ctx.lineWidth=2*dpr;ctx.strokeStyle='rgba(255,110,80,.9)';ctx.beginPath();
+      for(const u of U){if(u.lost||(sel.size&&!sel.has(u.id)))continue;const h=u.holder>=0?S[u.holder]:null,x=sx(h?h.x:u.ox),y=sy(h?h.y:u.oy),r=P.cmdR*PX*cam.z;ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,6.2832)}ctx.stroke()}
+  }
+  if(view&&cam.z*PX>=14*dpr){                                       // 분석 보기에서 확대하면 지향 방향을 정확한 선으로
+    ctx.lineWidth=Math.max(1,dpr);ctx.strokeStyle='rgba(255,250,235,.75)';ctx.beginPath();
+    const L=1.4*PX*cam.z;
+    for(const a of S){if(!a.alive||a.st===2)continue;const x=sx(a.x),y=sy(a.y);if(x<-20||y<-20||x>cv.width+20||y>cv.height+20)continue;ctx.moveTo(x,y);ctx.lineTo(x+a.ffx*L,y+a.ffy*L)}
+    ctx.stroke();
+  }
+  ctx.font=`700 ${12*dpr}px "Noto Sans KR",sans-serif`;ctx.textAlign='center';ctx.lineJoin='round';
+  for(const u of U){
+    if(!u.cf&&u.holder<0)continue;
+    const h=u.holder>=0?S[u.holder]:null,x=sx(h?h.x:u.ox),y=sy(h?h.y:u.oy)-(u.lost?4:31)*cam.z-4*dpr;
+    ctx.lineWidth=3*dpr;ctx.strokeStyle='rgba(10,14,8,.8)';ctx.strokeText(u.name,x,y);
+    ctx.fillStyle=sel.has(u.id)?'#fff':u.side?'#ffcfc4':'#d3e0ff';ctx.fillText(u.name,x,y);
+  }
+}
+
+/* ---------- 입력 ---------- */
+const pts=new Map();let moved=0,pinch=null;
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===1)moved=0;
+  if(pts.size===2){const[p,q]=[...pts.values()];pinch={d:Math.hypot(p.x-q.x,p.y-q.y)||1,mx:(p.x+q.x)/2,my:(p.y+q.y)/2};moved=99}
+});
+cv.addEventListener('pointermove',e=>{
+  const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(pts.size===1){moved+=Math.abs(dx)+Math.abs(dy);if(moved>6){cam.x-=dx*dpr/cam.z;cam.y-=dy*dpr/cam.z;box=null}}
+  else if(pts.size===2&&pinch){const[a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    zoomAt(mx,my,d/pinch.d);cam.x-=(mx-pinch.mx)*dpr/cam.z;cam.y-=(my-pinch.my)*dpr/cam.z;pinch={d,mx,my}}
+});
+cv.addEventListener('pointerup',e=>{
+  if(pts.has(e.pointerId)&&pts.size===1&&moved<=6){
+    const r=cv.getBoundingClientRect(),wx=(cam.x+(e.clientX-r.left)*dpr/cam.z)/PX,wy=(cam.y+(e.clientY-r.top)*dpr/cam.z)/PX;
+    let bst=null,bd=9;for(const a of S){if(!a.alive)continue;const d=(a.x-wx)**2+(a.y-wy)**2;if(d<bd){bd=d;bst=a}}
+    sel.clear();if(bst)sel.add(bst.u.id);updChips();
+  }
+  pts.delete(e.pointerId);if(pts.size<2)pinch=null;
+});
+cv.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);pinch=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0015))},{passive:false});
+
+/* ---------- HUD ---------- */
+const unitsEl=$('#units'),pad=n=>String(n).padStart(2,'0'),SN=['청군','적군'],OCH=['#6ad1e3','#f0c64a','#b48cf2','#7fd36a','#7fd36a'];
+const ARW=u=>{const g=Math.atan2(u.cfy,u.cfx),d=Math.round((Math.atan2(u.cfx,-u.cfy)*180/Math.PI+360)%360);return'→↘↓↙←↖↑↗'[((Math.round(g/(Math.PI/4))%8)+8)%8]+d+'°'};
+function follow(u){const[cx,cy]=cmdVel(u.hist[u.hist.length-1]);let k=0,n=0;for(const a of u.men)if(a.alive&&a.st!==2){n++;if(Math.hypot(a.mvx-cx,a.mvy-cy)<0.25&&a.ffx*u.cfx+a.ffy*u.cfy>0.95)k++}return n?Math.round(k/n*100):0}
+const ICON={play:'<svg viewBox="0 0 16 16"><path d="M3 1l11 7-11 7z"/></svg>',pause:'<svg viewBox="0 0 16 16"><path d="M3 1h4v14H3zm6 0h4v14H9z"/></svg>'};
+function setPlay(){$('#play').innerHTML=run?ICON.pause:ICON.play;$('#play').setAttribute('aria-label',run?'일시정지':'재생')}
+function ucount(u){
+  const c={f:0,e:0,r:0,d:0,o:0,s:0};
+  for(const a of u.men){if(!a.alive){a.out?c.o++:c.d++;continue}if(a.st===2)c.r++;else{c.f++;if(a.eng)c.e++;c.s+=a.s/th(a)}}
+  c.s=c.f?c.s/c.f:0;return c;
+}
+function makeChips(){
+  unitsEl.innerHTML=[0,1].map(sd=>`<div class="side" style="--c:var(--${sd?'red':'blue'})"><span class="sn">${SN[sd]}</span>${
+    U.filter(u=>u.side===sd).map(u=>`<button class="chip" data-u="${u.id}"><span>${u.name}</span><small></small><i></i></button>`).join('')
+  }<button class="chip all" data-side="${sd}">전체</button></div>`).join('');
+  updChips();
+}
+function updChips(){
+  for(const el of unitsEl.querySelectorAll('[data-u]')){
+    const u=U[+el.dataset.u],c=ucount(u);
+    el.classList.toggle('on',sel.has(u.id));
+    el.querySelector('small').textContent=MN[u.mode]+' '+ARW(u);
+    el.querySelector('i').style.cssText=`--f:${(c.f/u.n0*100).toFixed(1)}%;--r:${(c.r/u.n0*100).toFixed(1)}%`;
+  }
+  const names=U.filter(u=>sel.has(u.id)).map(u=>u.name);
+  $('#selinfo').textContent=names.length?'선택: '+names.join(', '):'부대 칩을 누르거나 전장에서 병사를 탭하세요';
+  detail();
+}
+function detail(){
+  const us=U.filter(u=>sel.has(u.id)),el=$('#detail');
+  if(!us.length){el.innerHTML='<h3>부대 정보</h3><p class="empty">고른 부대가 없습니다. 부대를 고르면 병력, 스트레스, 깃발 상태가 여기에 표시됩니다.</p>';return}
+  const c={f:0,e:0,r:0,d:0,o:0,s:0,n0:0};
+  for(const u of us){const k=ucount(u);for(const x of['f','e','r','d','o'])c[x]+=k[x];c.s+=k.s*k.f;c.n0+=u.n0}
+  c.s=c.f?c.s/c.f:0;
+  const one=us.length===1?us[0]:null,ot=one?one.mode:0;
+  const flag=one?(one.holder>=0?'들고 있음':one.lost?'빼앗김':one.fetch>=0?'주우러 가는 중':'쓰러짐'):'';
+  const heard=one?follow(one):0;
+  el.innerHTML=`<h3 style="color:var(--${(one?one.side:us[0].side)?'red':'blue'})">${one?one.name+' · '+SN[one.side]:us.length+'개 부대'}</h3>
+   ${one?`<div class="row"><span>명령</span><b><span style="color:${OCH[ot]}">${MN[ot]}</span> · 정면 ${ARW(one)} · ${SPN(one.cs)}</b></div><div class="row"><span>명령대로 움직이는 병사</span><b class="num">${heard}%</b></div><div class="row"><span>깃발</span><b>${flag}</b></div>`:''}
+   <div class="row"><span>대열 / 전체</span><b class="num">${c.f} / ${c.n0}</b></div>
+   <div class="row"><span>교전 중</span><b class="num">${c.e}</b></div>
+   <div class="row"><span>패주 중</span><b class="num">${c.r}</b></div>
+   <div class="row"><span>전사 · 이탈</span><b class="num">${c.d} · ${c.o}</b></div>
+   <div class="row" style="display:block"><span>평균 스트레스 (÷θ)</span><div class="meter"><i style="width:${Math.min(100,c.s*100).toFixed(0)}%;--bs:${c.s>0?Math.min(1e4,100/Math.min(1,c.s)).toFixed(0):100}%"></i></div></div>`;
+}
+unitsEl.addEventListener('click',e=>{
+  const c=e.target.closest('.chip');if(!c)return;
+  if(c.dataset.u!==undefined){const id=+c.dataset.u;sel.has(id)?sel.delete(id):sel.add(id)}
+  else{const sd=+c.dataset.side,us=U.filter(u=>u.side===sd),all=us.every(u=>sel.has(u.id));us.forEach(u=>all?sel.delete(u.id):sel.add(u.id))}
+  updChips();
+});
+$('#orders').addEventListener('click',e=>{
+  const b=e.target.closest('[data-o]');if(!b)return;
+  if(!sel.size){$('#selinfo').textContent='먼저 부대를 고르세요';return}
+  for(const u of U)if(sel.has(u.id))order(u,b.dataset.o);updChips();
+});
+function seg(id,fn){const el=$(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(+b.dataset.v)})}
+const LEG=[
+  '<span><i style="--c:#3f6fd8"></i>청군</span><span><i style="--c:#c8462f"></i>적군</span><span><i style="--c:#c9d8ff"></i>패주(무기 버림)</span>',
+  '<span><i class="grad"></i>스트레스÷θ</span><span><i style="--c:#ff5fd2"></i>패주</span>',
+  '<span><i style="--c:#f0c64a"></i>앞으로</span><span><i style="--c:#6ad1e3"></i>멈춤</span><span><i style="--c:#b48cf2"></i>뒤로</span><span><i style="--c:#7fd36a"></i>옆으로</span><span><i style="--c:#5a5f52"></i>최신 명령 못 들음</span><span><i style="--c:#ff3b30"></i>깃발 곁(투구)</span>',
+  '<span><i style="--c:#ff6a3d"></i>적을 직접 봄</span><span><i style="--c:#f2c94c"></i>전해 들음(멀수록 어두움)</span><span><i style="--c:#4a4f45"></i>적 없음</span>'];
+seg('#speed',v=>spd=v);
+$('#rng').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;b.classList.toggle('on');if(b.dataset.r==='v')showV=b.classList.contains('on');else showH=b.classList.contains('on')});
+seg('#view',v=>{view=v;$('#legend').innerHTML=LEG[v]});
+$('#legend').innerHTML=LEG[0];
+$('#play').addEventListener('click',()=>{run=!run;setPlay()});setPlay();
+$('#reset').addEventListener('click',()=>build(scn));$('#reset2').addEventListener('click',()=>build(scn));
+$('#fit').addEventListener('click',()=>fitBox(0,0,BW,BH));
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.p!==b.dataset.t);hud()});
+$('#scn').innerHTML=SC.map((s,i)=>`<option value="${i}">${s.name}</option>`).join('');
+$('#scn').addEventListener('change',e=>build(+e.target.value));
+const P0={...P};
+$('#sliders').innerHTML=SL.map(([k,l,mn,mx,st,d])=>l===undefined?`<h3 class="sg">${k}</h3>`:`<label><span class="h">${l}<output id="o-${k}"></output></span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${P[k]}" data-k="${k}"><small>${d}</small></label>`).join('');
+const fmt=(k,v)=>k==='walk'||k==='drift'?v.toFixed(2)+'/s':k==='hop'?v.toFixed(2)+'s':k==='turnHold'?v+'틱':String(+v.toFixed(4));
+const sliders=[...document.querySelectorAll('#sliders input')];
+for(const inp of sliders){const k=inp.dataset.k,o=$('#o-'+k);o.textContent=fmt(k,P[k]);inp.addEventListener('input',()=>{P[k]=+inp.value;o.textContent=fmt(k,P[k])})}
+$('#defaults').addEventListener('click',()=>{for(const inp of sliders){const k=inp.dataset.k;P[k]=P0[k];inp.value=P0[k];$('#o-'+k).textContent=fmt(k,P[k])}});
+
+const clk=$('#clock'),ban=$('#banner');
+function hud(){
+  const st=[0,1].map(()=>({f:0,e:0,r:0,n:0}));
+  for(const u of U)st[u.side].n+=u.n0;
+  for(const a of S){if(!a.alive)continue;const s=st[a.side];if(a.st===2)s.r++;else{s.f++;if(a.eng)s.e++}}
+  clk.textContent=pad(T/60|0)+':'+pad(T%60|0);
+  $('#tb').textContent=st[0].f;$('#tr').textContent=st[1].f;
+  const tot=st[0].n+st[1].n||1;$('#tbb').style.width=(st[0].f/tot*100)+'%';$('#trb').style.width=(st[1].f/tot*100)+'%';
+  for(const i of [0,1])if(!done[i]&&T>5&&st[i].f<st[i].n*0.15){done[i]=T;ban.hidden=false;ban.textContent=`${SN[i]} 붕괴 · ${pad(T/60|0)}:${pad(T%60|0)}`}
+  if(!$('[data-p="stat"]').hidden){
+    $('#sides').innerHTML='<tr><th>군</th><th>대열</th><th>교전</th><th>패주</th><th>전사</th><th>이탈</th><th>패주 발생</th><th>재집결</th></tr>'+
+      [0,1].map(i=>`<tr><td style="color:var(--${i?'red':'blue'});font-weight:700">${SN[i]}</td><td class="num">${st[i].f}</td><td class="num">${st[i].e}</td><td class="num">${st[i].r}</td><td class="num">${cnt[i].dead}</td><td class="num">${cnt[i].fled}</td><td class="num">${cnt[i].rout}</td><td class="num">${cnt[i].rally}</td></tr>`).join('');
+    $('#utab').innerHTML='<tr><th>부대</th><th>명령</th><th>대열</th><th>교전</th><th>패주</th><th>전사</th><th>깃발</th><th>스트레스</th></tr>'+
+      U.map(u=>{const c=ucount(u),ot=u.mode;return`<tr><td style="color:var(--${u.side?'red':'blue'});font-weight:700">${u.name}</td><td style="color:${OCH[ot]}">${MN[ot]} ${ARW(u)} ${SPN(u.cs)}</td><td class="num">${c.f}</td><td class="num">${c.e}</td><td class="num">${c.r}</td><td class="num">${c.d}</td><td>${u.holder>=0?'있음':u.lost?'빼앗김':'쓰러짐'}</td><td class="num">${(c.s*100).toFixed(0)}%</td></tr>`}).join('');
+  }
+}
+
+genGround();build(0);
+let last=performance.now(),hudT=0,chipT=0;
+function frame(now){
+  const dt=Math.min(0.1,(now-last)/1000);last=now;
+  if(run){acc+=dt*spd;let n=0;while(acc>=DT&&n<10){step();acc-=DT;n++}if(n>=10)acc=0}
+  paint();
+  hudT-=dt;if(hudT<=0){hudT=0.25;hud()}
+  chipT-=dt;if(chipT<=0){chipT=0.5;updChips()}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__order=order;window.__sim={ATL,step,build,P,get T(){return T},get S(){return S},get U(){return U},get cnt(){return cnt},pause(){run=false},hud};
+}
+</script>
+</body>
+</html>
