@@ -171,6 +171,7 @@ th{color:var(--mute);font-weight:400}
         <li><b>동조</b>: 내 정면 기준 좌·우·앞·뒤에서 가장 가까운 한 명씩을 보고, 좌우는 적정 간격, 앞뒤는 그 비율만큼 떨어진 자리로 맞춤. 적정 간격·정면 방향은 그들의 평균을, 걸음은 그들이 실제로 움직이는 속도의 평균을 따르되, 이웃 중 깃발에 가장 가까운 기준병이 맞는 자리에 있다고 보고 그를 가장 따름(나머지 이웃은 '기준병 외 이웃 비중'만큼)</li>
         <li><b>명령을 알아들은 순간</b>: 방향 명령이면 그만큼 제자리에서 돌고 몇 틱 동안 이웃 방향을 따르지 않음(방향 유지). 정지는 걸음을 멈추고 대열을 정렬하는 명령</li>
         <li><b>상황 전파</b>: 적을 직접 본 병사는 '교전 중' 신호와 접전 지점을 만들고, 같은 부대 옆 사람(전달 거리 안)에게 틱마다 한 다리씩 건너감. 새로 확인되지 않은 신호는 몇 초 뒤 사라지고, 많이 건너온 신호일수록 약함. 신호를 받은 병사는 목표가 없으면 접전 지점 쪽으로 기움</li>
+        <li><b>지휘관 위치</b>: 교전 중이면 1초마다 부대 중심에서 가장 가까운 적 부대 중심의 반대쪽으로 '지휘관 후방 거리'만큼 떨어진 곳을 정해 그리로 감</li>
         <li><b>지휘관</b>: 깃발을 든 병사는 동조하지 않고 명령대로만 움직이며, 아군은 그를 밀지 않고 비켜 섬. 교전 신호가 처음 닿으면 지휘관은 정지 명령을 내림(그 뒤 다시 내린 명령은 그대로 따름)</li>
         <li><b>몸</b>: 아군이든 적이든 서로 겹치지 않음</li>
         <li><b>개별 판단</b>: 스트레스, 각개전투, 패주, 재집결</li>
@@ -202,7 +203,7 @@ th{color:var(--mute);font-weight:400}
 {
 const $=q=>document.querySelector(q);
 const PX=8,WW=200,WH=150,BW=WW*PX,BH=WH*PX,DT=0.05,CS=3;
-const P={sigLife:3,sigHops:8,sigW:0.6,engR:3,indiv:0.85,fear:0.8,obeyT:3,other:0.5,cmdr:1,hear:3,sync:6,turnHold:6,spGain:1.5,cmdR:5,cmdW:0.9,relayW:0.4,hop:0.35,walk:1.4,rank:1.25,
+const P={cmdBack:6,sigLife:3,sigHops:8,sigW:0.6,engR:3,indiv:0.85,fear:0.8,obeyT:3,other:0.5,cmdr:1,hear:3,sync:6,turnHold:6,spGain:1.5,cmdR:5,cmdW:0.9,relayW:0.4,hop:0.35,walk:1.4,rank:1.25,
   contagion:0.45,support:0.035,anchor:0.015,spread:0.25,drift:0,
   contact:0.02,threat:0.006,vicar:0.01,relief:0.3,decay:0.012,grab:0.25,
   hitShock:0.12,deathShock:0.05,flagShock:0.15,hit:0.1,hyst:0.3,flagR:8,view:9,reach:1.6};
@@ -218,6 +219,7 @@ const SL=[
   ['hop','명령 지연',0.05,1.2,0.05,'옆 사람에게 명령이 건너가는 시간(초)'],
   ['relayW','전해 들은 명령 세기',0,1,0.05,'옆 사람에게서 전해 들은 명령을 동조보다 우선하는 정도'],
   ['rank','앞뒤 거리 비율',1,2,0.05,'좌우 간격 대비 앞뒤 거리'],
+  ['cmdBack','지휘관 후방 거리',0,15,0.5,'교전 중 지휘관이 자리 잡는, 부대 중심에서 적 부대 반대쪽으로의 거리(걸음)'],
   ['walk','걷기 상한',0.6,2.5,0.1,'대열 병사의 최고 걸음 속도(걸음/초)'],
   ['전투 (개별 판단)'],
   ['view','시야',3,12,0.5,'병사가 적과 아군을 알아보는 거리(걸음). 넓을수록 계산이 무거워짐'],
@@ -262,7 +264,7 @@ function build(k){
   cnt=[0,1].map(()=>({rout:0,rally:0,dead:0,fled:0}));
   resetGround();dying=[];
   SC[k].units.forEach(([side,name,W,D,x,y,f],id)=>{
-    const u={id,side,name,W,D,cfx:f[0],cfy:f[1],hx:-f[0],hy:-f[1],mode:0,cs:SP0,hist:[{m:0,fx:f[0],fy:f[1],cs:SP0,tr:0,halt:false}],ox:x,oy:y,holder:-1,lost:false,fetch:-1,men:[],sigPrev:false,n0:W*D+1,near:false,cx:x,cy:y,cf:0};
+    const u={id,side,name,W,D,cfx:f[0],cfy:f[1],hx:-f[0],hy:-f[1],mode:0,cs:SP0,hist:[{m:0,fx:f[0],fy:f[1],cs:SP0,tr:0,halt:false}],ox:x,oy:y,holder:-1,lost:false,fetch:-1,men:[],sigPrev:false,cpT:Math.random(),cpOn:false,cpx:0,cpy:0,n0:W*D+1,near:false,cx:x,cy:y,cf:0};
     U.push(u);
     const b=mk(u,x,y);b.flag=true;u.holder=b.i;
     for(let r=0;r<D;r++)for(let c=0;c<W;c++){
@@ -431,6 +433,7 @@ function think(a){
     }
     if(a.flag&&P.cmdr){                                // 지휘관은 명령 그대로
       let[cx,cy]=cmdVel(hc);a.sp=hc.cs;a.ffx=hc.fx;a.ffy=hc.fy;
+      if(u.cpOn){const dx=u.cpx-a.x,dy=u.cpy-a.y,d=Math.hypot(dx,dy);const sp=d<0.5?0:Math.min(P.walk,d*0.8);cx=d?dx/d*sp:0;cy=d?dy/d*sp:0}   // 교전 중: 부대 뒤 지휘 위치로
       a.mvx=cx;a.mvy=cy;
     }
     else{const[cx,cy]=cmdVel(hc);a.sp+=(hc.cs-a.sp)*kc;if(!turning){a.ffx+=(hc.fx-a.ffx)*kc;a.ffy+=(hc.fy-a.ffy)*kc}a.mvx+=(cx-a.mvx)*kc;a.mvy+=(cy-a.mvy)*kc}
@@ -441,7 +444,7 @@ function think(a){
       const wi=P.indiv*clamp(1-(tdd-P.reach)/Math.max(0.1,P.engR-P.reach),0,1)*(1-a.obey);
       vx=vx*(1-wi)+tdx/tdd*e*wi;vy=vy*(1-wi)+tdy/tdd*e*wi;
     }
-    else if(!a.flag&&T-a.sgT<P.sigLife&&a.sgH>0&&a.sgH<P.sigHops){   // 목표는 없지만 전해 들은 접전 지점이 있으면 그쪽으로 기움
+    else if(!a.flag&&T-a.sgT<P.sigLife&&a.sgH<P.sigHops){   // 목표는 없지만 직접 봤거나 전해 들은 접전 지점이 있으면 그쪽으로 기움
       const dx=a.sgx-a.x,dy=a.sgy-a.y,d=Math.hypot(dx,dy)||0.01;
       if(d>P.engR*0.8){const ws=P.sigW*P.indiv*(1-a.sgH/P.sigHops)*(1-a.obey);vx=vx*(1-ws)+dx/d*P.walk*0.8*ws;vy=vy*(1-ws)+dy/d*P.walk*0.8*ws}
     }
@@ -480,6 +483,14 @@ function step(){
   for(const u of U){
     const h=u.holder>=0?S[u.holder]:null;
     if(h){u.ox=h.x;u.oy=h.y}
+    u.cpT-=DT;
+    if(u.cpT<=0){u.cpT=1;                            // 1초마다: 교전 중이면 지휘관 자리 = 우리 중심에서 적 부대 중심 반대쪽
+      let eng=0;for(const a of u.men)if(a.alive&&a.eng)eng++;
+      const sigC=h&&T-h.sgT<P.sigLife&&h.sgH<P.sigHops;
+      let ev=null,ed=1e9;for(const v of U){if(v.side===u.side||!v.cf)continue;const d=(v.cx-u.cx)**2+(v.cy-u.cy)**2;if(d<ed){ed=d;ev=v}}
+      u.cpOn=!!(ev&&(eng>0||sigC)&&u.cf>3&&ed<60*60);
+      if(u.cpOn){const dx=u.cx-ev.cx,dy=u.cy-ev.cy,d=Math.hypot(dx,dy)||1;u.cpx=u.cx+dx/d*P.cmdBack;u.cpy=u.cy+dy/d*P.cmdBack}
+    }
     if(h){const sig=T-h.sgT<P.sigLife&&h.sgH<P.sigHops;if(sig&&!u.sigPrev&&u.mode!==0)order(u,'halt');u.sigPrev=sig}   // 지휘관: 교전 신호를 받는 순간 정지 명령
     u.near=U.some(v=>v.side!==u.side&&v.cf&&(v.cx-u.cx)**2+(v.cy-u.cy)**2<1600);
     if(u.holder<0&&!u.lost){                          // 쓰러진 깃발: 적에 둘러싸이면 빼앗기고, 아니면 가장 가까운 병사가 주우러 감
