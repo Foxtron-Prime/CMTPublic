@@ -203,7 +203,7 @@ th{color:var(--mute);font-weight:400}
 {
 const $=q=>document.querySelector(q);
 const PX=8,WW=200,WH=150,BW=WW*PX,BH=WH*PX,DT=0.05,CS=3;
-const P={cmdBack:6,sigLife:3,sigHops:8,sigW:0.6,engR:3,indiv:0.85,fear:0.8,obeyT:3,other:0.5,cmdr:1,hear:3,sync:6,turnHold:6,spGain:1.5,cmdR:5,cmdW:0.9,relayW:0.4,hop:0.35,walk:1.4,rank:1.25,
+const P={body:0.9,cmdBack:6,sigLife:3,sigHops:8,sigW:0.6,engR:3,indiv:0.85,fear:0.8,obeyT:3,other:0.5,cmdr:1,hear:3,sync:6,turnHold:6,spGain:1.5,cmdR:5,cmdW:0.9,relayW:0.4,hop:0.35,walk:1.4,rank:1.25,
   contagion:0.45,support:0.035,anchor:0.015,spread:0.25,drift:0,
   contact:0.02,threat:0.006,vicar:0.01,relief:0.3,decay:0.012,grab:0.25,
   hitShock:0.12,deathShock:0.05,flagShock:0.15,hit:0.1,hyst:0.3,flagR:8,view:9,reach:1.6};
@@ -220,6 +220,7 @@ const SL=[
   ['relayW','전해 들은 명령 세기',0,1,0.05,'옆 사람에게서 전해 들은 명령을 동조보다 우선하는 정도'],
   ['rank','앞뒤 거리 비율',1,2,0.05,'좌우 간격 대비 앞뒤 거리'],
   ['cmdBack','지휘관 후방 거리',0,15,0.5,'교전 중 지휘관이 자리 잡는, 부대 중심에서 적 부대 반대쪽으로의 거리(걸음)'],
+  ['body','몸 크기',0.5,1.2,0.05,'병사끼리 이보다 가까이 붙지 않음(걸음). 적과는 0.35걸음 더 떨어짐'],
   ['walk','걷기 상한',0.6,2.5,0.1,'대열 병사의 최고 걸음 속도(걸음/초)'],
   ['전투 (개별 판단)'],
   ['view','시야',3,12,0.5,'병사가 적과 아군을 알아보는 거리(걸음). 넓을수록 계산이 무거워짐'],
@@ -250,7 +251,7 @@ const SPN=s=>s<0.95?'밀집':s>1.4?'산개':'보통';
 const SP0=1.1;
 
 /* ---------- 상태 ---------- */
-let S=[],U=[],T=0,acc=0,run=true,spd=2,view=0,scn=0,script=[],done=[0,0],cnt,sel=new Set();
+let cenT=0,S=[],U=[],T=0,acc=0,run=true,spd=2,view=0,scn=0,script=[],done=[0,0],cnt,sel=new Set();
 const head=new Int32Array(Math.ceil(WW/CS+1)*Math.ceil(WH/CS+1)),GW=Math.ceil(WW/CS+1),GH=Math.ceil(WH/CS+1);
 let nxt=new Int32Array(4096);
 const gauss=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random())};
@@ -260,7 +261,7 @@ function th(a){const sc=SC[scn];return Math.max(0.25,sc.th[a.side]+P.spread*sc.m
 function mk(u,x,y){const a={i:S.length,u,side:u.side,x,y,vx:0,vy:0,fx:u.cfx,fy:u.cfy,ffx:u.cfx,ffy:u.cfy,sp:SP0,mvx:0,mvy:0,ovx:0,ovy:0,px:x,py:y,w:0,ord:0,pend:0,pendT:0,tHold:0,sgx:0,sgy:0,sgT:-99,sgH:99,nsx:0,nsy:0,nsT:-99,nsH:99,tg:-1,obey:0,atkT:0,hitT:0,wd:Math.random()*2,st:0,eng:false,rec:false,recT:0,hp:3,s:Math.random()*0.1,z:clamp(gauss(),-2.5,2.5),cd:Math.random()*2,flag:false,alive:true};S.push(a);u.men.push(a);return a}
 
 function build(k){
-  scn=k;S=[];U=[];T=0;acc=0;done=[0,0];sel.clear();
+  scn=k;S=[];U=[];T=0;cenT=0;acc=0;done=[0,0];sel.clear();
   cnt=[0,1].map(()=>({rout:0,rally:0,dead:0,fled:0}));
   resetGround();dying=[];
   SC[k].units.forEach(([side,name,W,D,x,y,f],id)=>{
@@ -283,7 +284,7 @@ function order(u,c){
   let tr=0;
   if(c in MODES)u.mode=MODES[c];
   else if(c==='lface')tr=-Math.PI/2;else if(c==='rface')tr=Math.PI/2;else if(c==='about')tr=Math.PI;
-  else if(c==='close')u.cs=0.85;else if(c==='norm')u.cs=SP0;else if(c==='open')u.cs=1.7;
+  else if(c==='close')u.cs=0.95;else if(c==='norm')u.cs=SP0;else if(c==='open')u.cs=1.7;
   if(tr){const cs=Math.cos(tr),sn=Math.sin(tr),x=u.cfx;u.cfx=x*cs-u.cfy*sn;u.cfy=x*sn+u.cfy*cs}
   u.hist.push({m:u.mode,fx:u.cfx,fy:u.cfy,cs:u.cs,tr,halt:c==='halt'});
   if(u.holder>=0){const h=S[u.holder];adopt(h,u.hist.length-1);h.pend=h.ord}
@@ -438,7 +439,7 @@ function think(a){
     }
     else{const[cx,cy]=cmdVel(hc);a.sp+=(hc.cs-a.sp)*kc;if(!turning){a.ffx+=(hc.fx-a.ffx)*kc;a.ffy+=(hc.fy-a.ffy)*kc}a.mvx+=(cx-a.mvx)*kc;a.mvy+=(cy-a.mvy)*kc}
     const fm=Math.hypot(a.ffx,a.ffy);if(fm>0.05){a.ffx/=fm;a.ffy/=fm}else{a.ffx=a.fx;a.ffy=a.fy}
-    vx=a.mvx+sx;vy=a.mvy+sy;if(u.near){vx+=-a.ffy*P.drift;vy+=a.ffx*P.drift}
+    vx=a.mvx+sx;vy=a.mvy+sy;if(en){vx+=-a.ffy*P.drift;vy+=a.ffx*P.drift}   // 적이 보이면 오른쪽 방패 뒤로
     if(T_&&!a.flag){                                   // 각개 판단: 목표와 무기가 닿는 거리를 유지(겁먹을수록 멀리)
       const pref=P.reach*0.8*(1+P.fear*Math.min(1,a.s/t)),e=clamp((tdd-pref)*1.5,-P.walk,P.walk);
       const wi=P.indiv*clamp(1-(tdd-P.reach)/Math.max(0.1,P.engR-P.reach),0,1)*(1-a.obey);
@@ -465,7 +466,7 @@ function collide(){
     const a=S[i];if(!a.alive)continue;
     near(a.x,a.y,1,(b,j)=>{
       if(j<=i||!b.alive)return;
-      const same=a.side===b.side,md=same?0.75:1.15,/* 아군이든 적이든 겹치지 않음 */dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
+      const same=a.side===b.side,md=same?P.body:P.body+0.35,/* 아군이든 적이든 겹치지 않음 */dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
       if(d2>=md*md)return;
       let d=Math.sqrt(d2),nx,ny;
       if(d<1e-4){const g=Math.random()*6.283;nx=Math.cos(g);ny=Math.sin(g);d=0}else{nx=dx/d;ny=dy/d}
@@ -479,12 +480,19 @@ function collide(){
 function step(){
   T+=DT;
   for(const e of script)if(!e.d&&T>=e.t){e.d=true;for(const u of U)if(u.side===e.s)order(u,e.o)}
-  for(const u of U){let x=0,y=0,n=0;for(const a of u.men)if(a.alive&&a.st!==2){x+=a.x;y+=a.y;n++}u.cf=n;u.cx=n?x/n:u.ox;u.cy=n?y/n:u.oy}
+  cenT-=DT;
+  if(cenT<=0){cenT=1;                                 // 1초마다(지휘관 판단용): 부대원들로부터 거리 합이 가장 작은 점(기하 중앙값)
+    for(const u of U){
+      const m=u.men.filter(a=>a.alive&&a.st!==2&&!a.flag);u.cf=m.length;if(!m.length)continue;
+      let x=0,y=0;for(const a of m){x+=a.x;y+=a.y}x/=m.length;y/=m.length;
+      for(let it=0;it<10;it++){let nx=0,ny=0,w=0;for(const a of m){const d=Math.hypot(a.x-x,a.y-y)+0.3;nx+=a.x/d;ny+=a.y/d;w+=1/d}x=nx/w;y=ny/w}   // 바이스펠트 반복
+      u.cx=x;u.cy=y;
+    }
+  }
   for(const u of U){
     const h=u.holder>=0?S[u.holder]:null;
     if(h){u.ox=h.x;u.oy=h.y}
-    u.cpT-=DT;
-    if(u.cpT<=0){u.cpT=1;                            // 1초마다: 교전 중이면 지휘관 자리 = 우리 중심에서 적 부대 중심 반대쪽
+    if(cenT===1){                                    // 1초마다: 교전 중이면 지휘관 자리 = 우리 중앙점에서 적 부대 중앙점 반대쪽
       let eng=0;for(const a of u.men)if(a.alive&&a.eng)eng++;
       const sigC=h&&T-h.sgT<P.sigLife&&h.sgH<P.sigHops;
       let ev=null,ed=1e9;for(const v of U){if(v.side===u.side||!v.cf)continue;const d=(v.cx-u.cx)**2+(v.cy-u.cy)**2;if(d<ed){ed=d;ev=v}}
@@ -492,7 +500,6 @@ function step(){
       if(u.cpOn){const dx=u.cx-ev.cx,dy=u.cy-ev.cy,d=Math.hypot(dx,dy)||1;u.cpx=u.cx+dx/d*P.cmdBack;u.cpy=u.cy+dy/d*P.cmdBack}
     }
     if(h){const sig=T-h.sgT<P.sigLife&&h.sgH<P.sigHops;if(sig&&!u.sigPrev&&u.mode!==0)order(u,'halt');u.sigPrev=sig}   // 지휘관: 교전 신호를 받는 순간 정지 명령
-    u.near=U.some(v=>v.side!==u.side&&v.cf&&(v.cx-u.cx)**2+(v.cy-u.cy)**2<1600);
     if(u.holder<0&&!u.lost){                          // 쓰러진 깃발: 적에 둘러싸이면 빼앗기고, 아니면 가장 가까운 병사가 주우러 감
       let own=0,foe=0;near(u.ox,u.oy,1,o=>{if(o.alive&&o.st!==2&&(o.x-u.ox)**2+(o.y-u.oy)**2<9)o.side===u.side?own++:foe++});
       if(foe>own+2){u.lost=true;u.fetch=-1}
