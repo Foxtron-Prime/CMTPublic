@@ -136,9 +136,9 @@ th{color:var(--mute);font-weight:400}
 </style>
 <section class="bot">
   <nav class="tabs" id="tabs" role="tablist">
-    <button class="on" data-t="cmd" role="tab">지휘</button><button data-t="stat" role="tab">전황</button><button data-t="tune" role="tab">조절</button><button data-t="help" role="tab">설명</button>
+    <button class="on" data-t="stat" role="tab">전황</button><button data-t="cmd" role="tab">지휘</button><button data-t="tune" role="tab">조절</button><button data-t="help" role="tab">설명</button>
   </nav>
-  <div class="pane" data-p="cmd">
+  <div class="pane" data-p="cmd" hidden>
     <div class="cmd">
       <div>
         <div id="units"></div>
@@ -153,7 +153,7 @@ th{color:var(--mute);font-weight:400}
       <div class="card" id="detail"></div>
     </div>
   </div>
-  <div class="pane" data-p="stat" hidden>
+  <div class="pane" data-p="stat">
     <div class="stat">
       <div class="setup"><select id="scn" aria-label="시나리오"></select><button class="pbtn" id="reset2">처음부터</button></div>
       <div class="tw"><table id="sides"></table></div>
@@ -869,7 +869,7 @@ function hud(){
   }
 }
 
-genGround();build(0);
+genGround();build(1);$('#scn').value='1';
 let last=performance.now(),hudT=0,chipT=0;
 function frame(now){
   const dt=Math.min(0.1,(now-last)/1000);last=now;
