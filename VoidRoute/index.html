@@ -300,6 +300,7 @@ button.hot{background:linear-gradient(#e0662c,#9a3414);border-color:#2a0b03}
 #tst img{width:14px;height:14px;image-rendering:pixelated}#tst img.ts{width:34px;height:20px;image-rendering:auto}#tst b{font-size:11px;white-space:nowrap}
 #eph{position:absolute;left:10px;bottom:6px;right:162px;color:var(--dim);font-size:11px;pointer-events:none}
 </style>
+<style>[hidden]{display:none!important}</style>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -615,7 +616,7 @@ function drawRobotModel(c,rb,ox,oy,camA,S,dpr,alpha,clock){
  const ent=[],add=(m,px,py,pz,yaw)=>{for(const L of m.layers)ent.push([L,px,py,pz,yaw,pz+L.z])};
  add(rb.mdl,0,0,0,0);const fr=rb.walking?1+(Math.floor(rb.walk||0)%4):0;
  for(const l of rb.loc)add(l.fr[fr]||l.fr[0],l.x,l.y,l.z,0);
- for(const t of rb.tur){const y=t.spin?(rb.deb?t.p.id:clock*1.5+t.p.id):t.p.yaw,k=t.p.kick||0;add(t.mdl,t.x-Math.cos(y)*k*1.8,t.y-Math.sin(y)*k*1.8,t.z,y)}
+ for(const t of rb.tur){const y=t.spin?(rb.deb||(B&&B.space)?t.p.id:clock*1.5+t.p.id):t.p.yaw,k=t.p.kick||0;add(t.mdl,t.x-Math.cos(y)*k*1.8,t.y-Math.sin(y)*k*1.8,t.z,y)}
  ent.sort((a,b)=>a[5]-b[5]);
  const ca=Math.cos(camA),sa=Math.sin(camA),kk=S*dpr/P,useM=kk<.62,Pe=useM?P/2:P,step=S*HF,subs=clamp(Math.ceil(step*dpr/1.5),1,6);
  if(alpha!=null)c.globalAlpha=alpha;
@@ -676,8 +677,8 @@ function plan(rb,tq,tr){
 function updBody(rb,dt){
  const a=rb.act;
  if(a){a.t+=dt;const k=Math.min(1,a.t/a.dur);
-  if(a.k==='step'){rb.x=lerp(hx(a.fq,a.fr),hx(a.tq,a.tr),k);rb.y=lerp(hy(a.fq,a.fr),hy(a.tq,a.tr),k);rb.walk=(rb.walk||0)+dt*7;rb.walking=true;if(rnd()<dt*12)dust(rb)}
-  else rb.ang=fAng(a.ff)+a.dir*(-Math.PI/3)*k;
+  if(a.k==='step'){rb.x=lerp(hx(a.fq,a.fr),hx(a.tq,a.tr),k);rb.y=lerp(hy(a.fq,a.fr),hy(a.tq,a.tr),k);if(B.space){rb.walking=false;thrustFx(rb,dt,Math.atan2(hy(a.tq,a.tr)-hy(a.fq,a.fr),hx(a.tq,a.tr)-hx(a.fq,a.fr)),0)}else{rb.walk=(rb.walk||0)+dt*7;rb.walking=true;if(rnd()<dt*12)dust(rb)}}
+  else{rb.ang=fAng(a.ff)+a.dir*(-Math.PI/3)*k;if(B.space)thrustFx(rb,dt,null,a.dir)}
   if(k<1)return;
   if(a.k==='step'){rb.q=a.tq;rb.r=a.tr;rb.x=hx(rb.q,rb.r);rb.y=hy(rb.q,rb.r)}else{rb.face=a.tf;rb.ang=fAng(a.tf);rb.path=null}
   rb.act=null;rb.walking=false;occupy(rb,cellsOf(rb,rb.q,rb.r,rb.face));B.hl=null}
@@ -875,6 +876,16 @@ function endBattle(kind){if(B.over)return;B.over=kind;B.endAt=B.t;paused=false;
 const pts=[],floats=[];
 function boom(x,y,z,col,n,pw){for(let i=0;i<n;i++){const an=rnd()*6.283,sp=(.3+rnd())*pw;pts.push({x,y,z,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,vz:(.4+rnd())*pw*1.3,life:0,max:.45+rnd()*.6,col:rnd()<.35?0xffd27a:col,sz:.7+rnd()*1.1,g:B&&B.space?0:1})}}
 function smoke(x,y,z){pts.push({x,y,z,vx:(rnd()-.5)*3,vy:(rnd()-.5)*3,vz:B.space?0:4,life:0,max:.6,col:0x6d6a66,sz:1.3,g:0})}
+// space manoeuvring: thrusters vent against the motion (or tangentially when turning), gyros throw off sparks
+function thrustFx(rb,dt,mv,turn){const by=new Map(rb.parts.map(p=>[p.id,p])),L0=rb.st.L0,z0=entZ(rb),col=rb.pal.glow&0xffffff,[cx0,cy0]=center(rb);
+ for(const p of rb.parts){if(p.t!=='thruster'&&p.t!=='gyro')continue;const h=by.get(p.host);if(!h)continue;
+  const hz=(h.l-L0)*BH,lc=[hx(p.q,p.r),hy(p.q,p.r)];let lx=lc[0],ly=lc[1],lz=hz+(p.face==='T'?BH+1:3);
+  if(typeof p.face==='number'){const a=DANG[p.face],d=APO[h.t]+(p.t==='thruster'?3.6:2);lx+=Math.cos(a)*d;ly+=Math.sin(a)*d;lz=hz+(p.t==='thruster'?1:4)}
+  const[wx,wy]=rotV(lx,ly,rb.ang),x=rb.x+wx,y=rb.y+wy,z=z0+lz;
+  if(p.t==='thruster'){if(rnd()>dt*70)continue;let a;
+   if(mv!=null)a=mv+Math.PI;else{const r=Math.atan2(y-cy0,x-cx0);a=r+(turn>0?Math.PI/2:-Math.PI/2)}a+=(rnd()-.5)*.5;const sp=16+rnd()*14;
+   pts.push({x,y,z,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,vz:(rnd()-.5)*2,life:0,max:.3+rnd()*.25,col:rnd()<.35?0xffffff:col,sz:2,g:0})}
+  else if(turn&&rnd()<dt*30){const a=rnd()*6.283;pts.push({x:x+Math.cos(a)*3,y:y+Math.sin(a)*3,z,vx:-Math.sin(a)*12*turn,vy:Math.cos(a)*12*turn,vz:0,life:0,max:.35,col:rnd()<.5?0x9fe9ff:0xffffff,sz:1.5,g:0})}}}
 function dust(rb){if(B.space){const c=center(rb);const a=rb.ang+Math.PI+(rnd()-.5);pts.push({x:c[0],y:c[1],z:entZ(rb)+3,vx:Math.cos(a)*14,vy:Math.sin(a)*14,vz:0,life:0,max:.35,col:rb.pal.glow&0xffffff,sz:1,g:0});return}
  if(rb.st.fly)return;const x=rb.x+(rnd()-.5)*14,y=rb.y+(rnd()-.5)*14;pts.push({x,y,z:.4,vx:(rnd()-.5)*4,vy:(rnd()-.5)*4,vz:2.5,life:0,max:.6,col:0x9d8b6c,sz:1.1,g:0})}
 function updPts(dt){for(let i=pts.length-1;i>=0;i--){const p=pts[i];p.life+=dt;if(p.life>p.max){pts.splice(i,1);continue}p.vz-=p.g*38*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z=B.space?p.z+p.vz*dt:Math.max(0,p.z+p.vz*dt)}}
