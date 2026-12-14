@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>공허 항로 · 전투 시험장</title>
-<meta name="claude:search" content="메인 메뉴, 설계 슬롯, 부품 편집기와 지상·우주 시험장이 있는 우주 노드맵 로그라이크 '공허 항로'의 실시간 전술 전투 프로토타입. 육각기둥 몸통에 포탑·기동장치·스러스터·엔진을 붙인 로봇 한 기로 우주전과 지상전을 시험한다. 일시정지 중 명령, 몸체 이동·선회 분리, 포탑별 목표와 사격 방침, 즉발·투사체·유도·곡사 탄과 요격, 몸통 단위 피해와 잔해, 거리 유지 이탈과 발진 이탈.">
+<meta name="claude:search" content="안개 덮인 우주 월드맵과 정비소, 메인 메뉴, 설계 슬롯, 부품 편집기와 지상·우주 시험장이 있는 우주 노드맵 로그라이크 '공허 항로'의 실시간 전술 전투 프로토타입. 육각기둥 몸통에 포탑·기동장치·스러스터·엔진을 붙인 로봇 한 기로 우주전과 지상전을 시험한다. 일시정지 중 명령, 몸체 이동·선회 분리, 포탑별 목표와 사격 방침, 즉발·투사체·유도·곡사 탄과 요격, 몸통 단위 피해와 잔해, 거리 유지 이탈과 발진 이탈.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
@@ -336,6 +336,7 @@ button.hot{background:linear-gradient(#e0662c,#9a3414);border-color:#2a0b03}
 .wr2{display:flex;gap:6px;align-items:center;margin-top:6px}.wr2 button{flex:1;min-height:40px;display:flex;align-items:center;justify-content:center;gap:5px}.wr2 .d{flex:1;font-size:12px;color:var(--dim)}.wr2 button.soon{filter:grayscale(.7) brightness(.75)}
 .wn{margin-top:8px;border-top:2px solid #22313d;padding-top:6px}.wnh b{font-size:15px;color:var(--y)}.wnh small{display:block;font-size:11px;color:var(--dim)}
 </style>
+<style>.slr.off{opacity:.55}#md p img,#md li img{width:14px;height:14px;image-rendering:pixelated;vertical-align:-2px}.qm .pc2{display:flex;align-items:center;gap:1px}.qm .pc2 img{width:12px!important;height:12px!important;image-rendering:pixelated}.hpx{font-size:11px;color:#ffb39c;font-weight:400}</style>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -1183,7 +1184,7 @@ function modal(h,btns,nc){$('#mdc').innerHTML=h;$('#mdb').innerHTML=(btns||'')+(
 $('#md').addEventListener('click',e=>{if((e.target.id==='md'&&!$('#md').dataset.nc)||e.target.id==='mdx')$('#md').classList.remove('on');const b=e.target.closest('button');if(!b)return;
  if(b.dataset.w==='fight'){runBattle(RUN.evFoes,true,false);return}if(b.dataset.w==='resume'){const P=RUN.pending;runBattle(P.foes,P.space,P.boss);return}
  if(b.dataset.buy){const t=b.dataset.buy,pr=bpPrice(t);if(RUN.mat>=pr){RUN.mat-=pr;RUN.bp.push(t);delete RUN.frag[t];saveRun();openShop();renderWP();toast(CAT[t].n+' 청사진 구매',900)}return}
- if(b.dataset.m==='world'){$('#md').classList.remove('on');$('#md').dataset.nc='';openWorld();return}if(b.dataset.m==='menu'){$('#md').classList.remove('on');$('#md').dataset.nc='';openMenu();return}if(b.dataset.m==='newrun'){$('#md').classList.remove('on');newRun();return}
+ if(b.dataset.m==='world'){$('#md').classList.remove('on');$('#md').dataset.nc='';openWorld();return}if(b.dataset.m==='menu'){$('#md').classList.remove('on');$('#md').dataset.nc='';openMenu();return}if(b.dataset.m==='newrun'){pickStart();return}if(b.dataset.start!=null){const x=START_LIST[+b.dataset.start];if(x){$('#md').classList.remove('on');newRun(x.d)}return}
  if(b.dataset.sv!=null||b.dataset.ld!=null||b.dataset.dl!=null){slotAct(b);return}
  if(b.dataset.m==='hangar'){$('#md').classList.remove('on');openHangar()}else if(b.dataset.m==='again'){$('#md').classList.remove('on');startBattle()}else if(b.dataset.m==='quit'){$('#md').classList.remove('on');openHangar()}});
 function kv(rows){return'<div class="kv">'+rows.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')+'</div>'}
@@ -1267,14 +1268,24 @@ let ED=null;
 const edBy=id=>ED.parts.find(p=>p.id===id);
 const slotName=f=>f==='C'?'몸통 자체':f==='T'?'상부':f==='B'?'하부':FACEN[f];
 function openEditor(free){const D=free?(H0.free||{...H0.me,name:'자유 설계'}):H0.me;ED={free:!!free,parts:D.parts.map(p=>({...p})),pal:D.pal,name:D.name,sel:D.parts[0].id,slot:'C',tab:'body',item:null,ang:.7,tilt:.72,zoom:1,fs:true,fc:null,mode:'design',rp:'stat'};phase='editor';$('#hg').classList.remove('on');$('#mm').classList.remove('on');$('#ed').classList.add('on');$('#edtt').textContent=free?'자유 설계':'기체 편집';$('#edsl').innerHTML=ic('disk','설계 슬롯');$('#ed').classList.remove('test');syncTop();edRebuild()}
-function closeEditor(save){stopTest();const fr=ED.free;if(save){const o={...(fr?(H0.free||H0.me):H0.me),parts:cleanParts(ED.parts),pal:ED.pal,name:ED.name,cost:costOf({parts:ED.parts})};if(fr)H0.free=o;else H0.me=o}
+function openDock(){const D=RUN.design;ED={dock:true,parts:D.parts.map(p=>({...p})),pal:D.pal,name:D.name,hp:{...RUN.hp},mat:RUN.mat,sel:D.parts[0].id,slot:'C',tab:'body',item:null,ang:.7,tilt:.72,zoom:1,fs:true,fc:null,mode:'design',rp:'stat'};
+ phase='editor';$('#wt').hidden=$('#wp').hidden=true;$('#ed').classList.add('on');$('#edtt').textContent='정비소';$('#edsl').innerHTML=ic('disk','설계 슬롯');$('#ed').classList.remove('test');syncTop();edRebuild()}
+function closeEditor(save){stopTest();
+ if(ED.dock){if(save){RUN.design={...RUN.design,parts:cleanParts(ED.parts),name:ED.name,cost:costOf({parts:ED.parts})};const ids=new Set(ED.parts.map(q=>q.id));RUN.hp={};for(const k in ED.hp)if(ids.has(+k))RUN.hp[k]=ED.hp[k];RUN.mat=ED.mat;saveRun()}$('#ed').classList.remove('on');ED=null;openWorld();return}const fr=ED.free;if(save){const o={...(fr?(H0.free||H0.me):H0.me),parts:cleanParts(ED.parts),pal:ED.pal,name:ED.name,cost:costOf({parts:ED.parts})};if(fr)H0.free=o;else H0.me=o}
  $('#ed').classList.remove('on');ED=null;if(fr)openMenu();else openHangar()}
 function edRebuild(){ED.rb=instantiate({parts:ED.parts,pal:ED.pal,name:ED.name,team:0,cost:costOf({parts:ED.parts})});ED.ents=edEnts(ED.rb);renderEd()}
 const slotOcc=(b,f)=>ED.parts.find(p=>p.host===b.id&&p.face===f);
 function slotLink(b,f){if(typeof f==='number'){const q=b.q+DIRS[f][0],r=b.r+DIRS[f][1];return ED.parts.find(p=>p.k==='body'&&p.q===q&&p.r===r&&p.l===b.l)}
  if(f==='T')return ED.parts.find(p=>p.k==='body'&&p.q===b.q&&p.r===b.r&&p.l===b.l+1);
  if(f==='B')return ED.parts.find(p=>isCell(p)&&p.q===b.q&&p.r===b.r&&p.l===b.l-1);return null}
-function mountWhy(t,b,f){const c=CAT[t];
+const edLoss=b=>{const m=CAT[b.t].hp,h=ED.hp&&ED.hp[b.id]!=null?ED.hp[b.id]:m;return 1-h/m};
+function subtree(x){const S=new Set([x.id]);let g=true;while(g){g=false;for(const y of ED.parts)if(!S.has(y.id)&&S.has(y.host)){S.add(y.id);g=true}}return S}
+// a part is worth less on a damaged body by exactly its share of that body's repair bill (value x 1/2 x loss)
+function dockPrice(t,b,f){const c=CAT[t];if(f==='C')return c.c-Math.round(CAT[b.t].c*(1-.5*edLoss(b)));
+ let pr=c.k==='body'?c.c:Math.round(c.c*(1-.5*edLoss(b)));const o=slotOcc(b,f);if(o&&o.k!=='body')pr-=Math.round(CAT[o.t].c*(1-.5*edLoss(b)));return pr}
+function dockRefund(S){let r=0;for(const y of ED.parts)if(S.has(y.id)){const h=y.k==='body'?y:edBy(y.host);r+=CAT[y.t].c*(1-.5*(h?edLoss(h):0))}return Math.round(r)}
+function mountWhy(t,b,f){const w=mountWhy0(t,b,f);if(w||!ED.dock)return w;if(!RUN.bp.includes(t))return'청사진이 없습니다';const pr=dockPrice(t,b,f);return pr>ED.mat?`재료 부족 (필요 ${pr}, 보유 ${ED.mat})`:''}
+function mountWhy0(t,b,f){const c=CAT[t];
  if(f==='C')return c.k==='body'?'':'몸통 자리는 몸통으로만 교체합니다';
  const o=slotOcc(b,f);if(o&&o.k==='body')return'연결된 몸통을 먼저 제거하세요';
  const rb={parts:ED.parts.filter(p=>p!==o)};if(!freeFaces(rb,b).includes(f))return'이 면은 다른 부품에 막혀 있습니다';
@@ -1288,20 +1299,22 @@ function mountWhy(t,b,f){const c=CAT[t];
  if(t==='mortar')return f==='T'?'':'박격포는 상부에만 답니다';
  return''}
 function edMount(t){const b=edBy(ED.sel),f=ED.slot,why=mountWhy(t,b,f);if(why){toast(why);return}
+ if(ED.dock){const pr=dockPrice(t,b,f);ED.mat-=pr;if(f==='C')delete ED.hp[b.id];toast(pr>=0?'재료 −'+pr:'재료 +'+(-pr),800)}
  if(f==='C'){b.t=t;edRebuild();return}
  const o=slotOcc(b,f);if(o)ED.parts.splice(ED.parts.indexOf(o),1);
  const p=CAT[t].k==='body'?(f==='T'?mkPart(t,b,'T',b.q,b.r,b.l+1):mkPart(t,b,f,b.q+DIRS[f][0],b.r+DIRS[f][1],b.l)):mkPart(t,b,f,b.q,b.r,f==='B'?b.l-1:b.l);
  ED.parts.push(p);if(p.k==='body'){ED.sel=p.id;ED.slot='C';ED.tab='body'}edRebuild()}
 function edRemove(){const b=edBy(ED.sel),x=ED.slot==='C'?b:slotOcc(b,ED.slot);if(!x)return;if(x===ED.parts[0]){toast('코어 몸통은 제거할 수 없고 교체만 됩니다');return}
  const S=new Set([x.id]);let g=true;while(g){g=false;for(const y of ED.parts)if(!S.has(y.id)&&S.has(y.host)){S.add(y.id);g=true}}
+ if(ED.dock){const r=dockRefund(S);ED.mat+=r;for(const id of S)delete ED.hp[id];toast('재료 +'+r,800)}
  ED.parts=ED.parts.filter(y=>!S.has(y.id));if(S.has(ED.sel)){ED.sel=x.host&&edBy(x.host)?x.host:ED.parts[0].id;ED.slot='C'}edRebuild()}
 function renderEd(){const rb=ED.rb,st=rb.st,cost=costOf({parts:ED.parts}),b=edBy(ED.sel),pal=ED.pal;
- {const lim=ED.free?0:60;$('#edc').innerHTML=`<span class="${lim&&cost>lim?'bad':''}" data-tip="재료${lim?' (예산 '+lim+')':' (자유 설계: 제한 없음)'}">${ic('cost')}<b>${cost}${lim?'/'+lim:''}</b></span><span class="${st.cap<st.mass?'bad':''}" data-tip="질량 / 하중 (하중이 질량 이상이어야 지상에서 제 속도)">${ic('mass')}<b>${st.mass}/${st.cap}</b>${ic('cap')}</span><em>${esc(ED.name)}</em>`}
+ {const lim=ED.free||ED.dock?0:60;$('#edc').innerHTML=`<span class="${lim&&cost>lim?'bad':''}" data-tip="${ED.dock?'보유 재료 (기체 재료값 '+cost+')':'재료'+(lim?' (예산 '+lim+')':' (자유 설계: 제한 없음)')}">${ic('cost')}<b>${ED.dock?ED.mat:cost}${lim?'/'+lim:''}</b></span><span class="${st.cap<st.mass?'bad':''}" data-tip="질량 / 하중 (하중이 질량 이상이어야 지상에서 제 속도)">${ic('mass')}<b>${st.mass}/${st.cap}</b>${ic('cap')}</span><em>${esc(ED.name)}</em>`}
  const ws=ED.parts.filter(p=>p.k==='wpn'),warn=[],bodies=ED.parts.filter(p=>p.k==='body');
  if(!ws.length)warn.push('무장이 없습니다');if(!st.lt)warn.push('기동장치가 없어 지상에서 움직이지 못합니다');if(!st.th)warn.push('스러스터가 없어 우주에서 움직이지 못합니다');if(!st.ep)warn.push('도약 엔진이 없어 발진 이탈을 못 합니다');
  if(st.lt&&st.cap<st.mass)warn.push(`하중 부족 ${st.cap}/${st.mass} — 지상 속도가 ${Math.round(st.f*100)}%로 떨어집니다`);
  if(ED.parts.some(p=>p.k==='loco'&&!CAT[p.t].up&&p.l!==st.L0))warn.push('맨 아래층이 아닌 하부 기동장치는 하중을 내지 못합니다');
- if(!ED.free&&cost>60)warn.push('재료 예산 60을 넘었습니다 (시험용이라 출격은 됩니다)');
+ if(!ED.free&&!ED.dock&&cost>60)warn.push('재료 예산 60을 넘었습니다 (시험용이라 출격은 됩니다)');
  const dps=ws.reduce((s,p)=>{const c=CAT[p.t];return s+(c.dmg?c.dmg*c.sh/c.rl:0)},0);
  const stt=[['mass','질량',st.mass],['cap','하중'+(st.lt?' ('+CAT[st.lt].n+')':' (기동장치 없음)'),st.cap],['hp','몸통 체력 합',bodyHP(rb)],['gnd','지상 이동(칸/s) · 선회',`${st.gSpd.toFixed(1)} · ${st.gTrn|0}°`],['spc','우주 이동(칸/s) · 선회',`${st.sSpd.toFixed(1)} · ${st.sTrn|0}°`],['jump','도약 충전 시간',st.ep?(st.jump|0)+'초':'불가'],['shd','방어막 (+초당 재충전)',st.sp?st.sp+' +'+st.spr:'0'],['fire','초당 피해 (무장 합)',dps.toFixed(1)],['cell','점유 칸',rb.fo.length]];
  $('#eps').innerHTML=stt.map(([k,t,v])=>`<div data-tip="${t}">${ic(k)}<b>${v}</b></div>`).join('')+(warn.length?`<div class="wn" data-tip="${warn.join(' · ')}">${ic('ang','경고')}<b>경고 ${warn.length}</b></div>`:'');
@@ -1330,9 +1343,9 @@ function renderEd(){const rb=ED.rb,st=rb.st,cost=costOf({parts:ED.parts}),b=edBy
  $('#eps').hidden=ED.rp!=='stat';$('#edh').hidden=ED.rp!=='hex';
  $('#eph').textContent=ED.mode==='design'?'끌기 회전·기울기 · 휠·두 손가락 확대 · 탭 선택':'탭: 이동 · 기체에서 끌기: 선회 · 포탑은 허수아비를 자동 사격';
  const bi=bodies.indexOf(b),cur=f==='C'?b:slotOcc(b,f),it=ED.item,wy=it?mountWhy(it,b,f):'',canRm=cur&&cur!==ED.parts[0];
- $('#edq').innerHTML=`<div class="qb"><span class="qs">${cur?`<img src="${partSprite(cur.t,pal)}" alt="">`:'<i>+</i>'}</span><div class="qt"><small>${bi?'몸통 '+(bi+1):'코어'} · ${slotName(f)}</small><b>${cur?CAT[cur.t].n:'빈 연결부'}</b></div>`+(it||cur?`<button class="ib2" data-info="${it||cur.t}" aria-label="소개">${ic('info','소개: '+CAT[it||cur.t].n)}</button>`:'')+
-  (it?`<button class="pri qm" data-a="mount"${wy?' disabled':''} data-tip="${wy||((f==='C'||cur)?'교체':'장착')+': '+CAT[it].n}"><img src="${partSprite(it,pal)}" alt="">${(f==='C'||cur)?'교체':'장착'}</button>`:'')+
-  (cur&&cur.k==='body'&&cur!==ED.parts[0]&&f==='C'?`<button data-a="core" data-tip="이 몸통을 코어로 지정">${ic('core')}코어</button>`:'')+(canRm?`<button class="hot" data-a="rm">${cur.k==='body'?'몸통 제거':'제거'}</button>`:'')+'</div>'+(it&&wy?`<p class="qw">${wy}</p>`:'')+
+ $('#edq').innerHTML=`<div class="qb"><span class="qs">${cur?`<img src="${partSprite(cur.t,pal)}" alt="">`:'<i>+</i>'}</span><div class="qt"><small>${bi?'몸통 '+(bi+1):'코어'} · ${slotName(f)}</small><b>${cur?CAT[cur.t].n:'빈 연결부'}${ED.dock&&cur&&cur.k==='body'?` <small class="hpx">체력 ${ED.hp[cur.id]??CAT[cur.t].hp}/${CAT[cur.t].hp}</small>`:''}</b></div>`+(it||cur?`<button class="ib2" data-info="${it||cur.t}" aria-label="소개">${ic('info','소개: '+CAT[it||cur.t].n)}</button>`:'')+
+  (it?`<button class="pri qm" data-a="mount"${wy?' disabled':''} data-tip="${wy||((f==='C'||cur)?'교체':'장착')+': '+CAT[it].n}"><img src="${partSprite(it,pal)}" alt="">${(f==='C'||cur)?'교체':'장착'}${ED.dock&&!wy?'<span class="pc2">'+ic('cost')+dockPrice(it,b,f)+'</span>':''}</button>`:'')+
+  (cur&&cur.k==='body'&&cur!==ED.parts[0]&&f==='C'?`<button data-a="core" data-tip="이 몸통을 코어로 지정">${ic('core')}코어</button>`:'')+(canRm?`<button class="hot" data-a="rm">${cur.k==='body'?'몸통 제거':'제거'}${ED.dock?' +'+dockRefund(subtree(cur)):''}</button>`:'')+'</div>'+(it&&wy?`<p class="qw">${wy}</p>`:'')+
   `<div class="ist">${cur?partRows(cur.t).map(([i,k,v])=>`<div data-tip="${k}">${ic(i)}<b>${v}</b></div>`).join(''):'<span class="d">빈 연결부 · 카탈로그에서 부품을 골라 장착</span>'}</div>`}
 $('#ed').addEventListener('click',e=>{const x=e.target.closest('button');if(!x||!ED)return;
  if(x.id==='edsl'){openSlots();return}if(x.id==='edx')closeEditor(false);else if(x.id==='edo')closeEditor(true);
@@ -1485,7 +1498,7 @@ function testNear(x,y){return inView(()=>nearPlayer(x,y))}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function openMenu(){phase='menu';paused=true;B=null;player=null;hideE();$('#hud').hidden=true;$('#pl').hidden=true;$('#hg').classList.remove('on');$('#ed').classList.remove('on');$('#mm').classList.add('on');$('#wt').hidden=$('#wp').hidden=true;const sv=loadRun();$('#mmc').textContent=sv?`${Math.floor(sv.day)}일째 · 재료 ${sv.mat}`:'저장된 항해 없음';$('[data-mm="cont"]').classList.toggle('soon',!sv);syncTop()}
 $('#mm').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=b.dataset.mm;
- if(m==='new'){if(loadRun())modal('<h3>새 항해를 시작할까요?</h3><p>저장된 진행은 지워집니다.</p>','<button class="hot" data-m="newrun">새로 시작</button>');else newRun()}
+ if(m==='new'){if(loadRun())modal('<h3>새 항해를 시작할까요?</h3><p>저장된 진행은 지워집니다.</p>','<button class="hot" data-m="newrun">새로 시작</button>');else pickStart()}
  else if(m==='cont'){const sv=loadRun();if(sv)resumeRun(sv);else toast('저장된 항해가 없습니다',900)}
  else if(m==='proto'){$('#mm').classList.remove('on');openHangar()}else if(m==='free'){$('#mm').classList.remove('on');openEditor(true)}else toast('아직 만들지 않은 모드입니다',1100)});
 const SKEY='voidroute.designs',NSLOT=8;
@@ -1495,7 +1508,7 @@ const cleanParts=ps=>ps.map(p=>{const q={...p};for(const k of['hp','max','yaw','
 const fmtAt=t=>{const d=new Date(t);return`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
 function openSlots(){if(!ED)return;const a=slotsGet();
  modal(`<h3>설계 슬롯</h3><label class="nmi">설계 이름<input id="dsn" maxlength="20" value="${esc(ED.name)}"></label><div class="slots">${Array.from({length:NSLOT},(_,i)=>{const d=a[i];
-  return`<div class="slr"><span class="sn">${i+1}</span>${d?`<img src="${partSprite(d.parts[0].t,d.pal)}" alt=""><div class="si"><b>${esc(d.name)}</b><small>${ic('cost','재료')}${d.cost}&nbsp;${ic('mass','질량')}${d.mass}&nbsp;· ${fmtAt(d.at)}</small></div>`:'<div class="si"><small>빈 슬롯</small></div>'}<button data-sv="${i}">${d?'덮어쓰기':'저장'}</button>${d?`<button class="pri" data-ld="${i}">불러오기</button><button class="hot" data-dl="${i}" aria-label="${i+1}번 슬롯 삭제">✕</button>`:''}</div>`}).join('')}</div><p class="d">설계는 이 브라우저에 저장됩니다.</p>`)}
+  return`<div class="slr"><span class="sn">${i+1}</span>${d?`<img src="${partSprite(d.parts[0].t,d.pal)}" alt=""><div class="si"><b>${esc(d.name)}</b><small>${ic('cost','재료')}${d.cost}&nbsp;${ic('mass','질량')}${d.mass}&nbsp;· ${fmtAt(d.at)}</small></div>`:'<div class="si"><small>빈 슬롯</small></div>'}<button data-sv="${i}">${d?'덮어쓰기':'저장'}</button>${d?`${ED.dock?'':`<button class="pri" data-ld="${i}">불러오기</button>`}<button class="hot" data-dl="${i}" aria-label="${i+1}번 슬롯 삭제">✕</button>`:''}</div>`}).join('')}</div><p class="d">설계는 이 브라우저에 저장됩니다.</p>`)}
 function slotAct(b){const a=slotsGet();
  if(b.dataset.sv!=null){const i=+b.dataset.sv;if(a[i]&&b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='덮어쓸까요?';return}
   const nm=($('#dsn').value||'').trim()||ED.name;ED.name=nm;const st=stats({parts:ED.parts});
@@ -1528,15 +1541,37 @@ function genWorld(seed){const R=mkRng(seed),nodes=[{id:0,k:'st',x:0,y:0,name:'�
  t=0;let ns=0;const L='ABCDEFGHKLMNPRSTVXZ';while(ns<150&&t++<30000){const r=WR*Math.sqrt(R())*.98,a=R()*6.2832,x=Math.cos(a)*r,y=Math.sin(a)*r;if(!far(x,y,85,()=>true))continue;nodes.push({id:nodes.length,k:'st',x,y,name:'정거장 '+L[Math.floor(R()*L.length)]+'-'+(10+Math.floor(R()*90))});ns++}
  const dp=Math.min(...nodes.filter(n=>n.k==='pl').map(n=>Math.hypot(n.x,n.y)));
  return{seed,nodes,stars,T0:Math.round(dp*1.35/VSTD*1.2),VV:VSTD/Math.SQRT2}}
-function startDesign(){const rb={parts:[]},add=(t,h,f,q,r,l)=>{const p=mkPart(t,h,f,q,r,l);rb.parts.push(p);return p};
- const c=add('std',null,null,0,0,1);add('legs',c,'B',0,0,0);add('ac',c,1,0,0,1);add('ac',c,5,0,0,1);add('thruster',c,2,0,0,1);add('thruster',c,4,0,0,1);add('engine',c,3,0,0,1);
- const m=0x9ba5ac;return{parts:rb.parts,team:0,cost:costOf(rb),name:'LX-01 개척자',pal:{metal:m,lite:sh(m,1.16),dark:sh(m,.58),deep:0x2a2e33,rub:0x302d2a,acc:0x34c3ff,glow:0x7ff3ff|EM}}}
-function saveRun(){if(!RUN)return;try{localStorage.setItem(RKEY,JSON.stringify(RUN))}catch(e){}}
+const START_CAP=70;
+function mkDesign(name,fn){const rb={parts:[]},add=(t,h,f)=>{let q=0,r=0,l=1;if(h){q=h.q;r=h.r;l=h.l;if(CAT[t].k==='body'){if(f==='T')l++;else{q+=DIRS[f][0];r+=DIRS[f][1]}}else if(f==='B')l--}const p=mkPart(t,h,h?f:null,q,r,l);rb.parts.push(p);return p};
+ fn(add);const m=0x9ba5ac;return{parts:rb.parts,team:0,cost:costOf(rb),name,pal:{metal:m,lite:sh(m,1.16),dark:sh(m,.58),deep:0x2a2e33,rub:0x302d2a,acc:0x34c3ff,glow:0x7ff3ff|EM}}}
+const PRESETS=[
+ ()=>mkDesign('LX-01 개척자',a=>{const c=a('std');a('legs',c,'B');a('ac',c,1);a('ac',c,5);a('thruster',c,2);a('thruster',c,4);a('engine',c,3)}),
+ ()=>mkDesign('LW-02 질주자',a=>{const c=a('light');a('wheels',c,'B');a('ac',c,0);a('thruster',c,2);a('thruster',c,4);a('engine',c,3)}),
+ ()=>mkDesign('LS-03 방벽',a=>{const c=a('std');a('legs',c,'B');a('armor',c,0);a('ac',c,1);a('ac',c,5);a('ac',c,'T');const b=a('light',c,3);a('legs',b,'B');a('thruster',b,2);a('thruster',b,4);a('engine',b,3)})];
+function startDesign(){return PRESETS[0]()}
+let START_LIST=[];
+function pickStart(){START_LIST=[...PRESETS.map(f=>({d:f(),src:'기본 설계'})),...slotsGet().filter(Boolean).map(d=>({d:{...d,team:0},src:'저장한 설계'}))];
+ modal(`<h3>출항 기체 선택</h3><p>시작 자금 ${ic('cost')} ${START_CAP}. 기체 재료값을 빼고 남은 만큼을 재료로 가지고 출발합니다. 기체에 쓰인 부품의 청사진은 처음부터 가집니다.</p><div class="slots">${START_LIST.map((x,i)=>{const c=costOf({parts:x.d.parts}),st=stats({parts:x.d.parts}),ok=c<=START_CAP;
+  return`<div class="slr${ok?'':' off'}"><img src="${partSprite(x.d.parts[0].t,x.d.pal)}" alt=""><div class="si"><b>${esc(x.d.name)}</b><small>${x.src} · ${ic('cost','재료')}${c}&nbsp;${ic('mass','질량')}${st.mass}/${st.cap}${ok?' · 남는 재료 '+(START_CAP-c):''}</small></div><button class="pri" data-start="${i}"${ok?'':' disabled'}>${ok?'출항':'재료 초과'}</button></div>`}).join('')}</div>`)}
+function saveRun(){if(!RUN)return;if(WD&&WD.fa&&WD.seed===RUN.seed)RUN.fog=WD.fa.join('');try{localStorage.setItem(RKEY,JSON.stringify(RUN))}catch(e){}}
 function loadRun(){try{const r=JSON.parse(localStorage.getItem(RKEY)||'null');return r&&r.v===1&&!r.dead?r:null}catch(e){return null}}
 function dropRun(){try{localStorage.removeItem(RKEY)}catch(e){}}
-function newRun(){RUN={v:1,seed:(Math.random()*1e9)|0,day:0,x:0,y:0,at:0,tgt:null,head:-Math.PI/2,mat:40,bp:START_BP.slice(),frag:{},design:startDesign(),hp:{},visited:[0],cleared:[],pending:null};saveRun();openWorld()}
+function newRun(d){d=d||startDesign();const idm=new Map();for(const q of d.parts)idm.set(q.id,PID++);const ds={...d,team:0,parts:d.parts.map(q=>({...q,id:idm.get(q.id),host:q.host?idm.get(q.host)||0:0}))};ds.cost=costOf(ds);
+ RUN={v:1,seed:(Math.random()*1e9)|0,day:0,x:0,y:0,at:0,tgt:null,head:-Math.PI/2,mat:Math.max(0,START_CAP-ds.cost),bp:[...new Set([...START_BP,...ds.parts.map(q=>q.t)])],frag:{},design:ds,hp:{},visited:[0],cleared:[],pending:null,fog:null};WD=null;saveRun();openWorld()}
 function resumeRun(r){RUN=r;for(const p of RUN.design.parts)PID=Math.max(PID,p.id+1);openWorld()}
 const vR=()=>Math.max(0,RUN.day-WD.T0)*WD.VV;
+const FOG_C=50,FOG_H=WR*1.2,FOG_N=Math.ceil(2*FOG_H/FOG_C),VIS=450;
+function fogInit(){if(!RUN.fog||RUN.fog.length!==FOG_N*FOG_N)RUN.fog='0'.repeat(FOG_N*FOG_N);WD.fa=Uint8Array.from(RUN.fog,c=>c==='1'?1:0);WD.fogDirty=true;WD.rv=null;reveal()}
+function reveal(){if(WD.rv&&Math.hypot(RUN.x-WD.rv[0],RUN.y-WD.rv[1])<15)return;WD.rv=[RUN.x,RUN.y];const r=Math.ceil(VIS/FOG_C)+1,ci=Math.floor((RUN.x+FOG_H)/FOG_C),cj=Math.floor((RUN.y+FOG_H)/FOG_C);
+ for(let j=cj-r;j<=cj+r;j++)for(let i=ci-r;i<=ci+r;i++){if(i<0||j<0||i>=FOG_N||j>=FOG_N)continue;const k=j*FOG_N+i;if(!WD.fa[k]&&Math.hypot((i+.5)*FOG_C-FOG_H-RUN.x,(j+.5)*FOG_C-FOG_H-RUN.y)<=VIS){WD.fa[k]=1;WD.fogDirty=true}}}
+const seen=(x,y)=>{const i=Math.floor((x+FOG_H)/FOG_C),j=Math.floor((y+FOG_H)/FOG_C);return i>=0&&j>=0&&i<FOG_N&&j<FOG_N&&WD.fa[j*FOG_N+i]===1};
+function drawFog(){const g=ctx;
+ if(WD.fogDirty||!WD.fcv){const c=WD.fcv||(WD.fcv=document.createElement('canvas'));c.width=c.height=FOG_N;const fg=c.getContext('2d'),id=fg.createImageData(FOG_N,FOG_N);for(let k=0;k<FOG_N*FOG_N;k++){id.data[k*4]=4;id.data[k*4+1]=6;id.data[k*4+2]=12;id.data[k*4+3]=WD.fa[k]?120:252}fg.putImageData(id,0,0);WD.fogDirty=false}
+ const L=WD.fl||(WD.fl=document.createElement('canvas'));if(L.width!==cv.width||L.height!==cv.height){L.width=cv.width;L.height=cv.height}const lg=L.getContext('2d');
+ lg.setTransform(1,0,0,1,0,0);lg.globalCompositeOperation='source-over';lg.fillStyle='rgb(4,6,12)';lg.fillRect(0,0,L.width,L.height);
+ const[x0,y0]=wS(-FOG_H,-FOG_H),sz=2*FOG_H*WC.s;lg.setTransform(DPR,0,0,DPR,0,0);lg.clearRect(x0,y0,sz,sz);lg.imageSmoothingEnabled=true;lg.drawImage(WD.fcv,x0,y0,sz,sz);
+ const[px,py]=wS(RUN.x,RUN.y),R=VIS*WC.s;lg.globalCompositeOperation='destination-out';const gr=lg.createRadialGradient(px,py,R*.6,px,py,R);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,0)');lg.fillStyle=gr;lg.beginPath();lg.arc(px,py,R,0,7);lg.fill();lg.globalCompositeOperation='source-over';
+ g.setTransform(1,0,0,1,0,0);g.drawImage(L,0,0);g.setTransform(DPR,0,0,DPR,0,0)}
 function runSpeed(){const k=RUN.design.parts.map(p=>p.id+p.t).join();if(WD.vk!==k){WD.vk=k;WD.v=VSTD*clamp(stats({parts:RUN.design.parts}).cruise/CR_STD,.3,3)}return WD.v}
 const bHP=b=>RUN.hp[b.id]??CAT[b.t].hp;
 const bVal=b=>CAT[b.t].c+RUN.design.parts.reduce((a,x)=>a+(x.k!=='body'&&x.host===b.id?CAT[x.t].c:0),0);
@@ -1550,7 +1585,7 @@ const bpPrice=t=>Math.round(CAT[t].c*8*(1-(RUN.frag[t]||0)/FRAG_NEED));
 function mkFoes(d,inV){let b=24+70*d/WR;if(inV)b*=1.4;const n=b>70?ri(1,3):b>45?ri(1,2):1;return Array.from({length:n},()=>design(1,Math.round(b/n*(n>1?1.15:1))))}
 function runBattle(foes,space,boss){RUN.pending={foes,space,boss:!!boss};saveRun();$('#md').classList.remove('on');$('#md').dataset.nc='';$('#wt').hidden=$('#wp').hidden=true;startBattle({me:RUN.design,hp:RUN.hp,foes,space,run:true,boss:!!boss})}
 function openWorld(){phase='world';paused=true;B=null;player=null;hideE();for(const id of['#hud','#pl','#tp'])$(id).hidden=true;$('#mm').classList.remove('on');$('#hg').classList.remove('on');$('#ed').classList.remove('on');
- if(!WD||WD.seed!==RUN.seed)WD=genWorld(RUN.seed);WC.x=RUN.x;WC.y=RUN.y;WC.follow=true;WC.sel=RUN.at??RUN.tgt??0;$('#wt').hidden=false;$('#wp').hidden=false;syncTop();renderWP();
+ if(!WD||WD.seed!==RUN.seed)WD=genWorld(RUN.seed);if(!WD.fa)fogInit();WC.x=RUN.x;WC.y=RUN.y;WC.follow=true;WC.sel=RUN.at??RUN.tgt??0;$('#wt').hidden=false;$('#wp').hidden=false;syncTop();renderWP();
  if(RUN.pending)modal('<h3>중단된 전투</h3><p>전투 도중에 항해가 멈췄습니다. 전투를 다시 시작합니다.</p>','<button class="hot" data-w="resume">전투 재개</button>',true)}
 function wEvent(inV){const d=Math.hypot(RUN.x,RUN.y),r=rnd();
  if(r<(inV?.75:.45)){RUN.evFoes=mkFoes(d,inV);modal(`<h3>${inV?'공허 속 적대 신호':'적 기체 조우'}</h3><p>${RUN.evFoes.map(f=>esc(f.name)).join(', ')} — ${RUN.evFoes.length}기가 접근합니다.</p>${inV?'<p>공허 안의 적은 평소보다 강합니다.</p>':''}`,'<button class="hot" data-w="fight">교전</button>',true)}
@@ -1563,6 +1598,7 @@ function updateWorld(dt){if(!RUN||!WD)return;
   if(d>1e-6){RUN.x+=dx/d*m;RUN.y+=dy/d*m;RUN.head=Math.atan2(dy,dx)}RUN.day+=m/v;
   if(m>=d-1e-6){RUN.x=n.x;RUN.y=n.y;RUN.at=n.id;RUN.tgt=null;if(!RUN.visited.includes(n.id))RUN.visited.push(n.id);WC.sel=n.id;saveRun();renderWP();toast(n.name+' 도착',900)}
   else{const inV=Math.hypot(RUN.x,RUN.y)<vR(),L=EV_L0*Math.sqrt(v/VSTD)*(inV?.5:1);if(rnd()<m/L)wEvent(inV)}}
+ reveal();
  if(WC.follow){const k=Math.min(1,dt*4);WC.x+=(RUN.x-WC.x)*k;WC.y+=(RUN.y-WC.y)*k}
  WD.saveT=(WD.saveT||0)+dt;if(WD.saveT>8){WD.saveT=0;saveRun()}
  if(now-(WD.tk||0)>200){WD.tk=now;const dd=Math.hypot(RUN.x,RUN.y);$('#wclk').innerHTML=`${Math.floor(RUN.day)}일째<small>${RUN.day<WD.T0?'공허 발생까지 '+Math.ceil(WD.T0-RUN.day)+'일':'공허 반경 '+Math.round(vR())+' · 내 위치 '+Math.round(dd)+(dd<vR()?' · 공허 안':'')}</small>`}}
@@ -1570,19 +1606,20 @@ const wCY=()=>(H-($('#wp').offsetHeight||0))/2+28;
 const wS=(x,y)=>[W/2+(x-WC.x)*WC.s,wCY()+(y-WC.y)*WC.s];
 function drawWorld(){const g=ctx;g.setTransform(DPR,0,0,DPR,0,0);g.fillStyle='#03050a';g.fillRect(0,0,W,H);
  for(const s of STARS){const x=((s.x*W-WC.x*WC.s*s.d*.3)%W+W)%W,y=((s.y*H-WC.y*WC.s*s.d*.3)%H+H)%H;g.fillStyle=`rgba(220,230,255,${s.b*.8})`;g.fillRect(x,y,s.s,s.s)}
- const[ox,oy]=wS(0,0);g.strokeStyle='rgba(140,160,220,.2)';g.setLineDash([4,8]);g.beginPath();g.arc(ox,oy,WR*WC.s,0,7);g.stroke();g.setLineDash([]);
+ const[ox,oy]=wS(0,0);
  const r=vR()*WC.s;
  if(r>0){const gr=g.createRadialGradient(ox,oy,0,ox,oy,r);gr.addColorStop(0,'rgba(14,0,22,.9)');gr.addColorStop(.85,'rgba(50,8,80,.6)');gr.addColorStop(1,'rgba(150,60,220,.38)');g.fillStyle=gr;g.beginPath();g.arc(ox,oy,r,0,7);g.fill();
   g.strokeStyle='rgba(197,139,255,.85)';g.lineWidth=2;g.beginPath();for(let i=0;i<=120;i++){const a=i/120*6.2832,rr=r+Math.sin(a*7+now/400)*3+Math.sin(a*13-now/700)*2;i?g.lineTo(ox+Math.cos(a)*rr,oy+Math.sin(a)*rr):g.moveTo(ox+Math.cos(a)*rr,oy+Math.sin(a)*rr)}g.stroke();g.lineWidth=1}
  g.font='700 12px "Galmuri11","Noto Sans KR"';g.textAlign='center';
- for(const s of WD.stars){const[x,y]=wS(s.x,s.y),R=Math.max(14,60*WC.s),gl=g.createRadialGradient(x,y,0,x,y,R*2.2);gl.addColorStop(0,'rgba(255,255,255,.95)');gl.addColorStop(.25,'rgba(255,240,210,.45)');gl.addColorStop(1,'rgba(255,240,210,0)');g.fillStyle=gl;g.beginPath();g.arc(x,y,R*2.2,0,7);g.fill();g.fillStyle='#1a1430';g.fillText('?',x,y+4)}
- for(const n of WD.nodes){const[x,y]=wS(n.x,n.y);if(x<-40||x>W+40||y<-40||y>H+40)continue;const vis=RUN.visited.includes(n.id);
+ for(const s of WD.stars){if(!seen(s.x,s.y))continue;const[x,y]=wS(s.x,s.y),R=Math.max(14,60*WC.s),gl=g.createRadialGradient(x,y,0,x,y,R*2.2);gl.addColorStop(0,'rgba(255,255,255,.95)');gl.addColorStop(.25,'rgba(255,240,210,.45)');gl.addColorStop(1,'rgba(255,240,210,0)');g.fillStyle=gl;g.beginPath();g.arc(x,y,R*2.2,0,7);g.fill();g.fillStyle='#1a1430';g.fillText('?',x,y+4)}
+ for(const n of WD.nodes){const[x,y]=wS(n.x,n.y);if(x<-40||x>W+40||y<-40||y>H+40||!seen(n.x,n.y))continue;const vis=RUN.visited.includes(n.id);
   if(n.k==='pl'){const R=Math.max(6,22*WC.s),gp=g.createRadialGradient(x-R*.35,y-R*.35,R*.1,x,y,R);gp.addColorStop(0,`hsl(${n.hue},55%,70%)`);gp.addColorStop(1,`hsl(${n.hue},45%,22%)`);g.fillStyle=gp;g.beginPath();g.arc(x,y,R,0,7);g.fill();
    g.strokeStyle=`hsla(${n.hue},60%,75%,.5)`;g.beginPath();g.ellipse(x,y,R*1.6,R*.45,-.35,0,7);g.stroke();
    g.fillStyle=RUN.cleared.includes(n.id)?'#6fe39a':'#e9f1f5';g.fillText(n.name.replace('행성 ','')+(RUN.cleared.includes(n.id)?' ✓':''),x,y+R+14)}
   else{const R=Math.max(3,7*WC.s);g.fillStyle=n.id===0?'#ffd23f':vis?'#2f7d99':'#7fe3ff';g.beginPath();g.moveTo(x,y-R);g.lineTo(x+R,y);g.lineTo(x,y+R);g.lineTo(x-R,y);g.closePath();g.fill();
    if(WC.s>.75){g.fillStyle='rgba(200,220,230,.7)';g.font='11px "Galmuri11","Noto Sans KR"';g.fillText(n.name.replace('정거장 ',''),x,y+R+12);g.font='700 12px "Galmuri11","Noto Sans KR"'}}
   if(n.id===WC.sel){g.strokeStyle='#ffd23f';g.lineWidth=2;g.beginPath();g.arc(x,y,(n.k==='pl'?Math.max(6,22*WC.s):Math.max(3,7*WC.s))+6+Math.sin(now/250)*1.5,0,7);g.stroke();g.lineWidth=1}}
+ drawFog();g.font='700 12px "Galmuri11","Noto Sans KR"';g.textAlign='center';
  const[px,py]=wS(RUN.x,RUN.y);
  if(RUN.tgt!=null){const[c,d]=wS(WD.nodes[RUN.tgt].x,WD.nodes[RUN.tgt].y);g.strokeStyle='rgba(56,200,255,.7)';g.setLineDash([6,6]);g.lineDashOffset=-now/60;g.beginPath();g.moveTo(px,py);g.lineTo(c,d);g.stroke();g.setLineDash([])}
  const h=RUN.head??-Math.PI/2;g.save();g.translate(px,py);g.rotate(h);g.fillStyle='#38c8ff';g.strokeStyle='#e8fbff';g.lineWidth=1.5;g.beginPath();g.moveTo(10,0);g.lineTo(-7,6);g.lineTo(-4,0);g.lineTo(-7,-6);g.closePath();g.fill();g.stroke();
@@ -1594,7 +1631,7 @@ function renderWP(){if(phase!=='world'||!RUN)return;const v=runSpeed(),bodies=RU
  const n=WC.sel!=null?WD.nodes[WC.sel]:null;
  if(n){const here=RUN.at===n.id&&RUN.tgt==null,d=Math.hypot(n.x-RUN.x,n.y-RUN.y),cl=RUN.cleared.includes(n.id);
   h+=`<div class="wn"><div class="wnh"><b>${n.name}</b><small>${n.k==='pl'?'행성':'우주정거장'}${here?' · 현재 위치':RUN.visited.includes(n.id)?' · 방문함':''}${cl?' · 토벌 완료':''}</small></div>`;
-  if(here){if(n.k==='st')h+=`<div class="wr2"><button data-w="shop">${ic('bp')}청사진 상점</button><button data-w="dock" class="soon">정비 · 준비 중</button></div>`;
+  if(here){if(n.k==='st')h+=`<div class="wr2"><button data-w="shop">${ic('bp')}청사진 상점</button><button data-w="dock">${ic('armor')}정비소</button></div>`;
    else h+=cl?'<p class="d">이 행성의 수호 기체는 토벌했습니다.</p>':'<div class="wr2"><button class="hot" data-w="boss">지상 강하 · 수호 기체와 전투</button></div>'}
   else h+=`<div class="wr2"><span class="d">거리 ${Math.round(d)} · 약 ${(d/v).toFixed(1)}일</span><button class="pri" data-w="go"${RUN.tgt===n.id?' disabled':''}>${RUN.tgt===n.id?'이동 중':'이동'}</button></div>`;
   h+='</div>'}else h+='<p class="d">노드를 탭해 목적지를 고르세요.</p>';
@@ -1606,7 +1643,7 @@ function openShop(){const n=WD.nodes[RUN.at],R=mkRng(RUN.seed^(n.id*7919+13)),po
 $('#wp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!RUN)return;const w=b.dataset.w;
  if(w==='go'&&WC.sel!=null){RUN.tgt=WC.sel;RUN.at=null;saveRun();renderWP()}
  else if(w==='ship'){const rb=instantiate(RUN.design);for(const p of rb.parts)if(p.k==='body')p.hp=bHP(p);modal(infoHtml(rb))}
- else if(w==='repair')doRepair();else if(w==='shop')openShop();else if(w==='dock')toast('정비소(설계 변경)는 다음 단계에서 만듭니다',1200);
+ else if(w==='repair')doRepair();else if(w==='shop')openShop();else if(w==='dock')openDock();
  else if(w==='boss'){const d=Math.hypot(RUN.x,RUN.y),bd=design(1,Math.round(70+50*d/WR));bd.name='GD-'+ri(10,99)+' 수호 기체';runBattle([bd],false,true)}});
 $('#wt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.id==='wmn'){saveRun();modal('<h3>메인 메뉴로 갈까요?</h3><p>진행 상황은 저장됩니다. 이어하기로 돌아올 수 있습니다.</p>','<button class="pri" data-m="menu">메인 메뉴</button>')}
@@ -1621,7 +1658,7 @@ cv.addEventListener('pointermove',e=>{if(phase!=='world'||!wptr.has(e.pointerId)
  if(wg.pinch&&wptr.size===2){const[a,b]=[...wptr.values()];WC.s=clamp(wg.s*Math.hypot(b.x-a.x,b.y-a.y)/wg.pinch,.12,1.8);return}
  if(!wg.m&&Math.hypot(e.clientX-wg.sx,e.clientY-wg.sy)>8)wg.m=true;if(wg.m&&!wg.pinch){WC.x-=(e.clientX-wg.x)/WC.s;WC.y-=(e.clientY-wg.y)/WC.s;if(WC.follow){WC.follow=false;$('#wfo').classList.remove('on')}}wg.x=e.clientX;wg.y=e.clientY});
 function wUp(e){if(phase!=='world'||!wptr.has(e.pointerId))return;wptr.delete(e.pointerId);
- if(wg&&!wg.m&&!wptr.size){let best=null,bd=22;for(const n of WD.nodes){const[x,y]=wS(n.x,n.y),d=Math.hypot(x-e.clientX,y-e.clientY)-(n.k==='pl'?Math.max(6,22*WC.s):0);if(d<bd){bd=d;best=n}}if(best){WC.sel=best.id;renderWP()}}
+ if(wg&&!wg.m&&!wptr.size){let best=null,bd=22;for(const n of WD.nodes){if(!seen(n.x,n.y))continue;const[x,y]=wS(n.x,n.y),d=Math.hypot(x-e.clientX,y-e.clientY)-(n.k==='pl'?Math.max(6,22*WC.s):0);if(d<bd){bd=d;best=n}}if(best){WC.sel=best.id;renderWP()}}
  if(!wptr.size)wg=null;else if(wg&&wg.pinch){const[a]=[...wptr.values()];wg={x:a.x,y:a.y,sx:-99,sy:-99,m:true}}}
 cv.addEventListener('pointerup',wUp);cv.addEventListener('pointercancel',wUp);
 cv.addEventListener('wheel',e=>{if(phase!=='world')return;e.preventDefault();WC.s=clamp(WC.s*Math.exp(-e.deltaY*.0015),.12,1.8)},{passive:false});
