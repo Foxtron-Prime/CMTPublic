@@ -343,6 +343,8 @@ button.hot{background:linear-gradient(#e0662c,#9a3414);border-color:#2a0b03}
 .xn{font-style:normal;color:var(--amber);font-size:11px}.pc.strip{justify-content:center;background:linear-gradient(#5a2412,#30120a);border-color:#a0381a}.pc.strip b{font-size:12px}.pc.strip small{color:#ffb39c}
 .si small.bad{color:#ffb39c;white-space:normal}
 </style>
+<style>.qcore{padding:0 6px!important;min-width:38px}.qcore img{width:16px;height:16px;image-rendering:pixelated}.qb .ib2 img{width:16px;height:16px}.qt{min-width:72px}.qt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ecm{font-size:12px;min-width:64px}#ecm.cmi{color:#0b1a0e;background:#5fe08a;border-color:#b9ffd0;animation:cmb 1.6s ease-in-out infinite}#ecm.cmr{color:#fff;background:#d8463a;border-color:#ffb3a8;animation:cmb 1.6s ease-in-out infinite}@keyframes cmb{0%,100%{filter:brightness(1)}50%{filter:brightness(.55)}}</style>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -364,7 +366,7 @@ button.hot{background:linear-gradient(#e0662c,#9a3414);border-color:#2a0b03}
 <div class="hb"><button id="bed" class="pri">기체 편집</button><button id="b0">내 재설계</button><button id="b1">적 재설계</button><button id="bh">규칙</button><button id="go" class="pri hot">출격</button></div>
 </div>
 <div id="ed" class="fs"><div class="eh"><b id="edtt">기체 편집</b><button id="edsl" aria-label="설계 저장·불러오기"></button><button id="edx">취소</button><button id="edo" class="pri">완료</button></div><div class="ec2" id="edc"></div>
-<div class="es"><div class="ep"><canvas id="epv"></canvas><div class="epb"><div class="mseg"><button data-mode="design">설계</button><button data-mode="ground">지상</button><button data-mode="space">우주</button></div><button data-a="zi" aria-label="확대">+</button><button data-a="zo" aria-label="축소">−</button><button data-a="cr" aria-label="시점 초기화">⟲</button></div><div class="rp"><div class="rpt"><button data-rp="stat">제원</button><button data-rp="hex">도식</button></div><div id="eps"></div><div id="edh" class="hexd"></div></div><div class="etb"><button data-a="undo" id="eun" aria-label="되돌리기" data-tip="되돌리기">↶</button><button data-a="redo" id="ere" aria-label="다시 하기" data-tip="다시 하기">↷</button><button data-a="rot" aria-label="기체 통째로 60° 회전" data-tip="기체 통째로 60° 회전">⟳60°</button><button data-a="mir" aria-label="좌우 반전" data-tip="좌우 반전">⇋</button></div><div id="tst"></div><small id="eph"></small></div><div id="edq"></div><div id="tctl"><button data-t="tl" aria-label="왼쪽 선회">⟲ 선회</button><button data-t="stop">정지</button><button data-t="tr" aria-label="오른쪽 선회">선회 ⟳</button><button data-t="dm">표적 재배치</button></div><div id="edst" hidden></div>
+<div class="es"><div class="ep"><canvas id="epv"></canvas><div class="epb"><div class="mseg"><button data-mode="design">설계</button><button data-mode="ground">지상</button><button data-mode="space">우주</button></div><button data-a="zi" aria-label="확대">+</button><button data-a="zo" aria-label="축소">−</button><button data-a="cr" aria-label="시점 초기화">⟲</button></div><div class="rp"><div class="rpt"><button data-rp="stat">제원</button><button data-rp="hex">도식</button></div><div id="eps"></div><div id="edh" class="hexd"></div></div><div class="etb"><button id="ecm" data-a="cm" data-tip="편집 모드: 기본 → 계속설치 → 계속제거">기본</button><button data-a="undo" id="eun" aria-label="되돌리기" data-tip="되돌리기">↶</button><button data-a="redo" id="ere" aria-label="다시 하기" data-tip="다시 하기">↷</button><button data-a="rot" aria-label="기체 통째로 60° 회전" data-tip="기체 통째로 60° 회전">⟳60°</button><button data-a="mir" aria-label="좌우 반전" data-tip="좌우 반전">⇋</button></div><div id="tst"></div><small id="eph"></small></div><div id="edq"></div><div id="tctl"><button data-t="tl" aria-label="왼쪽 선회">⟲ 선회</button><button data-t="stop">정지</button><button data-t="tr" aria-label="오른쪽 선회">선회 ⟳</button><button data-t="dm">표적 재배치</button></div><div id="edst" hidden></div>
 <div id="eds" hidden></div><nav id="edt" class="ctabs"></nav><div id="edp" class="pgrid"></div><div id="edi" class="idet"></div></div></div>
 <div id="tip" hidden></div>
 <div id="md"><div class="box"><div id="mdc"></div><div class="mb" id="mdb"><button id="mdx">닫기</button></div></div></div>
@@ -1074,6 +1076,7 @@ shrink:['..#...#..','..#...#..','###...###','.........','.........','.........',
 cost:['..#####..','.#ooooo#.','#ooo#ooo#','.#ooooo#.','..#ooo#..','...#o#...','....#....','.........','.........'],
 armor:['#########','#o.....o#','#.......#','#.#####.#','#.......#','#.#####.#','#.......#','#o.....o#','#########'],
 dmg:['....#....','.#..#..#.','..#.#.#..','...###...','#########','...###...','..#.#.#..','.#..#..#.','....#....'],
+crs:['.......#.','......###','.......#.','.....o...','....o....','...o.....','..o......','##.......','##.......'],
 speed:['.........','###......','....####.','##..#####','....####.','###......','.........','.........','.........'],
 spr:['........#','......##.','....##...','#####....','#####....','....##...','......##.','........#','.........'],
 regen:['...###...','...#o#...','####o####','#ooooooo#','####o####','...#o#...','...###...','.........','.........'],
@@ -1090,7 +1093,7 @@ rng:['.........','....#....','....##...','########.','#########','########.','..
 cov:['#########','#...#...#','#########','..#...#..','#########','#...#...#','#########','..#...#..','#########'],
 non:['..#####..','.#.....#.','#.....#.#','#....#..#','#...#...#','#..#....#','#.#.....#','.#.....#.','..#####..'],
 };
-const ICC={inst:['#9fe9ff','#fff'],proj:['#ffe39a','#8a7a4a'],guid:['#ffb36a','#9a8c80'],arc:['#d9d4c8','#8e98a0'],pd:['#c9f6ff'],a360:['#8fb3c4','#8fb3c4'],a150:['#8fb3c4','#8fb3c4'],afix:['#ffcf6a','#8fb3c4'],anoarc:['#8fb3c4','#8fb3c4'],
+const ICC={crs:['#ffd36a','#8fd8ff'],inst:['#9fe9ff','#fff'],proj:['#ffe39a','#8a7a4a'],guid:['#ffb36a','#9a8c80'],arc:['#d9d4c8','#8e98a0'],pd:['#c9f6ff'],a360:['#8fb3c4','#8fb3c4'],a150:['#8fb3c4','#8fb3c4'],afix:['#ffcf6a','#8fb3c4'],anoarc:['#8fb3c4','#8fb3c4'],
  man:['#ffd23f'],only:['#ff8a6a','#ff8a6a'],pri:['#6fe39a','#6fe39a'],fire:['#ff6a3a','#ffd23f'],tgt:['#ff5a36'],auto:['#8ea3ad'],ok:['#6fe39a'],bp:['#5aa9ff','#163a66'],disk:['#9fb6c2','#38c8ff'],core:['#7a1010','#ff3a3a'],cost:['#2a1d02','#ffd23f'],armor:['#b9c6cf','#ffb836'],dmg:['#ff8a4a'],speed:['#ffe39a'],spr:['#d9d4c8'],regen:['#2a5a6b','#9fe9ff'],info:['#9fe9ff'],full:['#e9f1f5'],shrink:['#e9f1f5'],mass:['#b9c6cf'],cap:['#ffb836'],hp:['#ff6a6a'],gnd:['#c9a77a','#c9a77a'],spc:['#9fe9ff','#ff9a4a'],jump:['#c58bff'],shd:['#9fe9ff','#3a8fb0'],cell:['#8fb3c4'],rdy:['#ffd23f'],rel:['#8ea3ad','#c9d6dc'],aim:['#9fe9ff'],ang:['#ffb39c'],rng:['#ffb39c'],cov:['#ffb39c'],non:['#5d6b73']};
 let ICONS=null;
 function ICON(){if(ICONS)return ICONS;ICONS={};
@@ -1201,7 +1204,7 @@ function kv(rows){return'<div class="kv">'+rows.map(([k,v])=>`<div><span>${k}</s
 function infoHtml(rb){const st=rb.st,bodies=rb.parts.filter(p=>p.k==='body'),ws=rb.parts.filter(p=>p.k==='wpn'),by=new Map(rb.parts.map(p=>[p.id,p]));
  const ar=b=>(CAT[b.t].ar||0)+rb.parts.filter(p=>p.host===b.id&&p.t==='armor').length*CAT.armor.ar;
  const where=p=>{const h=by.get(p.host);return(h?CAT[h.t].n.replace(' 몸통',''):'')+' '+(p.face==='T'?'상부':p.face==='B'?'하부':FACEN[p.face])};
- return`<h3>${rb.name}</h3><p>재료 ${rb.cost} · 몸통 ${bodies.length} · 점유 ${rb.fo.length}칸</p>`+kv([['총 질량',st.mass],['하중',st.cap+(st.lt?' ('+CAT[st.lt].n+')':' (지상 기동장치 없음)')],['지상 이동',st.gSpd.toFixed(2)+'칸/s'],['지상 선회',(st.gTrn|0)+'°/s'],['우주 이동',st.sSpd.toFixed(2)+'칸/s'],['우주 선회',(st.sTrn|0)+'°/s'],['추력/자이로',st.th+' / '+st.gy],['엔진 출력',st.ep],['도약 충전',st.ep?(st.jump|0)+'초':'불가'],['순항 지수',st.cruise.toFixed(2)],['방어막',st.sp?st.sp+' (+'+st.spr+'/s)':'없음'],['하중 계수',st.f.toFixed(2)]])+
+ return`<h3>${rb.name}</h3><p>재료 ${rb.cost} · 몸통 ${bodies.length} · 점유 ${rb.fo.length}칸</p>`+kv([['총 질량',st.mass],['하중',st.cap+(st.lt?' ('+CAT[st.lt].n+')':' (지상 기동장치 없음)')],['지상 이동',st.gSpd.toFixed(2)+'칸/s'],['지상 선회',(st.gTrn|0)+'°/s'],['우주 이동',st.sSpd.toFixed(2)+'칸/s'],['우주 선회',(st.sTrn|0)+'°/s'],['추력/자이로',st.th+' / '+st.gy],['엔진 출력',st.ep],['도약 충전',st.ep?(st.jump|0)+'초':'불가'],['순항 속도',Math.round(crDay(st))+'/일'],['방어막',st.sp?st.sp+' (+'+st.spr+'/s)':'없음'],['하중 계수',st.f.toFixed(2)]])+
  '<h4>몸통</h4><ul>'+bodies.map(b=>`<li><b>${CAT[b.t].n}</b>${b.id===rb.root?' (코어)':''} · 체력 ${Math.max(0,b.hp??CAT[b.t].hp)}/${b.max??CAT[b.t].hp}${ar(b)?' · 장갑 '+ar(b):''}</li>`).join('')+'</ul>'+
  '<h4>무장</h4><ul>'+ws.map(p=>{const c=CAT[p.t];return`<li><b>${c.n}</b> · ${where(p)} · ${mountTxt(p)}${c.ty==='pd'?` · 사거리 ${c.rng}칸`:` · 사거리 ${c.min?c.min+'–':''}${c.rng}칸 · 피해 ${c.dmg}${c.sh>1?'×'+c.sh:''} · 장전 ${c.rl}초`}</li>`}).join('')+'</ul>'+
  '<h4>장치·기동</h4><ul>'+rb.parts.filter(p=>p.k==='dev'||p.k==='loco').map(p=>`<li>${CAT[p.t].n} · ${where(p)}</li>`).join('')+'</ul>'}
@@ -1309,6 +1312,7 @@ function mountWhy0(t,b,f){const c=CAT[t];
  if(c.k==='dev')return f==='B'?'장치는 하부에 달 수 없습니다':'';
  if(t==='mortar')return f==='T'?'':'박격포는 상부에만 답니다';
  return''}
+function contMount(){const t=ED.item;if(!t||CAT[t].k==='body')return false;edMount(t);return true}
 function edMount(t){const b=edBy(ED.sel),f=ED.slot,why=mountWhy(t,b,f);if(why){toast(why);return}edSnap();
  if(ED.dock){const pr=dockPrice(t,b,f);ED.mat-=pr;if(f==='C')delete ED.hp[b.id];toast(pr>=0?'재료 −'+pr:'재료 +'+(-pr),800)}
  if(f==='C'){b.t=t;edRebuild();return}
@@ -1322,13 +1326,13 @@ function edRemove(){const b=edBy(ED.sel),x=ED.slot==='C'?b:slotOcc(b,ED.slot);if
 function renderEd(){const rb=ED.rb,st=rb.st,cost=costOf({parts:ED.parts}),b=edBy(ED.sel),pal=ED.pal;
  {const lim=ED.free||ED.dock?0:ED.start?START_CAP:60;$('#edc').innerHTML=`<span class="${lim&&cost>lim?'bad':''}" data-tip="${ED.dock?'보유 재료 (기체 재료값 '+cost+')':'재료'+(lim?' (예산 '+lim+')':' (자유 설계: 제한 없음)')}">${ic('cost')}<b>${ED.dock?ED.mat:cost}${lim?'/'+lim:''}</b></span><span class="${st.cap<st.mass?'bad':''}" data-tip="질량 / 하중 (하중이 질량 이상이어야 지상에서 제 속도)">${ic('mass')}<b>${st.mass}/${st.cap}</b>${ic('cap')}</span><em>${esc(ED.name)}</em>`}
  const ws=ED.parts.filter(p=>p.k==='wpn'),warn=[],bodies=ED.parts.filter(p=>p.k==='body');
- if(!ws.length)warn.push('무장이 없습니다');if(!st.lt)warn.push('지상 기동장치가 없어 지상에서 움직이지 못합니다');if(!st.th)warn.push('스러스터가 없어 우주에서 움직이지 못합니다');if(!st.ep)warn.push('도약 엔진이 없어 발진 이탈을 못 합니다');
+ if(!ws.length)warn.push('무장이 없습니다');if(!st.lt)warn.push('지상 기동장치가 없어 지상에서 움직이지 못합니다');if(!st.th)warn.push('스러스터가 없어 우주에서 움직이지 못합니다');if(!st.ep)warn.push('도약 엔진이 없어 발진 이탈을 못 합니다');if(crDay(st)<=VSTD/2)warn.push(`순항 속도 ${Math.round(crDay(st))}/일 — 표준(${VSTD}/일)의 절반 이하`);
  if(st.lt&&st.cap<st.mass)warn.push(`하중 부족 ${st.cap}/${st.mass} — 지상 속도가 ${Math.round(st.f*100)}%로 떨어집니다`);
  if(ED.parts.some(p=>p.k==='loco'&&!CAT[p.t].up&&p.l!==st.L0))warn.push('맨 아래층이 아닌 하부 지상 기동장치는 하중을 내지 못합니다');
  if(ED.start)for(const x of startIssues(ED.parts))warn.push('출항 조건 위반: '+x);
  if(!ED.free&&!ED.dock&&!ED.start&&cost>60)warn.push('재료 예산 60을 넘었습니다 (시험용이라 출격은 됩니다)');
  const dps=ws.reduce((s,p)=>{const c=CAT[p.t];return s+(c.dmg?c.dmg*c.sh/c.rl:0)},0);
- const stt=[['mass','질량',st.mass],['cap','하중'+(st.lt?' ('+CAT[st.lt].n+')':' (지상 기동장치 없음)'),st.cap],['hp','몸통 체력 합',bodyHP(rb)],['gnd','지상 이동(칸/s) · 선회',`${st.gSpd.toFixed(1)} · ${st.gTrn|0}°`],['spc','우주 이동(칸/s) · 선회',`${st.sSpd.toFixed(1)} · ${st.sTrn|0}°`],['jump','도약 충전 시간',st.ep?(st.jump|0)+'초':'불가'],['shd','방어막 (+초당 재충전)',st.sp?st.sp+' +'+st.spr:'0'],['fire','초당 피해 (무장 합)',dps.toFixed(1)],['cell','점유 칸',rb.fo.length]];
+ const stt=[['mass','질량',st.mass],['cap','하중'+(st.lt?' ('+CAT[st.lt].n+')':' (지상 기동장치 없음)'),st.cap],['hp','몸통 체력 합',bodyHP(rb)],['gnd','지상 이동(칸/s) · 선회',`${st.gSpd.toFixed(1)} · ${st.gTrn|0}°`],['spc','우주 이동(칸/s) · 선회',`${st.sSpd.toFixed(1)} · ${st.sTrn|0}°`],['jump','도약 충전 시간',st.ep?(st.jump|0)+'초':'불가'],['crs',`순항 속도 (거리/일, 표준 ${VSTD})`,Math.round(crDay(st))+'/일'],['shd','방어막 (+초당 재충전)',st.sp?st.sp+' +'+st.spr:'0'],['fire','초당 피해 (무장 합)',dps.toFixed(1)],['cell','점유 칸',rb.fo.length]];
  $('#eps').innerHTML=stt.map(([k,t,v])=>`<div data-tip="${t}">${ic(k)}<b>${v}</b></div>`).join('')+(warn.length?`<div class="wn" data-tip="${warn.join(' · ')}">${ic('ang','경고')}<b>경고 ${warn.length}</b></div>`:'');
  $('#edst').innerHTML=warn.length?'<ul class="warn">'+warn.map(w=>`<li>${w}</li>`).join('')+'</ul>':'';
  // slot diagram (forward = up)
@@ -1352,6 +1356,7 @@ function renderEd(){const rb=ED.rb,st=rb.st,cost=costOf({parts:ED.parts}),b=edBy
  if(ED.item){const t=ED.item,c=CAT[t];
   $('#edi').innerHTML=`<div class="ih2"><img src="${partSprite(t,pal)}" alt=""><b>${c.n}</b><button class="ib2" data-info="${t}" aria-label="${c.n} 소개">${ic('info','소개')}</button></div><div class="ist">${partRows(t).map(([i,k,v])=>`<div data-tip="${k}">${ic(i)}<b>${v}</b></div>`).join('')}</div>`}
  else $('#edi').innerHTML='<p class="d">부품을 누르면 제원이 여기에 나옵니다. ⓘ 버튼으로 소개를 봅니다.</p>';
+ {const m=$('#ecm');if(m){const c=ED.cm||0;m.textContent=['기본','계속설치','계속제거'][c];m.className=c===1?'cmi':c===2?'cmr':''}}
  $('#eun').disabled=!(ED.undo&&ED.undo.length);$('#ere').disabled=!(ED.redo&&ED.redo.length);
  for(const x of document.querySelectorAll('.mseg button'))x.classList.toggle('on',x.dataset.mode===ED.mode);for(const x of document.querySelectorAll('.rpt button'))x.classList.toggle('on',x.dataset.rp===ED.rp);
  $('#eps').hidden=ED.rp!=='stat';$('#edh').hidden=ED.rp!=='hex';
@@ -1359,13 +1364,13 @@ function renderEd(){const rb=ED.rb,st=rb.st,cost=costOf({parts:ED.parts}),b=edBy
  const bi=bodies.indexOf(b),cur=f==='C'?b:slotOcc(b,f),it=ED.item,bk=it&&bulkMode(it),wy=it?(bk?bulkWhy(it):mountWhy(it,b,f)):'',lbl=bk?'일괄 ×'+locoParts().length:(f==='C'||cur)?'교체':'장착',canRm=cur&&cur!==ED.parts[0];
  $('#edq').innerHTML=`<div class="qb"><span class="qs">${cur?`<img src="${partSprite(cur.t,pal)}" alt="">`:'<i>+</i>'}</span><div class="qt"><small>${bi?'몸통 '+(bi+1):'코어'} · ${slotName(f)}</small><b>${cur?CAT[cur.t].n:'빈 연결부'}${ED.dock&&cur&&cur.k==='body'?` <small class="hpx">체력 ${ED.hp[cur.id]??CAT[cur.t].hp}/${CAT[cur.t].hp}</small>`:''}</b></div>`+(it||cur?`<button class="ib2" data-info="${it||cur.t}" aria-label="소개">${ic('info','소개: '+CAT[it||cur.t].n)}</button>`:'')+
   (it?`<button class="pri qm" data-a="${bk?'bulk':'mount'}"${wy?' disabled':''} data-tip="${wy||lbl+': '+CAT[it].n}"><img src="${partSprite(it,pal)}" alt="">${lbl}${ED.dock&&!wy?'<span class="pc2">'+ic('cost')+(bk?bulkPrice(it):dockPrice(it,b,f))+'</span>':''}</button>`:'')+
-  (cur&&cur.k==='body'&&cur!==ED.parts[0]&&f==='C'?`<button data-a="core" data-tip="이 몸통을 코어로 지정">${ic('core')}코어</button>`:'')+(canRm?`<button class="hot" data-a="rm">${cur.k==='body'?'몸통 제거':'제거'}${ED.dock?' +'+dockRefund(subtree(cur)):''}</button>`:'')+'</div>'+(it&&wy?`<p class="qw">${wy}</p>`:'')+
+  (cur&&cur.k==='body'&&cur!==ED.parts[0]&&f==='C'?`<button class="qcore" data-a="core" data-tip="이 몸통을 코어로 지정" aria-label="코어로 지정">${ic('core')}</button>`:'')+(canRm?`<button class="hot" data-a="rm">제거${ED.dock?' +'+dockRefund(subtree(cur)):''}</button>`:'')+'</div>'+(it&&wy?`<p class="qw">${wy}</p>`:'')+
   `<div class="ist">${cur?partRows(cur.t).map(([i,k,v])=>`<div data-tip="${k}">${ic(i)}<b>${v}</b></div>`).join(''):'<span class="d">빈 연결부 · 카탈로그에서 부품을 골라 장착</span>'}</div>`}
 $('#ed').addEventListener('click',e=>{const x=e.target.closest('button');if(!x||!ED)return;
  if(x.id==='edsl'){openSlots();return}if(x.id==='edx')closeEditor(false);else if(x.id==='edo')closeEditor(true);
  else if(x.dataset.b){ED.sel=+x.dataset.b;ED.slot='C';ED.tab='body';renderEd()}
  else if(x.dataset.go){ED.sel=+x.dataset.go;ED.slot='C';ED.tab='body';renderEd()}
- else if(x.dataset.slot!=null){const s=x.dataset.slot,f=/^\d$/.test(s)?+s:s;if(f!=='C'){const bb=edBy(ED.sel),o=slotOcc(bb,f),lk=!o&&slotLink(bb,f),body=o&&o.k==='body'?o:lk&&lk.k==='body'?lk:null;if(body){ED.sel=body.id;ED.slot='C';ED.tab='body';renderEd();return}}ED.slot=f;ED.tab=f==='C'?'body':f==='B'?'gnd':f==='T'?'wpn':ED.tab==='body'?'wpn':ED.tab;renderEd()}
+ else if(x.dataset.slot!=null){const s=x.dataset.slot,f=/^\d$/.test(s)?+s:s;if(f!=='C'){const bb=edBy(ED.sel),o=slotOcc(bb,f),lk=!o&&slotLink(bb,f),body=o&&o.k==='body'?o:lk&&lk.k==='body'?lk:null;if(body){ED.sel=body.id;ED.slot='C';ED.tab='body';renderEd();return}if(ED.cm===2&&o){ED.slot=f;edRemove();return}if(ED.cm===1&&!o&&!lk){ED.slot=f;if(contMount())return}}ED.slot=f;ED.tab=f==='C'?'body':f==='B'?'gnd':f==='T'?'wpn':ED.tab==='body'?'wpn':ED.tab;renderEd()}
  else if(x.dataset.tab){ED.tab=x.dataset.tab;renderEd()}
  else if(x.dataset.it){ED.item=x.dataset.it;renderEd()}
  else if(x.dataset.a==='mount'&&ED.item)edMount(ED.item);
@@ -1373,6 +1378,7 @@ $('#ed').addEventListener('click',e=>{const x=e.target.closest('button');if(!x||
  else if(x.dataset.a==='undo')edUndo();else if(x.dataset.a==='redo')edRedo();else if(x.dataset.a==='rot')edRot();else if(x.dataset.a==='mir')edMir();
  else if(x.dataset.a==='rm')edRemove();
  else if(x.dataset.a==='core')edMakeCore();
+ else if(x.dataset.a==='cm'){ED.cm=((ED.cm||0)+1)%3;renderEd();toast(['기본 모드','계속설치: 부품을 고른 채 빈 연결부를 누르면 바로 장착','계속제거: 설치된 부품을 누르면 바로 제거 (몸통 제외)'][ED.cm],1400)}
  else if(x.id==='edsl')openSlots();
  else if(x.dataset.info)partInfo(x.dataset.info,ED.pal);
  else if(x.dataset.mode)setMode(x.dataset.mode);
@@ -1437,9 +1443,9 @@ epv.addEventListener('wheel',e=>{if(!ED)return;e.preventDefault();if(ED.mode!=='
 function edPick(x,y){let best=null,bd=1e9;
  for(const h of ED.hit){const d=Math.hypot(h.x-x,h.y-y)-h.pr;if(d<h.r&&d<bd){bd=d;best=h}}
  if(!best)return;
- if(best.k==='slot'){ED.slot=best.f;ED.tab=best.f==='B'?'gnd':'wpn'}
+ if(best.k==='slot'){ED.slot=best.f;if(ED.cm===1&&contMount())return;ED.tab=best.f==='B'?'gnd':'wpn'}
  else{const p=best.p;if(p.k==='body'){if(ED.sel===p.id)ED.slot='C';else{ED.sel=p.id;ED.slot='C'}ED.tab='body'}
-  else{ED.sel=p.host;ED.slot=p.face;ED.tab=p.k==='wpn'?'wpn':p.k==='loco'?'gnd':['thruster','gyro','engine'].includes(p.t)?'move':'dev'}}
+  else{ED.sel=p.host;ED.slot=p.face;if(ED.cm===2){edRemove();return}ED.tab=p.k==='wpn'?'wpn':p.k==='loco'?'gnd':['thruster','gyro','engine'].includes(p.t)?'move':'dev'}}
  renderEd()}
 function drawEd(){const c=epv;if(!ED||!c)return;const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
  if(c.width!==Math.round(w*DPR)||c.height!==Math.round(h*DPR)){c.width=Math.round(w*DPR);c.height=Math.round(h*DPR)}
@@ -1613,7 +1619,7 @@ function drawFog(){const g=ctx;
  const[x0,y0]=wS(-FOG_H,-FOG_H),sz=2*FOG_H*WC.s;lg.setTransform(DPR,0,0,DPR,0,0);lg.clearRect(x0,y0,sz,sz);lg.imageSmoothingEnabled=true;lg.drawImage(WD.fcv,x0,y0,sz,sz);
  const[px,py]=wS(RUN.x,RUN.y),R=VIS*WC.s;lg.globalCompositeOperation='destination-out';const gr=lg.createRadialGradient(px,py,R*.6,px,py,R);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,0)');lg.fillStyle=gr;lg.beginPath();lg.arc(px,py,R,0,7);lg.fill();lg.globalCompositeOperation='source-over';
  g.setTransform(1,0,0,1,0,0);g.drawImage(L,0,0);g.setTransform(DPR,0,0,DPR,0,0)}
-function runSpeed(){const k=RUN.design.parts.map(p=>p.id+p.t).join();if(WD.vk!==k){WD.vk=k;WD.v=VSTD*clamp(stats({parts:RUN.design.parts}).cruise/CR_STD,.3,3)}return WD.v}
+const crDay=st=>VSTD*clamp(st.cruise/CR_STD,.3,3);function runSpeed(){const k=RUN.design.parts.map(p=>p.id+p.t).join();if(WD.vk!==k){WD.vk=k;WD.v=crDay(stats({parts:RUN.design.parts}))}return WD.v}
 const bHP=b=>RUN.hp[b.id]??CAT[b.t].hp;
 const bVal=b=>CAT[b.t].c+RUN.design.parts.reduce((a,x)=>a+(x.k!=='body'&&x.host===b.id?CAT[x.t].c:0),0);
 const repLbl=()=>{const c=Math.ceil(repairCost());return c>0?`수리 ${ic('cost')} ${c} <small>(보유 ${RUN.mat})</small>`:'수리 완료'};function repairCost(){return RUN.design.parts.filter(p=>p.k==='body').reduce((a,b)=>a+bVal(b)*.5*(1-bHP(b)/CAT[b.t].hp),0)}
@@ -1667,7 +1673,7 @@ function drawWorld(){const g=ctx;g.setTransform(DPR,0,0,DPR,0,0);g.fillStyle='#0
  const h=RUN.head??-Math.PI/2;g.save();g.translate(px,py);g.rotate(h);g.fillStyle='#38c8ff';g.strokeStyle='#e8fbff';g.lineWidth=1.5;g.beginPath();g.moveTo(10,0);g.lineTo(-7,6);g.lineTo(-4,0);g.lineTo(-7,-6);g.closePath();g.fill();g.stroke();
  if(RUN.tgt!=null){g.fillStyle=`rgba(127,243,255,${.5+.4*Math.sin(now/90)})`;g.fillRect(-11,-1.5,5,3)}g.restore()}
 function renderWP(){if(phase!=='world'||!RUN)return;const v=runSpeed(),bodies=RUN.design.parts.filter(p=>p.k==='body'),core=bodies[0],tot=bodies.reduce((a,b)=>a+bHP(b),0),mx=bodies.reduce((a,b)=>a+CAT[b.t].hp,0),rc=Math.ceil(repairCost()),fr=Object.entries(RUN.frag);
- let h=`<div class="wr1"><span data-tip="재료">${ic('cost')}<b>${RUN.mat}</b></span><span data-tip="보유 청사진: ${RUN.bp.map(t=>CAT[t].n).join(', ')}">${ic('bp')}<b>${RUN.bp.length}</b></span><span data-tip="청사진 조각: ${fr.map(([t,n])=>CAT[t].n+' '+n+'/'+FRAG_NEED).join(', ')||'없음'}">${ic('bp')}<b>조각 ${fr.reduce((a,[,n])=>a+n,0)}</b></span><span data-tip="순항 속도 (표준 ${VSTD}/일)">${ic('jump')}<b>${v.toFixed(0)}/일</b></span></div>
+ let h=`<div class="wr1"><span data-tip="재료">${ic('cost')}<b>${RUN.mat}</b></span><span data-tip="보유 청사진: ${RUN.bp.map(t=>CAT[t].n).join(', ')}">${ic('bp')}<b>${RUN.bp.length}</b></span><span data-tip="청사진 조각: ${fr.map(([t,n])=>CAT[t].n+' '+n+'/'+FRAG_NEED).join(', ')||'없음'}">${ic('bp')}<b>조각 ${fr.reduce((a,[,n])=>a+n,0)}</b></span><span data-tip="순항 속도 (표준 ${VSTD}/일)">${ic('crs')}<b>${v.toFixed(0)}/일</b></span></div>
 <div class="g3"><div><small>코어<em>${bHP(core)}/${CAT[core.t].hp}</em></small><i class="br c"><u style="width:${bHP(core)/CAT[core.t].hp*100}%"></u></i></div><div><small>몸통<em>${tot}/${mx}</em></small><i class="br"><u style="width:${tot/mx*100}%"></u></i></div><div><small>${esc(RUN.design.name)}</small></div></div>
 <div class="wr2"><button data-w="ship">기체</button><button data-w="repair"${rc&&RUN.mat?'':' disabled'}>${ic('regen')}수리 ${rc}</button></div>`;
  const sp=WC.sel&&typeof WC.sel==='object'?WC.sel:null,n=!sp&&WC.sel!=null?WD.nodes[WC.sel]:null;
