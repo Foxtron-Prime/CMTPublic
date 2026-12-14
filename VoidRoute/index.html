@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>공허 항로 · 전투 시험장</title>
-<meta name="claude:search" content="안개 덮인 우주 월드맵과 정비소, 메인 메뉴, 설계 슬롯, 부품 편집기와 지상·우주 시험장이 있는 우주 노드맵 로그라이크 '공허 항로'의 실시간 전술 전투 프로토타입. 육각기둥 몸통에 포탑·기동장치·스러스터·엔진을 붙인 로봇 한 기로 우주전과 지상전을 시험한다. 일시정지 중 명령, 몸체 이동·선회 분리, 포탑별 목표와 사격 방침, 즉발·투사체·유도·곡사 탄과 요격, 몸통 단위 피해와 잔해, 거리 유지 이탈과 발진 이탈.">
+<meta name="claude:search" content="안개 덮인 우주 월드맵과 정비소, 메인 메뉴, 설계 슬롯, 부품 편집기와 지상·우주 시험장이 있는 우주 노드맵 로그라이크 '공허 항로'의 실시간 전술 전투 프로토타입. 육각기둥 몸통에 포탑·지상 기동장치·스러스터·엔진을 붙인 로봇 한 기로 우주전과 지상전을 시험한다. 일시정지 중 명령, 몸체 이동·선회 분리, 포탑별 목표와 사격 방침, 즉발·직사·순항·곡사 탄과 요격, 몸통 단위 피해와 잔해, 거리 유지 이탈과 발진 이탈.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
@@ -429,7 +429,7 @@ rail:{k:'wpn',n:'고정 레일포',c:8,m:5,ty:'inst',dmg:45,sh:1,rl:7,rng:11,spr
 pd:{k:'wpn',n:'요격포',c:3,m:1,ty:'pd',rl:.45,rng:3.5,tr:420},
 };
 const VULN={proj:.2,guid:.5,arc:.7};
-const TYN={inst:'즉발',proj:'투사체',guid:'유도',arc:'곡사',pd:'요격'};
+const TYN={inst:'즉발',proj:'직사',guid:'순항',arc:'곡사',pd:'요격'};
 const SIDE_ARC=75*D2R,FIX_ARC=30*D2R;
 const FACEN=['전면','좌전방','좌후방','후면','우후방','우전방'];
 const POLN={man:'수동',only:'대상만',pri:'우선'};
@@ -733,10 +733,10 @@ function updBody(rb,dt){
   else if(trn(rb)>0){const d=((rb.wantFace-rb.face)%6+6)%6,dir=d<=3?1:-1,nf=(rb.face+dir+6)%6,nc=cellsOf(rb,rb.q,rb.r,nf);
    if(free(rb,nc)){occupy(rb,cellsOf(rb,rb.q,rb.r,rb.face).concat(nc));rb.act={k:'turn',ff:rb.face,tf:nf,dir,t:0,dur:60/trn(rb)};return}
    rb.wantFace=null;if(rb===player)toast('선회할 공간이 막혀 있습니다')}
-  else{rb.wantFace=null;if(rb===player)toast(B.space?'스러스터·자이로가 없어 선회할 수 없습니다':'기동장치가 없어 선회할 수 없습니다')}}
+  else{rb.wantFace=null;if(rb===player)toast(B.space?'스러스터·자이로가 없어 선회할 수 없습니다':'지상 기동장치가 없어 선회할 수 없습니다')}}
  if(!rb.dest)return;
  if(rb.q===rb.dest[0]&&rb.r===rb.dest[1]){rb.dest=null;rb.path=null;return}
- const s=spd(rb);if(s<=0){rb.dest=null;if(rb===player)toast(B.space?'스러스터가 없어 움직일 수 없습니다':'기동장치가 없어 움직일 수 없습니다');return}
+ const s=spd(rb);if(s<=0){rb.dest=null;if(rb===player)toast(B.space?'스러스터가 없어 움직일 수 없습니다':'지상 기동장치가 없어 움직일 수 없습니다');return}
  if(!rb.path||!rb.path.length){rb.replT=(rb.replT||0)-dt;if(rb.replT>0)return;rb.replT=.6;rb.path=plan(rb,rb.dest[0],rb.dest[1]);if(!rb.path.length){rb.stuck=(rb.stuck||0)+1;if(rb.stuck>3){rb.dest=null;rb.stuck=0}return}rb.stuck=0}
  const[nq,nr]=rb.path[0];if(hdist(nq,nr,rb.q,rb.r)!==1){rb.path=null;return}
  const nc=cellsOf(rb,nq,nr,rb.face);
@@ -1128,7 +1128,7 @@ const nick=e=>e.name.split(' ')[1];
 const weapons=()=>player?player.parts.filter(p=>p.k==='wpn'):[];
 const mountName=p=>p.face==='T'?'상부':p.face==='B'?'하부':FACEN[p.face];
 function mountTxt(p){const c=CAT[p.t],m=mountName(p);
- if(c.ty==='pd')return m+' · 자동 요격';if(c.fixed)return m+' · 고정 ±30°';if(c.noarc)return m+' · 유도(사격각 무관)';return m+(typeof p.face==='number'?' · 150°':' · 360°')+' · '+TYN[c.ty]}
+ if(c.ty==='pd')return m+' · 자동 요격';if(c.fixed)return m+' · 고정 ±30°';if(c.noarc)return m+' · 순항(사격각 무관)';return m+(typeof p.face==='number'?' · 150°':' · 360°')+' · '+TYN[c.ty]}
 function tile(p){const c=CAT[p.t],pd=c.ty==='pd',on=p.id===selTur,tg=p.tgt&&alive(p.tgt),ak=arcKey(p,c);
  return`<div class="tt${on?' on':''}" data-sel="${p.id}"><div class="tt1"><img class="spr" src="${partSprite(p.t,player.pal)}" alt=""><div class="tti"><b>${c.n}</b><span class="ics">${ic(c.ty,TYN[c.ty])}${ic(ak,ARCN[ak])}${ic(mountKey(p),mountName(p))}</span></div><img class="st" id="wy${p.id}" alt=""></div><i class="br r"><u id="rl${p.id}"></u></i>
 <div class="tt2">${pd?`<span class="auto">${ic('pd')}자동 요격 · ${c.rng}칸</span>`:`<button class="tgb${tg?' set':''}" data-tg="${p.id}" aria-label="목표 지정">${ic(tg?'tgt':'auto')}<span>${tg?nick(p.tgt):p.pol==='pri'?'자동':'미지정'}</span></button><button class="pob" data-pol="${p.id}" aria-label="사격 방침 ${POLN[p.pol]}">${ic(p.pol,POLN[p.pol])}<span>${POLN[p.pol]}</span></button>${p.pol==='man'?`<button class="frb${p.fireReq?' on':''}" data-fire="${p.id}" aria-label="발사">${ic('fire','발사')}</button>`:''}`}</div></div>`}
@@ -1194,14 +1194,14 @@ function modal(h,btns,nc){$('#mdc').innerHTML=h;$('#mdb').innerHTML=(btns||'')+(
 $('#md').addEventListener('click',e=>{if((e.target.id==='md'&&!$('#md').dataset.nc)||e.target.id==='mdx')$('#md').classList.remove('on');const b=e.target.closest('button');if(!b)return;
  if(b.dataset.w==='fight'){runBattle(RUN.evFoes,true,false);return}if(b.dataset.w==='resume'){const P=RUN.pending;runBattle(P.foes,P.space,P.boss);return}
  if(b.dataset.buy){const t=b.dataset.buy,pr=bpPrice(t);if(RUN.mat>=pr){RUN.mat-=pr;RUN.bp.push(t);delete RUN.frag[t];saveRun();openShop();renderWP();toast(CAT[t].n+' 청사진 구매',900)}return}
- if(b.dataset.m==='world'){$('#md').classList.remove('on');$('#md').dataset.nc='';openWorld();return}if(b.dataset.m==='menu'){$('#md').classList.remove('on');$('#md').dataset.nc='';openMenu();return}if(b.dataset.m==='newrun'){pickStart();return}if(b.dataset.start!=null){const x=START_LIST[+b.dataset.start];if(x)openStartEditor(x.d);return}
+ if(b.dataset.m==='world'){$('#md').classList.remove('on');$('#md').dataset.nc='';openWorld(true);return}if(b.dataset.m==='menu'){$('#md').classList.remove('on');$('#md').dataset.nc='';openMenu();return}if(b.dataset.m==='newrun'){pickStart();return}if(b.dataset.start!=null){const x=START_LIST[+b.dataset.start];if(x)openStartEditor(x.d);return}
  if(b.dataset.sv!=null||b.dataset.ld!=null||b.dataset.dl!=null){slotAct(b);return}
  if(b.dataset.m==='hangar'){$('#md').classList.remove('on');openHangar()}else if(b.dataset.m==='again'){$('#md').classList.remove('on');startBattle()}else if(b.dataset.m==='quit'){$('#md').classList.remove('on');openHangar()}});
 function kv(rows){return'<div class="kv">'+rows.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')+'</div>'}
 function infoHtml(rb){const st=rb.st,bodies=rb.parts.filter(p=>p.k==='body'),ws=rb.parts.filter(p=>p.k==='wpn'),by=new Map(rb.parts.map(p=>[p.id,p]));
  const ar=b=>(CAT[b.t].ar||0)+rb.parts.filter(p=>p.host===b.id&&p.t==='armor').length*CAT.armor.ar;
  const where=p=>{const h=by.get(p.host);return(h?CAT[h.t].n.replace(' 몸통',''):'')+' '+(p.face==='T'?'상부':p.face==='B'?'하부':FACEN[p.face])};
- return`<h3>${rb.name}</h3><p>재료 ${rb.cost} · 몸통 ${bodies.length} · 점유 ${rb.fo.length}칸</p>`+kv([['총 질량',st.mass],['하중',st.cap+(st.lt?' ('+CAT[st.lt].n+')':' (기동장치 없음)')],['지상 이동',st.gSpd.toFixed(2)+'칸/s'],['지상 선회',(st.gTrn|0)+'°/s'],['우주 이동',st.sSpd.toFixed(2)+'칸/s'],['우주 선회',(st.sTrn|0)+'°/s'],['추력/자이로',st.th+' / '+st.gy],['엔진 출력',st.ep],['도약 충전',st.ep?(st.jump|0)+'초':'불가'],['순항 지수',st.cruise.toFixed(2)],['방어막',st.sp?st.sp+' (+'+st.spr+'/s)':'없음'],['하중 계수',st.f.toFixed(2)]])+
+ return`<h3>${rb.name}</h3><p>재료 ${rb.cost} · 몸통 ${bodies.length} · 점유 ${rb.fo.length}칸</p>`+kv([['총 질량',st.mass],['하중',st.cap+(st.lt?' ('+CAT[st.lt].n+')':' (지상 기동장치 없음)')],['지상 이동',st.gSpd.toFixed(2)+'칸/s'],['지상 선회',(st.gTrn|0)+'°/s'],['우주 이동',st.sSpd.toFixed(2)+'칸/s'],['우주 선회',(st.sTrn|0)+'°/s'],['추력/자이로',st.th+' / '+st.gy],['엔진 출력',st.ep],['도약 충전',st.ep?(st.jump|0)+'초':'불가'],['순항 지수',st.cruise.toFixed(2)],['방어막',st.sp?st.sp+' (+'+st.spr+'/s)':'없음'],['하중 계수',st.f.toFixed(2)]])+
  '<h4>몸통</h4><ul>'+bodies.map(b=>`<li><b>${CAT[b.t].n}</b>${b.id===rb.root?' (코어)':''} · 체력 ${Math.max(0,b.hp??CAT[b.t].hp)}/${b.max??CAT[b.t].hp}${ar(b)?' · 장갑 '+ar(b):''}</li>`).join('')+'</ul>'+
  '<h4>무장</h4><ul>'+ws.map(p=>{const c=CAT[p.t];return`<li><b>${c.n}</b> · ${where(p)} · ${mountTxt(p)}${c.ty==='pd'?` · 사거리 ${c.rng}칸`:` · 사거리 ${c.min?c.min+'–':''}${c.rng}칸 · 피해 ${c.dmg}${c.sh>1?'×'+c.sh:''} · 장전 ${c.rl}초`}</li>`}).join('')+'</ul>'+
  '<h4>장치·기동</h4><ul>'+rb.parts.filter(p=>p.k==='dev'||p.k==='loco').map(p=>`<li>${CAT[p.t].n} · ${where(p)}</li>`).join('')+'</ul>'}
@@ -1232,14 +1232,14 @@ function rulesHtml(){return`<h3>전투 규칙 (프로토타입)</h3><p>정하신
 <h4>시간과 조작</h4><ul><li>실시간으로 흐르며, 일시정지(▶/⏸, Space) 중에도 모든 명령을 내릴 수 있습니다. 배속 ×0.5/×1/×2.</li><li>빈 칸을 탭하면 이동, 내 기체에서 끌어 놓으면 그쪽으로 선회합니다. 패널의 ⟲·⟳ 버튼도 60°씩 선회합니다.</li><li>포탑 행의 목표 버튼을 누른 뒤 적을 탭하면 그 포탑의 목표가 됩니다. 적을 그냥 탭하면 전 포탑 목표 지정 카드가 뜹니다.</li></ul>
 <h4>몸체</h4><ul><li>몸체는 한 번에 <b>한 칸 이동</b> 또는 <b>60° 선회</b> 중 하나만 합니다. 이동은 바라보는 방향과 무관하게 여섯 방향 모두 가능 <b>(임시)</b>. 선회 후 차지할 칸이 막혀 있으면 선회하지 못합니다.</li>
 <li>충돌은 몸통이 차지한 칸 모양 그대로 판정합니다. 여러 칸짜리 기체는 선회가 칸당 22% 느려집니다 <b>(임시)</b>.</li>
-<li>지상: 이동 = 기동장치 속도 × 하중계수 × (1 + 0.5·min(1, 추력/질량)). 하중계수 = min(1, 하중/질량)<sup>1.5</sup>. 기동장치가 없으면 이동·선회 불가. 프로펠러 기체는 바위를 넘어 다닙니다 <b>(임시)</b>.</li>
+<li>지상: 이동 = 지상 기동장치 속도 × 하중계수 × (1 + 0.5·min(1, 추력/질량)). 하중계수 = min(1, 하중/질량)<sup>1.5</sup>. 지상 기동장치가 없으면 이동·선회 불가. 프로펠러 기체는 바위를 넘어 다닙니다 <b>(임시)</b>.</li>
 <li>우주: 이동 = 3 × 추력/질량 (최대 4칸/s), 선회 = (3·추력 + 8·자이로)/질량 × 20°/s <b>(임시)</b>. 관성은 없습니다.</li></ul>
-<h4>포탑</h4><ul><li>측면 포탑은 면 방향 ±75°(150° V자), 상·하부는 360°. 고정형(고정 중포·고정 레일포)은 돌지 않고 ±30° <b>(임시: 60° 단위 선회와 맞물리도록)</b>. 유도 미사일은 사격각과 무관.</li>
+<h4>포탑</h4><ul><li>측면 포탑은 면 방향 ±75°(150° V자), 상·하부는 360°. 고정형(고정 중포·고정 레일포)은 돌지 않고 ±30° <b>(임시: 60° 단위 선회와 맞물리도록)</b>. 순항 미사일은 사격각과 무관.</li>
 <li>사격 조건: 사격각 안, 장전 완료, 사거리 안, 엄폐되지 않음, 포신이 목표를 향함(5° 이내).</li>
 <li>방침 — 수동: 발사 버튼을 누르면 조건이 갖춰지는 즉시 한 번 발사. 대상만: 지정 대상에게만. 우선: 대상 우선, 불가하면 사거리 안 가장 가까운 적.</li>
 <li>조준은 목표의 코어 몸통을 노리고, 코어가 가려져 있으면 보이는 다른 몸통을 노립니다 <b>(임시)</b>. 장애물이나 아군 몸통에 시선이 막히면 엄폐입니다.</li></ul>
-<h4>탄</h4><ul><li>즉발(레이저·레일포): 바로 닿음. 투사체(기관포·산탄·중포): 날아가므로 움직이면 피할 수 있음. 유도(미사일): 목표를 쫓음. 곡사(박격포): 지상에서는 엄폐 무시, 우주에서는 느린 투사체.</li>
-<li>요격포가 적 탄을 쏘아 떨어뜨릴 확률: 즉발 불가 · 투사체 20% · 유도 50% · 곡사 70% <b>(임시)</b>.</li>
+<h4>탄</h4><ul><li>즉발(레이저·레일포): 바로 닿음. 직사(기관포·산탄·중포): 날아가므로 움직이면 피할 수 있음. 순항(미사일): 목표를 쫓음. 곡사(박격포): 지상에서는 엄폐 무시, 우주에서는 느린 투사체.</li>
+<li>요격포가 적 탄을 쏘아 떨어뜨릴 확률: 즉발 불가 · 직사 20% · 순항 50% · 곡사 70% <b>(임시)</b>.</li>
 <li>탄은 날아가는 길에서 처음 닿는 몸통에 맞습니다. 그래서 앞쪽 몸통이 뒤쪽 몸통을 가려 대신 맞습니다. 위아래로 쌓인 몸통은 탄 높이에 가까운 쪽이 맞습니다.</li></ul>
 <h4>피해</h4><ul><li>공격은 항상 몸통을 때립니다. 장갑(중장 몸통 3, 장갑판 1장당 3)은 그 몸통에 맞는 피해에서 빼며, 최소 1은 들어갑니다 <b>(임시)</b>.</li>
 <li>방어막은 기체 전체의 공용 체력으로 먼저 깎이고, 마지막 피격 2.5초 뒤부터 발생기 1개당 초당 6씩 찹니다 <b>(임시)</b>.</li>
@@ -1248,20 +1248,20 @@ function rulesHtml(){return`<h3>전투 규칙 (프로토타입)</h3><p>정하신
 <h4>이탈</h4><ul><li>거리 유지: 모든 적과 ${BATTLE.R}칸 이상 떨어진 상태가 ${BATTLE.K}초 이어지면 '이탈' 가능 <b>(n=${BATTLE.R}, k=${BATTLE.K} 임시)</b>. 화면의 녹색 점선이 그 거리입니다.</li>
 <li>발진: 도약 충전 시간 = 12 × 질량 ÷ 엔진 출력 (20~240초) <b>(임시)</b>.</li>
 <li>적은 몸통 합 35% 미만이나 코어 40% 미만이 되면 도주를 시작하고, 같은 규칙으로 이탈합니다 <b>(임시)</b>.</li></ul>
-<h4>포탑 아이콘</h4><div class="lg">${[['inst','즉발 탄'],['proj','투사체 탄'],['guid','유도 탄'],['arc','곡사 탄'],['pd','요격포'],['a150','측면 회전 150°'],['a360','회전 360°'],['afix','고정 ±30°'],['anoarc','사격각 무관'],['m0','측면 부착 (점 = 면, 위가 전면)'],['mT','상부 부착'],['mB','하부 부착'],['auto','목표: 자동'],['tgt','목표: 지정한 적'],['man','방침: 수동'],['only','방침: 대상만'],['pri','방침: 우선'],['fire','수동 발사'],['ok','발사·요격 중'],['rdy','발사 가능(수동)'],['rel','장전 중'],['aim','조준 중'],['ang','사각'],['rng','사거리 밖'],['cov','엄폐'],['non','목표 없음']].map(([k,t])=>`<div>${ic(k)}${t}</div>`).join('')}</div>
+<h4>포탑 아이콘</h4><div class="lg">${[['inst','즉발 탄'],['proj','직사 탄'],['guid','순항 탄'],['arc','곡사 탄'],['pd','요격포'],['a150','측면 회전 150°'],['a360','회전 360°'],['afix','고정 ±30°'],['anoarc','사격각 무관'],['m0','측면 부착 (점 = 면, 위가 전면)'],['mT','상부 부착'],['mB','하부 부착'],['auto','목표: 자동'],['tgt','목표: 지정한 적'],['man','방침: 수동'],['only','방침: 대상만'],['pri','방침: 우선'],['fire','수동 발사'],['ok','발사·요격 중'],['rdy','발사 가능(수동)'],['rel','장전 중'],['aim','조준 중'],['ang','사각'],['rng','사거리 밖'],['cov','엄폐'],['non','목표 없음']].map(([k,t])=>`<div>${ic(k)}${t}</div>`).join('')}</div>
 <p>포탑 칸을 누르면 그 포탑이 선택되어 사격 범위가 노랗게 강조되고, 적을 탭하면 목표가 됩니다. 방침 버튼은 수동 → 대상만 → 우선 순으로 바뀝니다. 다른 포탑의 범위는 흐리게 늘 표시됩니다.</p>
 <h4>편성</h4><p>재료 예산 안에서 부품을 하나씩 붙여 무작위로 조립합니다. 모든 기체는 도약 엔진 1개와 스러스터 1~3개를 가지며, 지상형(다리·궤도·바퀴·호버 중 한 종류)이나 프로펠러형입니다.</p>`}
 
 // ---------- part notes & editor
 const DESC={
-light:'가볍고 싼 몸통. 체력이 낮지만 기동력을 덜 깎습니다.',std:'균형 잡힌 범용 몸통.',heavy:'허리에 장갑 띠를 두른 몸통. 이 몸통에 맞는 피해를 3씩 줄입니다. 무거워서 하중이 큰 기동장치가 필요합니다.',frame:'기둥과 고리만 남긴 골격 몸통. 가장 싸고 가볍지만 쉽게 부서집니다.',
-legs:'네 다리 보행 장치. 느린 대신 선회가 빠릅니다.',tracks:'하중이 가장 큰 기동장치. 느리고 선회가 둔합니다.',wheels:'가장 빠른 기동장치. 하중이 낮고 선회가 둔합니다.',hover:'공기 부양 장치. 빠르고 선회도 무난합니다.',prop:'상부에 다는 회전익. 지상전에서 바위 위를 날아 넘습니다. 하중이 낮아 여러 개가 필요합니다.',
+light:'가볍고 싼 몸통. 체력이 낮지만 기동력을 덜 깎습니다.',std:'균형 잡힌 범용 몸통.',heavy:'허리에 장갑 띠를 두른 몸통. 이 몸통에 맞는 피해를 3씩 줄입니다. 무거워서 하중이 큰 지상 기동장치가 필요합니다.',frame:'기둥과 고리만 남긴 골격 몸통. 가장 싸고 가볍지만 쉽게 부서집니다.',
+legs:'네 다리 보행 장치. 느린 대신 선회가 빠릅니다.',tracks:'하중이 가장 큰 지상 기동장치. 느리고 선회가 둔합니다.',wheels:'가장 빠른 지상 기동장치. 하중이 낮고 선회가 둔합니다.',hover:'공기 부양 장치. 빠르고 선회도 무난합니다.',prop:'상부에 다는 회전익. 지상전에서 바위 위를 날아 넘습니다. 하중이 낮아 여러 개가 필요합니다.',
 thruster:'측면 분사기. 우주전 이동·선회의 핵심이며, 지상에서는 이동 속도를 보탭니다.',gyro:'자세 제어 장치. 우주와 지상 모두에서 선회력을 보탭니다.',engine:'도약 엔진. 출력이 클수록 발진 충전이 빨라지고 월드맵 순항 속도가 오릅니다.',
 armor:'붙은 몸통에 맞는 피해를 3씩 줄입니다. 장갑은 그 몸통에만 적용됩니다.',shield:'기체 전체를 감싸는 방어막을 만듭니다. 어느 몸통에 맞든 방어막이 먼저 깎입니다.',
 ac:'세 발씩 끊어 쏘는 쌍열 기관포. 탄이 날아가므로 움직이는 적에게는 빗나갈 수 있습니다.',laser:'즉시 닿는 광선. 피하거나 요격할 수 없습니다.',shotgun:'여섯 발을 넓게 흩뿌리는 근거리 무기.',missile:'목표를 쫓는 미사일 두 발. 사격각과 상관없이 쏘지만 요격당하기 쉽습니다.',
 mortar:'높이 쏘아 올리는 곡사포. 지상전에서는 엄폐를 무시하고 착탄 주변에도 피해를 줍니다. 상부 전용.',cannon:'돌지 않는 고정형 중포. 몸체 방향 ±30° 안으로만 쏘지만 한 발이 강력합니다.',rail:'돌지 않는 고정형 레일포. 즉발이며 사거리와 피해가 가장 큽니다.',pd:'날아오는 적 탄을 자동으로 쏘아 떨어뜨립니다. 즉발 무기는 요격하지 못합니다.'};
-const KNAME={body:'몸통',loco:'기동장치',dev:'장치',wpn:'무기'};
-const MOUNTT=t=>{const c=CAT[t];if(c.k==='body')return'옆면(이웃 칸으로 확장) 또는 상부(위층). 최대 4층, 7칸';if(c.k==='loco')return c.up?'상부 · 기동장치는 한 종류만':'하부(맨 아래층에서만 하중) · 기동장치는 한 종류만';if(t==='thruster')return'측면';if(c.k==='dev')return'측면 · 상부';if(t==='mortar')return'상부';return'측면 · 상부 · 하부'};
+const KNAME={body:'몸통',loco:'지상 기동장치',dev:'장치',wpn:'무기'};const kname=t=>{const c=CAT[t];return c.k==='dev'?(['engine','thruster','gyro'].includes(t)?'범용 기동장치':'방어 장치'):KNAME[c.k]};
+const MOUNTT=t=>{const c=CAT[t];if(c.k==='body')return'옆면(이웃 칸으로 확장) 또는 상부(위층). 최대 4층, 7칸';if(c.k==='loco')return c.up?'상부 · 지상 기동장치는 한 종류만':'하부(맨 아래층에서만 하중) · 지상 기동장치는 한 종류만';if(t==='thruster')return'측면';if(c.k==='dev')return'측면 · 상부';if(t==='mortar')return'상부';return'측면 · 상부 · 하부'};
 function partRows(t){const c=CAT[t],r=[['cost','재료',c.c],['mass','질량',c.m]];
  if(c.k==='body')r.push(['hp','체력',c.hp],['armor','장갑 (받는 피해 감소)',c.ar||0]);
  else if(c.k==='loco')r.push(['cap','하중',c.cap],['gnd','지상 속도 (칸/s)',c.spd],['aim','지상 선회 (°/s)',c.trn]);
@@ -1272,8 +1272,8 @@ function partRows(t){const c=CAT[t],r=[['cost','재료',c.c],['mass','질량',c.
  else{if(c.th)r.push(['spc','추력',c.th]);if(c.gy)r.push(['aim','자이로 (선회력)',c.gy]);if(c.ep)r.push(['jump','엔진 출력',c.ep]);if(c.ar)r.push(['armor','장갑 (붙은 몸통)','+'+c.ar]);if(c.sp)r.push(['shd','방어막',c.sp],['regen','재충전 (/s)',c.spr])}
  return r}
 function partInfo(t,pal){const c=CAT[t];
- modal(`<h3>${c.n}</h3><div class="ih"><img src="${partSprite(t,pal)}" alt=""><div><small>${KNAME[c.k]}${c.ty?' · '+TYN[c.ty]:''}</small></div></div><p>${DESC[t]}</p><h4>제원</h4><div class="kv">${partRows(t).map(([i,k,v])=>`<div><span>${ic(i)} ${k}</span><b>${v}</b></div>`).join('')}</div><p>장착 위치: ${MOUNTT(t)}</p>`)}
-const EDCATS=[['body','몸통',['light','std','heavy','frame']],['move','기동',['legs','tracks','wheels','hover','prop','thruster','gyro']],['wpn','무기',['ac','laser','shotgun','missile','mortar','cannon','rail']],['dev','장치',['engine','armor','shield','pd']]];
+ modal(`<h3>${c.n}</h3><div class="ih"><img src="${partSprite(t,pal)}" alt=""><div><small>${kname(t)}${c.ty?' · '+TYN[c.ty]:''}</small></div></div><p>${DESC[t]}</p><h4>제원</h4><div class="kv">${partRows(t).map(([i,k,v])=>`<div><span>${ic(i)} ${k}</span><b>${v}</b></div>`).join('')}</div><p>장착 위치: ${MOUNTT(t)}</p>`)}
+const EDCATS=[['body','몸통',['light','std','heavy','frame']],['gnd','지상',['legs','tracks','wheels','hover','prop']],['move','기동',['engine','thruster','gyro']],['wpn','무기',['ac','laser','shotgun','missile','mortar','cannon','rail']],['dev','방어',['armor','shield','pd']]];
 let ED=null;
 const edBy=id=>ED.parts.find(p=>p.id===id);
 const slotName=f=>f==='C'?'몸통 자체':f==='T'?'상부':f==='B'?'하부':FACEN[f];
@@ -1304,7 +1304,7 @@ function mountWhy0(t,b,f){const c=CAT[t];
   const q=b.q+DIRS[f][0],r=b.r+DIRS[f][1];if(!canOcc(rb,q,r,b.l))return'옆 칸이 다른 부품에 가려져 있습니다';
   const fp=new Set(footprint(rb).map(([a,bb])=>a+','+bb));fp.add(q+','+r);return fp.size>7?'최대 7칸까지 차지할 수 있습니다':''}
  if(c.k==='loco'){if(c.up){if(f!=='T')return'프로펠러는 상부에만 답니다'}else if(f!=='B')return c.n+'는 하부에만 답니다';
-  const x=rb.parts.find(p=>p.k==='loco'&&p.t!==t);return x?'기동장치는 한 종류만 (지금 '+CAT[x.t].n+')':''}
+  const x=rb.parts.find(p=>p.k==='loco'&&p.t!==t);return x?'지상 기동장치는 한 종류만 (지금 '+CAT[x.t].n+')':''}
  if(t==='thruster')return typeof f==='number'?'':'스러스터는 측면에만 답니다';
  if(c.k==='dev')return f==='B'?'장치는 하부에 달 수 없습니다':'';
  if(t==='mortar')return f==='T'?'':'박격포는 상부에만 답니다';
@@ -1322,13 +1322,13 @@ function edRemove(){const b=edBy(ED.sel),x=ED.slot==='C'?b:slotOcc(b,ED.slot);if
 function renderEd(){const rb=ED.rb,st=rb.st,cost=costOf({parts:ED.parts}),b=edBy(ED.sel),pal=ED.pal;
  {const lim=ED.free||ED.dock?0:ED.start?START_CAP:60;$('#edc').innerHTML=`<span class="${lim&&cost>lim?'bad':''}" data-tip="${ED.dock?'보유 재료 (기체 재료값 '+cost+')':'재료'+(lim?' (예산 '+lim+')':' (자유 설계: 제한 없음)')}">${ic('cost')}<b>${ED.dock?ED.mat:cost}${lim?'/'+lim:''}</b></span><span class="${st.cap<st.mass?'bad':''}" data-tip="질량 / 하중 (하중이 질량 이상이어야 지상에서 제 속도)">${ic('mass')}<b>${st.mass}/${st.cap}</b>${ic('cap')}</span><em>${esc(ED.name)}</em>`}
  const ws=ED.parts.filter(p=>p.k==='wpn'),warn=[],bodies=ED.parts.filter(p=>p.k==='body');
- if(!ws.length)warn.push('무장이 없습니다');if(!st.lt)warn.push('기동장치가 없어 지상에서 움직이지 못합니다');if(!st.th)warn.push('스러스터가 없어 우주에서 움직이지 못합니다');if(!st.ep)warn.push('도약 엔진이 없어 발진 이탈을 못 합니다');
+ if(!ws.length)warn.push('무장이 없습니다');if(!st.lt)warn.push('지상 기동장치가 없어 지상에서 움직이지 못합니다');if(!st.th)warn.push('스러스터가 없어 우주에서 움직이지 못합니다');if(!st.ep)warn.push('도약 엔진이 없어 발진 이탈을 못 합니다');
  if(st.lt&&st.cap<st.mass)warn.push(`하중 부족 ${st.cap}/${st.mass} — 지상 속도가 ${Math.round(st.f*100)}%로 떨어집니다`);
- if(ED.parts.some(p=>p.k==='loco'&&!CAT[p.t].up&&p.l!==st.L0))warn.push('맨 아래층이 아닌 하부 기동장치는 하중을 내지 못합니다');
+ if(ED.parts.some(p=>p.k==='loco'&&!CAT[p.t].up&&p.l!==st.L0))warn.push('맨 아래층이 아닌 하부 지상 기동장치는 하중을 내지 못합니다');
  if(ED.start)for(const x of startIssues(ED.parts))warn.push('출항 조건 위반: '+x);
  if(!ED.free&&!ED.dock&&!ED.start&&cost>60)warn.push('재료 예산 60을 넘었습니다 (시험용이라 출격은 됩니다)');
  const dps=ws.reduce((s,p)=>{const c=CAT[p.t];return s+(c.dmg?c.dmg*c.sh/c.rl:0)},0);
- const stt=[['mass','질량',st.mass],['cap','하중'+(st.lt?' ('+CAT[st.lt].n+')':' (기동장치 없음)'),st.cap],['hp','몸통 체력 합',bodyHP(rb)],['gnd','지상 이동(칸/s) · 선회',`${st.gSpd.toFixed(1)} · ${st.gTrn|0}°`],['spc','우주 이동(칸/s) · 선회',`${st.sSpd.toFixed(1)} · ${st.sTrn|0}°`],['jump','도약 충전 시간',st.ep?(st.jump|0)+'초':'불가'],['shd','방어막 (+초당 재충전)',st.sp?st.sp+' +'+st.spr:'0'],['fire','초당 피해 (무장 합)',dps.toFixed(1)],['cell','점유 칸',rb.fo.length]];
+ const stt=[['mass','질량',st.mass],['cap','하중'+(st.lt?' ('+CAT[st.lt].n+')':' (지상 기동장치 없음)'),st.cap],['hp','몸통 체력 합',bodyHP(rb)],['gnd','지상 이동(칸/s) · 선회',`${st.gSpd.toFixed(1)} · ${st.gTrn|0}°`],['spc','우주 이동(칸/s) · 선회',`${st.sSpd.toFixed(1)} · ${st.sTrn|0}°`],['jump','도약 충전 시간',st.ep?(st.jump|0)+'초':'불가'],['shd','방어막 (+초당 재충전)',st.sp?st.sp+' +'+st.spr:'0'],['fire','초당 피해 (무장 합)',dps.toFixed(1)],['cell','점유 칸',rb.fo.length]];
  $('#eps').innerHTML=stt.map(([k,t,v])=>`<div data-tip="${t}">${ic(k)}<b>${v}</b></div>`).join('')+(warn.length?`<div class="wn" data-tip="${warn.join(' · ')}">${ic('ang','경고')}<b>경고 ${warn.length}</b></div>`:'');
  $('#edst').innerHTML=warn.length?'<ul class="warn">'+warn.map(w=>`<li>${w}</li>`).join('')+'</ul>':'';
  // slot diagram (forward = up)
@@ -1339,7 +1339,7 @@ function renderEd(){const rb=ED.rb,st=rb.st,cost=costOf({parts:ED.parts}),b=edBy
  $('#edh').innerHTML=`<span class="fl">▲ 전면</span><span class="tl2" style="left:126px;top:40px">상부</span><span class="tl2" style="left:126px;top:146px">하부</span>`+[0,1,2,3,4,5,'T','B'].map(slot).join('')+`<button class="cc${ED.slot==='C'?' on':''}" style="left:${cx}px;top:${cy}px" data-slot="C" title="몸통 자체"><img src="${partSprite(b.t,pal)}" alt=""></button>`;
  const f=ED.slot,o=f==='C'?b:slotOcc(b,f),lk=f!=='C'&&!o?slotLink(b,f):null;
  let sd=`<h5>${slotName(f)}</h5>`;
- if(o){sd+=`<div class="sr"><img src="${partSprite(o.t,pal)}" alt=""><div><b>${CAT[o.t].n}</b><small>${KNAME[o.k]}${o.k==='body'?' · 체력 '+CAT[o.t].hp:''}</small></div></div>`;
+ if(o){sd+=`<div class="sr"><img src="${partSprite(o.t,pal)}" alt=""><div><b>${CAT[o.t].n}</b><small>${kname(o.t)}${o.k==='body'?' · 체력 '+CAT[o.t].hp:''}</small></div></div>`;
   sd+=o===ED.parts[0]?'<p class="d">코어 몸통</p>':`<button class="hot" data-a="rm">${o.k==='body'?'몸통째 제거':'제거'}</button>`}
  
  else if(lk)sd+=`<p class="d">아래층 칸이 다른 부품에 쓰이고 있습니다.</p>`;
@@ -1348,7 +1348,7 @@ function renderEd(){const rb=ED.rb,st=rb.st,cost=costOf({parts:ED.parts}),b=edBy
  $('#edt').innerHTML=EDCATS.map(([k,n,l])=>`<button data-tab="${k}" class="${ED.tab===k?'on':''}">${n} <small>${l.length}</small></button>`).join('');
  const LO=locoParts(),nL=LO.length,tb=f==='T'||f==='B',list=EDCATS.find(c=>c[0]===ED.tab)[2].filter(t=>!(CAT[t].k==='loco'&&nL&&tb&&t!==LO[0].t));
  $('#edp').innerHTML=list.map(t=>{const bk=bulkMode(t),why=bk?bulkWhy(t):mountWhy(t,b,f),k=bk?nL:1;return`<button class="pc${why?' no':''}${ED.item===t?' on':''}" data-it="${t}"><img src="${partSprite(t,pal)}" alt=""><b>${CAT[t].n}${bk?` <i class="xn">×${nL}</i>`:''}</b><small class="cm">${ic('cost','재료')}${CAT[t].c*k}${ic('mass','질량')}${CAT[t].m*k}</small></button>`}).join('')+
-  (ED.tab==='move'&&nL?`<button class="pc strip" data-a="strip"><b>모두 떼기</b><small>기동장치 ×${nL}</small></button>`:'');
+  (ED.tab==='gnd'&&nL?`<button class="pc strip" data-a="strip"><b>모두 떼기</b><small>지상 기동장치 ×${nL}</small></button>`:'');
  if(ED.item){const t=ED.item,c=CAT[t];
   $('#edi').innerHTML=`<div class="ih2"><img src="${partSprite(t,pal)}" alt=""><b>${c.n}</b><button class="ib2" data-info="${t}" aria-label="${c.n} 소개">${ic('info','소개')}</button></div><div class="ist">${partRows(t).map(([i,k,v])=>`<div data-tip="${k}">${ic(i)}<b>${v}</b></div>`).join('')}</div>`}
  else $('#edi').innerHTML='<p class="d">부품을 누르면 제원이 여기에 나옵니다. ⓘ 버튼으로 소개를 봅니다.</p>';
@@ -1365,7 +1365,7 @@ $('#ed').addEventListener('click',e=>{const x=e.target.closest('button');if(!x||
  if(x.id==='edsl'){openSlots();return}if(x.id==='edx')closeEditor(false);else if(x.id==='edo')closeEditor(true);
  else if(x.dataset.b){ED.sel=+x.dataset.b;ED.slot='C';ED.tab='body';renderEd()}
  else if(x.dataset.go){ED.sel=+x.dataset.go;ED.slot='C';ED.tab='body';renderEd()}
- else if(x.dataset.slot!=null){const s=x.dataset.slot,f=/^\d$/.test(s)?+s:s;if(f!=='C'){const bb=edBy(ED.sel),o=slotOcc(bb,f),lk=!o&&slotLink(bb,f),body=o&&o.k==='body'?o:lk&&lk.k==='body'?lk:null;if(body){ED.sel=body.id;ED.slot='C';ED.tab='body';renderEd();return}}ED.slot=f;ED.tab=f==='C'?'body':f==='B'?'move':f==='T'?'wpn':ED.tab==='body'?'wpn':ED.tab;renderEd()}
+ else if(x.dataset.slot!=null){const s=x.dataset.slot,f=/^\d$/.test(s)?+s:s;if(f!=='C'){const bb=edBy(ED.sel),o=slotOcc(bb,f),lk=!o&&slotLink(bb,f),body=o&&o.k==='body'?o:lk&&lk.k==='body'?lk:null;if(body){ED.sel=body.id;ED.slot='C';ED.tab='body';renderEd();return}}ED.slot=f;ED.tab=f==='C'?'body':f==='B'?'gnd':f==='T'?'wpn':ED.tab==='body'?'wpn':ED.tab;renderEd()}
  else if(x.dataset.tab){ED.tab=x.dataset.tab;renderEd()}
  else if(x.dataset.it){ED.item=x.dataset.it;renderEd()}
  else if(x.dataset.a==='mount'&&ED.item)edMount(ED.item);
@@ -1437,9 +1437,9 @@ epv.addEventListener('wheel',e=>{if(!ED)return;e.preventDefault();if(ED.mode!=='
 function edPick(x,y){let best=null,bd=1e9;
  for(const h of ED.hit){const d=Math.hypot(h.x-x,h.y-y)-h.pr;if(d<h.r&&d<bd){bd=d;best=h}}
  if(!best)return;
- if(best.k==='slot'){ED.slot=best.f;ED.tab=best.f==='B'?'move':'wpn'}
+ if(best.k==='slot'){ED.slot=best.f;ED.tab=best.f==='B'?'gnd':'wpn'}
  else{const p=best.p;if(p.k==='body'){if(ED.sel===p.id)ED.slot='C';else{ED.sel=p.id;ED.slot='C'}ED.tab='body'}
-  else{ED.sel=p.host;ED.slot=p.face;ED.tab=p.k==='wpn'?'wpn':p.k==='loco'||p.t==='thruster'||p.t==='gyro'?'move':'dev'}}
+  else{ED.sel=p.host;ED.slot=p.face;ED.tab=p.k==='wpn'?'wpn':p.k==='loco'?'gnd':['thruster','gyro','engine'].includes(p.t)?'move':'dev'}}
  renderEd()}
 function drawEd(){const c=epv;if(!ED||!c)return;const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
  if(c.width!==Math.round(w*DPR)||c.height!==Math.round(h*DPR)){c.width=Math.round(w*DPR);c.height=Math.round(h*DPR)}
@@ -1544,16 +1544,16 @@ function edMir(){edSnap();for(const p of ED.parts){const q=p.q+p.r;p.r=-p.r;p.q=
 const locoParts=()=>ED.parts.filter(p=>p.k==='loco');
 const bulkMode=t=>CAT[t].k==='loco'&&locoParts().length>0&&ED.slot!=='T'&&ED.slot!=='B';
 function bulkPrice(t){let s=0;for(const p of locoParts()){const h=edBy(p.host),k=1-.5*(h?edLoss(h):0);s+=Math.round(CAT[t].c*k)-Math.round(CAT[p.t].c*k)}return s}
-function bulkWhy(t){const L=locoParts(),cur=L[0].t;if(cur===t)return'이미 장착된 기동장치입니다';if(!!CAT[cur].up!==!!CAT[t].up)return'배치가 달라 일괄 교체할 수 없습니다 (모두 떼기 후 장착)';
+function bulkWhy(t){const L=locoParts(),cur=L[0].t;if(cur===t)return'이미 장착된 지상 기동장치입니다';if(!!CAT[cur].up!==!!CAT[t].up)return'배치가 달라 일괄 교체할 수 없습니다 (모두 떼기 후 장착)';
  if(ED.dock){if(!RUN.bp.includes(t))return'청사진이 없습니다';const pr=bulkPrice(t);if(pr>ED.mat)return`재료 부족 (필요 ${pr}, 보유 ${ED.mat})`}
  if(ED.start){const nc=costOf({parts:ED.parts})+L.length*(CAT[t].c-CAT[cur].c);if(nc>START_CAP)return`시작 자금 초과 (${nc}/${START_CAP})`}return''}
-function edBulk(t){const w=bulkWhy(t);if(w){toast(w);return}edSnap();if(ED.dock)ED.mat-=bulkPrice(t);for(const p of locoParts())p.t=t;edRebuild();toast('기동장치 일괄 교체',800)}
-function edStripLoco(){const L=locoParts();if(!L.length)return;edSnap();if(ED.dock)ED.mat+=dockRefund(new Set(L.map(p=>p.id)));ED.parts=ED.parts.filter(p=>p.k!=='loco');edRebuild();toast('기동장치를 모두 뗐습니다',800)}
+function edBulk(t){const w=bulkWhy(t);if(w){toast(w);return}edSnap();if(ED.dock)ED.mat-=bulkPrice(t);for(const p of locoParts())p.t=t;edRebuild();toast('지상 기동장치 일괄 교체',800)}
+function edStripLoco(){const L=locoParts();if(!L.length)return;edSnap();if(ED.dock)ED.mat+=dockRefund(new Set(L.map(p=>p.id)));ED.parts=ED.parts.filter(p=>p.k!=='loco');edRebuild();toast('지상 기동장치를 모두 뗐습니다',800)}
 const sgrp=x=>x==='pd'?'dev':CAT[x].k==='wpn'?'wpn':CAT[x].k==='dev'&&!['engine','thruster','gyro'].includes(x)?'dev':null;
 function startIssues(parts){const o=[];if(parts.some(p=>p.t==='heavy'))o.push('중장 몸통');const w=new Set(parts.filter(p=>sgrp(p.t)==='wpn').map(p=>p.t)),d=new Set(parts.filter(p=>sgrp(p.t)==='dev').map(p=>p.t));
- if(w.size>1)o.push('무기 '+w.size+'종');if(d.size>1)o.push('엔진 외 장치 '+d.size+'종');const c=costOf({parts});if(c>START_CAP)o.push('재료 '+c+'/'+START_CAP);return o}
+ if(w.size>1)o.push('무기 '+w.size+'종');if(d.size>1)o.push('방어 장치 '+d.size+'종');const c=costOf({parts});if(c>START_CAP)o.push('재료 '+c+'/'+START_CAP);return o}
 function startWhy(t,b,f){if(t==='heavy')return'시작 기체는 중장 몸통을 쓸 수 없습니다';const o=f==='C'?null:slotOcc(b,f),rest=ED.parts.filter(p=>p!==o&&!(f==='C'&&p===b)),g=sgrp(t);
- if(g){const ex=[...new Set(rest.filter(p=>sgrp(p.t)===g).map(p=>p.t))].filter(x=>x!==t);if(ex.length)return g==='wpn'?`시작 기체는 무기 한 종류만 (지금 ${CAT[ex[0]].n})`:`시작 기체는 엔진 외 장치 한 종류만 (지금 ${CAT[ex[0]].n})`}
+ if(g){const ex=[...new Set(rest.filter(p=>sgrp(p.t)===g).map(p=>p.t))].filter(x=>x!==t);if(ex.length)return g==='wpn'?`시작 기체는 무기 한 종류만 (지금 ${CAT[ex[0]].n})`:`시작 기체는 방어 장치 한 종류만 (지금 ${CAT[ex[0]].n})`}
  const nc=costOf({parts:ED.parts})-(o?CAT[o.t].c:0)-(f==='C'?CAT[b.t].c:0)+CAT[t].c;return nc>START_CAP?`시작 자금 초과 (${nc}/${START_CAP})`:''}
 function openStartEditor(d){const idm=new Map();for(const q of d.parts)idm.set(q.id,PID++);
  ED={start:true,parts:d.parts.map(q=>({...q,id:idm.get(q.id),host:q.host?idm.get(q.host)||0:0})),pal:d.pal,name:d.name,sel:idm.get(d.parts[0].id),slot:'C',tab:'body',item:null,ang:.7,tilt:.72,zoom:1,fs:true,fc:null,mode:'design',rp:'stat'};
@@ -1591,7 +1591,7 @@ const PRESETS=[
 function startDesign(){return PRESETS[0]()}
 let START_LIST=[];
 function pickStart(){START_LIST=[...PRESETS.map(f=>({d:f(),src:'기본 설계'})),...slotsGet().filter(Boolean).map(d=>({d:{...d,team:0},src:'저장한 설계'}))];
- modal(`<h3>출항 기체 선택</h3><p>시작 자금 ${ic('cost')} ${START_CAP}. 고른 설계는 출항 전에 고칠 수 있고, 기체 재료값을 빼고 남은 만큼을 재료로 가지고 떠납니다. 기체에 쓰인 부품의 청사진은 처음부터 가집니다.</p><p>시작 기체 조건: 중장 몸통 불가 · 무기 한 종류 · 엔진 외 장치 한 종류 (요격포는 장치)</p><div class="slots">${START_LIST.map((x,i)=>{const c=costOf({parts:x.d.parts}),st=stats({parts:x.d.parts}),iss=startIssues(x.d.parts),ok=!iss.length;
+ modal(`<h3>출항 기체 선택</h3><p>시작 자금 ${ic('cost')} ${START_CAP}. 고른 설계는 출항 전에 고칠 수 있고, 기체 재료값을 빼고 남은 만큼을 재료로 가지고 떠납니다. 기체에 쓰인 부품의 청사진은 처음부터 가집니다.</p><p>시작 기체 조건: 중장 몸통 불가 · 무기 한 종류 · 방어 장치 한 종류</p><div class="slots">${START_LIST.map((x,i)=>{const c=costOf({parts:x.d.parts}),st=stats({parts:x.d.parts}),iss=startIssues(x.d.parts),ok=!iss.length;
   return`<div class="slr${ok?'':' off'}"><img src="${partSprite(x.d.parts[0].t,x.d.pal)}" alt=""><div class="si"><b>${esc(x.d.name)}</b><small>${x.src} · ${ic('cost','재료')}${c}&nbsp;${ic('mass','질량')}${st.mass}/${st.cap}${ok?' · 남는 재료 '+(START_CAP-c):''}</small>${ok?'':`<small class="bad">수정 필요: ${iss.join(', ')}</small>`}</div><button class="pri" data-start="${i}">선택</button></div>`}).join('')}</div>`)}
 function saveRun(){if(!RUN)return;if(WD&&WD.fa&&WD.seed===RUN.seed)RUN.fog=WD.fa.join('');try{localStorage.setItem(RKEY,JSON.stringify(RUN))}catch(e){}}
 function loadRun(){try{const r=JSON.parse(localStorage.getItem(RKEY)||'null');return r&&r.v===1&&!r.dead?r:null}catch(e){return null}}
@@ -1625,7 +1625,7 @@ function addFrag(t,n){RUN.frag[t]=(RUN.frag[t]||0)+n;if(RUN.frag[t]>=FRAG_NEED){
 const bpPrice=t=>Math.round(CAT[t].c*8*(1-(RUN.frag[t]||0)/FRAG_NEED));
 function mkFoes(d,inV){let b=24+70*d/WR;if(inV)b*=1.4;const n=b>70?ri(1,3):b>45?ri(1,2):1;return Array.from({length:n},()=>design(1,Math.round(b/n*(n>1?1.15:1))))}
 function runBattle(foes,space,boss){RUN.pending={foes,space,boss:!!boss};saveRun();$('#md').classList.remove('on');$('#md').dataset.nc='';$('#wt').hidden=$('#wp').hidden=true;startBattle({me:RUN.design,hp:RUN.hp,foes,space,run:true,boss:!!boss})}
-function openWorld(){phase='world';paused=true;B=null;player=null;hideE();for(const id of['#hud','#pl','#tp'])$(id).hidden=true;$('#mm').classList.remove('on');$('#hg').classList.remove('on');$('#ed').classList.remove('on');
+function openWorld(pz){phase='world';if(pz){WC.paused=true;toast('일시정지 — ▶로 항해 재개',1600)}const wb=$('#wpz');if(wb){wb.textContent=WC.paused?'▶':'⏸';wb.classList.toggle('on',WC.paused)}paused=true;B=null;player=null;hideE();for(const id of['#hud','#pl','#tp'])$(id).hidden=true;$('#mm').classList.remove('on');$('#hg').classList.remove('on');$('#ed').classList.remove('on');
  if(!WD||WD.seed!==RUN.seed)WD=genWorld(RUN.seed);if(!WD.fa)fogInit();WC.x=RUN.x;WC.y=RUN.y;WC.follow=true;WC.sel=RUN.at??RUN.tgt??0;$('#wt').hidden=false;$('#wp').hidden=false;syncTop();renderWP();
  if(RUN.pending)modal('<h3>중단된 전투</h3><p>전투 도중에 항해가 멈췄습니다. 전투를 다시 시작합니다.</p>','<button class="hot" data-w="resume">전투 재개</button>',true)}
 function wEvent(inV){const d=Math.hypot(RUN.x,RUN.y),r=rnd();
