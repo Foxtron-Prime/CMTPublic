@@ -405,15 +405,15 @@ const turnTo=(a,b,m)=>a+clamp(wrapA(b-a),-m,m);
 
 // ---------- parts catalog (all numbers here are provisional and data-driven)
 const CAT={
-light:{k:'body',n:'경량 몸통',c:4,m:3,hp:60},
-std:{k:'body',n:'표준 몸통',c:6,m:5,hp:100},
-heavy:{k:'body',n:'중장 몸통',c:9,m:8,hp:150,ar:3},
-frame:{k:'body',n:'골격 몸통',c:3,m:2,hp:45},
-legs:{k:'loco',n:'보행 다리',c:3,m:2,cap:16,spd:1.5,trn:110},
-tracks:{k:'loco',n:'무한궤도',c:4,m:3,cap:26,spd:1.15,trn:60},
-wheels:{k:'loco',n:'바퀴',c:2,m:1,cap:12,spd:2.6,trn:55},
-hover:{k:'loco',n:'호버',c:4,m:2,cap:14,spd:2.1,trn:90},
-prop:{k:'loco',n:'프로펠러',c:3,m:1,cap:10,spd:1.8,trn:130,up:1},
+light:{k:'body',n:'경량 몸통',c:4,m:3,hp:120},
+std:{k:'body',n:'표준 몸통',c:6,m:5,hp:200},
+heavy:{k:'body',n:'중장 몸통',c:9,m:8,hp:300,ar:3},
+frame:{k:'body',n:'골격 몸통',c:3,m:2,hp:90},
+legs:{k:'loco',n:'보행 다리',c:3,m:2,cap:16,spd:.75,trn:110},
+tracks:{k:'loco',n:'무한궤도',c:4,m:3,cap:26,spd:.575,trn:60},
+wheels:{k:'loco',n:'바퀴',c:2,m:1,cap:12,spd:1.3,trn:55},
+hover:{k:'loco',n:'호버',c:4,m:2,cap:14,spd:1.05,trn:90},
+prop:{k:'loco',n:'프로펠러',c:3,m:1,cap:10,spd:.9,trn:130,up:1},
 thruster:{k:'dev',n:'스러스터',c:3,m:1,th:10},
 gyro:{k:'dev',n:'자이로',c:3,m:1,gy:12},
 engine:{k:'dev',n:'도약 엔진',c:5,m:3,ep:10},
@@ -461,7 +461,7 @@ function stats(rb){
  const f=lt?Math.pow(clamp(cap/mass,0,1),1.5):0;
  const gSpd=lt?CAT[lt].spd*f*(1+.5*Math.min(1,th/mass)):0;
  const gTrn=lt?(CAT[lt].trn*f+gy*160/mass)/big:0;
- const sSpd=Math.min(4,3*th/mass),sTrn=th||gy?(th*3+gy*8)/mass*20/big:0;
+ const sSpd=Math.min(2,1.5*th/mass),sTrn=th||gy?(th*3+gy*8)/mass*20/big:0;
  const jump=ep?clamp(12*mass/ep,20,240):0;
  return{mass,cap,lt,f,th,gy,ep,sp,spr,L0,gSpd,gTrn,sSpd,sTrn,jump,cruise:ep/mass,cells,fly:lt==='prop'}}
 
@@ -1194,7 +1194,7 @@ function modal(h,btns,nc){$('#mdc').innerHTML=h;$('#mdb').innerHTML=(btns||'')+(
 $('#md').addEventListener('click',e=>{if((e.target.id==='md'&&!$('#md').dataset.nc)||e.target.id==='mdx')$('#md').classList.remove('on');const b=e.target.closest('button');if(!b)return;
  if(b.dataset.w==='fight'){runBattle(RUN.evFoes,true,false);return}if(b.dataset.w==='resume'){const P=RUN.pending;runBattle(P.foes,P.space,P.boss);return}
  if(b.dataset.buy){const t=b.dataset.buy,pr=bpPrice(t);if(RUN.mat>=pr){RUN.mat-=pr;RUN.bp.push(t);delete RUN.frag[t];saveRun();openShop();renderWP();toast(CAT[t].n+' 청사진 구매',900)}return}
- if(b.dataset.m==='world'){$('#md').classList.remove('on');$('#md').dataset.nc='';openWorld(true);return}if(b.dataset.m==='menu'){$('#md').classList.remove('on');$('#md').dataset.nc='';openMenu();return}if(b.dataset.m==='newrun'){pickStart();return}if(b.dataset.start!=null){const x=START_LIST[+b.dataset.start];if(x)openStartEditor(x.d);return}
+ if(b.dataset.m==='rep'){if(RUN){doRepair();b.innerHTML=repLbl();b.disabled=repairCost()<=0||RUN.mat<=0}return}if(b.dataset.m==='world'){$('#md').classList.remove('on');$('#md').dataset.nc='';openWorld();return}if(b.dataset.m==='menu'){$('#md').classList.remove('on');$('#md').dataset.nc='';openMenu();return}if(b.dataset.m==='newrun'){pickStart();return}if(b.dataset.start!=null){const x=START_LIST[+b.dataset.start];if(x)openStartEditor(x.d);return}
  if(b.dataset.sv!=null||b.dataset.ld!=null||b.dataset.dl!=null){slotAct(b);return}
  if(b.dataset.m==='hangar'){$('#md').classList.remove('on');openHangar()}else if(b.dataset.m==='again'){$('#md').classList.remove('on');startBattle()}else if(b.dataset.m==='quit'){$('#md').classList.remove('on');openHangar()}});
 function kv(rows){return'<div class="kv">'+rows.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')+'</div>'}
@@ -1226,7 +1226,7 @@ function showResult(){const k=B.over,foes=B.robots.filter(o=>o.team===1);
     if(B.boss){const t=fragTarget();if(t){RUN.bp.push(t);delete RUN.frag[t];h+=`<p>${ic('bp')} ${CAT[t].n} 청사진 획득</p>`}if(RUN.at!=null&&!RUN.cleared.includes(RUN.at))RUN.cleared.push(RUN.at)}
     else if(rnd()<.45){const t=fragTarget();if(t){const n=ri(1,2),done=addFrag(t,n);h+=`<p>${ic('bp')} ${CAT[t].n} 청사진 조각 +${n}${done?' → 청사진 완성':''}</p>`}}}
    saveRun()}
-  modal(h,btn,true);return}
+  if(k!=='lose'&&repairCost()>0)btn=`<button data-m="rep">${repLbl()}</button>`+btn;modal(h,btn,true);return}
  modal(h,'<button class="pri" data-m="again">같은 편성으로 다시</button><button data-m="hangar">격납고</button>')}
 function rulesHtml(){return`<h3>전투 규칙 (프로토타입)</h3><p>정하신 규칙을 기준으로 만들었고, 비어 있던 부분은 임시값으로 채웠습니다. <b>임시</b> 표시가 다시 정하실 부분입니다.</p>
 <h4>시간과 조작</h4><ul><li>실시간으로 흐르며, 일시정지(▶/⏸, Space) 중에도 모든 명령을 내릴 수 있습니다. 배속 ×0.5/×1/×2.</li><li>빈 칸을 탭하면 이동, 내 기체에서 끌어 놓으면 그쪽으로 선회합니다. 패널의 ⟲·⟳ 버튼도 60°씩 선회합니다.</li><li>포탑 행의 목표 버튼을 누른 뒤 적을 탭하면 그 포탑의 목표가 됩니다. 적을 그냥 탭하면 전 포탑 목표 지정 카드가 뜹니다.</li></ul>
@@ -1616,7 +1616,7 @@ function drawFog(){const g=ctx;
 function runSpeed(){const k=RUN.design.parts.map(p=>p.id+p.t).join();if(WD.vk!==k){WD.vk=k;WD.v=VSTD*clamp(stats({parts:RUN.design.parts}).cruise/CR_STD,.3,3)}return WD.v}
 const bHP=b=>RUN.hp[b.id]??CAT[b.t].hp;
 const bVal=b=>CAT[b.t].c+RUN.design.parts.reduce((a,x)=>a+(x.k!=='body'&&x.host===b.id?CAT[x.t].c:0),0);
-function repairCost(){return RUN.design.parts.filter(p=>p.k==='body').reduce((a,b)=>a+bVal(b)*.5*(1-bHP(b)/CAT[b.t].hp),0)}
+const repLbl=()=>{const c=Math.ceil(repairCost());return c>0?`수리 ${ic('cost')} ${c} <small>(보유 ${RUN.mat})</small>`:'수리 완료'};function repairCost(){return RUN.design.parts.filter(p=>p.k==='body').reduce((a,b)=>a+bVal(b)*.5*(1-bHP(b)/CAT[b.t].hp),0)}
 function doRepair(){const c=repairCost();if(c<=0||RUN.mat<=0)return;const f=Math.min(1,RUN.mat/c);
  for(const b of RUN.design.parts)if(b.k==='body'){const m=CAT[b.t].hp,h=bHP(b);RUN.hp[b.id]=f>=1?m:Math.round(h+(m-h)*f)}
  RUN.mat=Math.max(0,RUN.mat-Math.ceil(c*f));if(f>=1)RUN.hp={};saveRun();renderWP();toast(f>=1?'수리 완료':'가능한 만큼 수리',900)}
@@ -1625,7 +1625,7 @@ function addFrag(t,n){RUN.frag[t]=(RUN.frag[t]||0)+n;if(RUN.frag[t]>=FRAG_NEED){
 const bpPrice=t=>Math.round(CAT[t].c*8*(1-(RUN.frag[t]||0)/FRAG_NEED));
 function mkFoes(d,inV){let b=24+70*d/WR;if(inV)b*=1.4;const n=b>70?ri(1,3):b>45?ri(1,2):1;return Array.from({length:n},()=>design(1,Math.round(b/n*(n>1?1.15:1))))}
 function runBattle(foes,space,boss){RUN.pending={foes,space,boss:!!boss};saveRun();$('#md').classList.remove('on');$('#md').dataset.nc='';$('#wt').hidden=$('#wp').hidden=true;startBattle({me:RUN.design,hp:RUN.hp,foes,space,run:true,boss:!!boss})}
-function openWorld(pz){phase='world';if(pz){WC.paused=true;toast('일시정지 — ▶로 항해 재개',1600)}const wb=$('#wpz');if(wb){wb.textContent=WC.paused?'▶':'⏸';wb.classList.toggle('on',WC.paused)}paused=true;B=null;player=null;hideE();for(const id of['#hud','#pl','#tp'])$(id).hidden=true;$('#mm').classList.remove('on');$('#hg').classList.remove('on');$('#ed').classList.remove('on');
+function openWorld(pz){phase='world';const wb=$('#wpz');if(wb){wb.textContent=WC.paused?'▶':'⏸';wb.classList.toggle('on',WC.paused)}paused=true;B=null;player=null;hideE();for(const id of['#hud','#pl','#tp'])$(id).hidden=true;$('#mm').classList.remove('on');$('#hg').classList.remove('on');$('#ed').classList.remove('on');
  if(!WD||WD.seed!==RUN.seed)WD=genWorld(RUN.seed);if(!WD.fa)fogInit();WC.x=RUN.x;WC.y=RUN.y;WC.follow=true;WC.sel=RUN.at??RUN.tgt??0;$('#wt').hidden=false;$('#wp').hidden=false;syncTop();renderWP();
  if(RUN.pending)modal('<h3>중단된 전투</h3><p>전투 도중에 항해가 멈췄습니다. 전투를 다시 시작합니다.</p>','<button class="hot" data-w="resume">전투 재개</button>',true)}
 function wEvent(inV){const d=Math.hypot(RUN.x,RUN.y),r=rnd();
