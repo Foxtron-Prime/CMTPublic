@@ -337,6 +337,12 @@ button.hot{background:linear-gradient(#e0662c,#9a3414);border-color:#2a0b03}
 .wn{margin-top:8px;border-top:2px solid #22313d;padding-top:6px}.wnh b{font-size:15px;color:var(--y)}.wnh small{display:block;font-size:11px;color:var(--dim)}
 </style>
 <style>.slr.off{opacity:.55}#md p img,#md li img{width:14px;height:14px;image-rendering:pixelated;vertical-align:-2px}.qm .pc2{display:flex;align-items:center;gap:1px}.qm .pc2 img{width:12px!important;height:12px!important;image-rendering:pixelated}.hpx{font-size:11px;color:#ffb39c;font-weight:400}</style>
+<style>
+.etb{position:absolute;left:4px;bottom:4px;display:flex;gap:4px;z-index:2}.etb button{min-height:34px;min-width:38px;padding:0 6px;font-size:14px}
+#ed.test .etb{display:none}#ed:not(.test) #eph{display:none}
+.xn{font-style:normal;color:var(--amber);font-size:11px}.pc.strip{justify-content:center;background:linear-gradient(#5a2412,#30120a);border-color:#a0381a}.pc.strip b{font-size:12px}.pc.strip small{color:#ffb39c}
+.si small.bad{color:#ffb39c;white-space:normal}
+</style>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -358,7 +364,7 @@ button.hot{background:linear-gradient(#e0662c,#9a3414);border-color:#2a0b03}
 <div class="hb"><button id="bed" class="pri">기체 편집</button><button id="b0">내 재설계</button><button id="b1">적 재설계</button><button id="bh">규칙</button><button id="go" class="pri hot">출격</button></div>
 </div>
 <div id="ed" class="fs"><div class="eh"><b id="edtt">기체 편집</b><button id="edsl" aria-label="설계 저장·불러오기"></button><button id="edx">취소</button><button id="edo" class="pri">완료</button></div><div class="ec2" id="edc"></div>
-<div class="es"><div class="ep"><canvas id="epv"></canvas><div class="epb"><div class="mseg"><button data-mode="design">설계</button><button data-mode="ground">지상</button><button data-mode="space">우주</button></div><button data-a="zi" aria-label="확대">+</button><button data-a="zo" aria-label="축소">−</button><button data-a="cr" aria-label="시점 초기화">⟲</button></div><div class="rp"><div class="rpt"><button data-rp="stat">제원</button><button data-rp="hex">도식</button></div><div id="eps"></div><div id="edh" class="hexd"></div></div><div id="tst"></div><small id="eph"></small></div><div id="edq"></div><div id="tctl"><button data-t="tl" aria-label="왼쪽 선회">⟲ 선회</button><button data-t="stop">정지</button><button data-t="tr" aria-label="오른쪽 선회">선회 ⟳</button><button data-t="dm">표적 재배치</button></div><div id="edst" hidden></div>
+<div class="es"><div class="ep"><canvas id="epv"></canvas><div class="epb"><div class="mseg"><button data-mode="design">설계</button><button data-mode="ground">지상</button><button data-mode="space">우주</button></div><button data-a="zi" aria-label="확대">+</button><button data-a="zo" aria-label="축소">−</button><button data-a="cr" aria-label="시점 초기화">⟲</button></div><div class="rp"><div class="rpt"><button data-rp="stat">제원</button><button data-rp="hex">도식</button></div><div id="eps"></div><div id="edh" class="hexd"></div></div><div class="etb"><button data-a="undo" id="eun" aria-label="되돌리기" data-tip="되돌리기">↶</button><button data-a="redo" id="ere" aria-label="다시 하기" data-tip="다시 하기">↷</button><button data-a="rot" aria-label="기체 통째로 60° 회전" data-tip="기체 통째로 60° 회전">⟳60°</button><button data-a="mir" aria-label="좌우 반전" data-tip="좌우 반전">⇋</button></div><div id="tst"></div><small id="eph"></small></div><div id="edq"></div><div id="tctl"><button data-t="tl" aria-label="왼쪽 선회">⟲ 선회</button><button data-t="stop">정지</button><button data-t="tr" aria-label="오른쪽 선회">선회 ⟳</button><button data-t="dm">표적 재배치</button></div><div id="edst" hidden></div>
 <div id="eds" hidden></div><nav id="edt" class="ctabs"></nav><div id="edp" class="pgrid"></div><div id="edi" class="idet"></div></div></div>
 <div id="tip" hidden></div>
 <div id="md"><div class="box"><div id="mdc"></div><div class="mb" id="mdb"><button id="mdx">닫기</button></div></div></div>
@@ -968,6 +974,10 @@ function newMe(){H0.me=design(0,60)}
 function newFoes(){const n=H0.n,b=[60,30,20][n-1]||20;H0.foes=[];for(let i=0;i<n;i++)H0.foes.push(design(1,b))}
 
 // ---------- rendering
+// each asteroid/rock is pre-stacked once per 22.5° view angle, then drawn as a single image
+const OSC=new Map(),ORS=3;
+function obstSprite(set,i,qa){const k=set+'_'+i+'_'+qa+'_'+DPR;let o=OSC.get(k);if(o)return o;const m=(set?AST:ROCK)[i],w=26*ORS,oy=(14*SQ+15*HF+2)*ORS,h=oy+(14*SQ+7*HF+2)*ORS,c=document.createElement('canvas');
+ c.width=Math.ceil(w*DPR);c.height=Math.ceil(h*DPR);drawModel(c.getContext('2d'),m,w/2,oy,qa*Math.PI/8,ORS,DPR,null,4);o={c,w,h,ox:w/2,oy};OSC.set(k,o);return o}
 function drawFlat(tex,wx,wy,z){const S=cam.S,k=S*DPR/P,useM=k<.62,Pe=useM?P/2:P,[sx,sy]=proj(wx+tex.ox,wy+tex.oy,z);
  ctx.setTransform(S*cam.ca/Pe*DPR,S*SQ*cam.sa/Pe*DPR,-S*cam.sa/Pe*DPR,S*SQ*cam.ca/Pe*DPR,sx*DPR,sy*DPR);ctx.drawImage(useM?tex.mp:tex.cv,0,0)}
 function ring(x,y,R,z){ctx.beginPath();for(let i=0;i<=56;i++){const a=i/56*6.2832,p=proj(x+Math.cos(a)*R,y+Math.sin(a)*R,z);i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])}}
@@ -996,7 +1006,7 @@ function drawScene(dt){
  for(const e of B.robots)if(alive(e))items.push({d:entDepth(e),e});
  for(const e of B.debris)items.push({d:entDepth(e),e});
  items.sort((a,b)=>a.d-b.d);
- for(const it of items){if(it.e)drawEnt(it.e);else{const[q,r]=it.o,h=hash3(q,r,5),m=(B.space?AST:ROCK)[Math.floor(h*8)],[ox,oy]=proj(hx(q,r),hy(q,r),B.space?Math.sin(B.t*.5+h*9)*1.5:0);drawModel(ctx,m,ox,oy,cam.a+h*6.28+(B.space?B.t*.08*(h-.5):0),cam.S,DPR,null,3)}}
+ for(const it of items){if(it.e)drawEnt(it.e);else{const[q,r]=it.o,h=hash3(q,r,5),[ox,oy]=proj(hx(q,r),hy(q,r),B.space?Math.sin(B.t*.5+h*9)*1.5:0),qa=((Math.round((cam.a+h*6.28)/(Math.PI/8))%16)+16)%16,sp=obstSprite(B.space?1:0,Math.floor(h*8),qa),k=cam.S/ORS;ctx.setTransform(DPR,0,0,DPR,0,0);ctx.drawImage(sp.c,ox-sp.ox*k,oy-sp.oy*k,sp.w*k,sp.h*k)}}
  drawBars();drawFx()}
 function drawOverlays(){ctx.setTransform(DPR,0,0,DPR,0,0);if(!alive(player))return;
  const pc=center(player);
@@ -1184,7 +1194,7 @@ function modal(h,btns,nc){$('#mdc').innerHTML=h;$('#mdb').innerHTML=(btns||'')+(
 $('#md').addEventListener('click',e=>{if((e.target.id==='md'&&!$('#md').dataset.nc)||e.target.id==='mdx')$('#md').classList.remove('on');const b=e.target.closest('button');if(!b)return;
  if(b.dataset.w==='fight'){runBattle(RUN.evFoes,true,false);return}if(b.dataset.w==='resume'){const P=RUN.pending;runBattle(P.foes,P.space,P.boss);return}
  if(b.dataset.buy){const t=b.dataset.buy,pr=bpPrice(t);if(RUN.mat>=pr){RUN.mat-=pr;RUN.bp.push(t);delete RUN.frag[t];saveRun();openShop();renderWP();toast(CAT[t].n+' 청사진 구매',900)}return}
- if(b.dataset.m==='world'){$('#md').classList.remove('on');$('#md').dataset.nc='';openWorld();return}if(b.dataset.m==='menu'){$('#md').classList.remove('on');$('#md').dataset.nc='';openMenu();return}if(b.dataset.m==='newrun'){pickStart();return}if(b.dataset.start!=null){const x=START_LIST[+b.dataset.start];if(x){$('#md').classList.remove('on');newRun(x.d)}return}
+ if(b.dataset.m==='world'){$('#md').classList.remove('on');$('#md').dataset.nc='';openWorld();return}if(b.dataset.m==='menu'){$('#md').classList.remove('on');$('#md').dataset.nc='';openMenu();return}if(b.dataset.m==='newrun'){pickStart();return}if(b.dataset.start!=null){const x=START_LIST[+b.dataset.start];if(x)openStartEditor(x.d);return}
  if(b.dataset.sv!=null||b.dataset.ld!=null||b.dataset.dl!=null){slotAct(b);return}
  if(b.dataset.m==='hangar'){$('#md').classList.remove('on');openHangar()}else if(b.dataset.m==='again'){$('#md').classList.remove('on');startBattle()}else if(b.dataset.m==='quit'){$('#md').classList.remove('on');openHangar()}});
 function kv(rows){return'<div class="kv">'+rows.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')+'</div>'}
@@ -1263,14 +1273,15 @@ function partRows(t){const c=CAT[t],r=[['cost','재료',c.c],['mass','질량',c.
  return r}
 function partInfo(t,pal){const c=CAT[t];
  modal(`<h3>${c.n}</h3><div class="ih"><img src="${partSprite(t,pal)}" alt=""><div><small>${KNAME[c.k]}${c.ty?' · '+TYN[c.ty]:''}</small></div></div><p>${DESC[t]}</p><h4>제원</h4><div class="kv">${partRows(t).map(([i,k,v])=>`<div><span>${ic(i)} ${k}</span><b>${v}</b></div>`).join('')}</div><p>장착 위치: ${MOUNTT(t)}</p>`)}
-const EDCATS=[['body','몸통',['light','std','heavy','frame']],['move','기동',['legs','tracks','wheels','hover','prop','thruster','gyro']],['wpn','무기',['ac','laser','shotgun','missile','mortar','cannon','rail','pd']],['dev','장치',['engine','armor','shield']]];
+const EDCATS=[['body','몸통',['light','std','heavy','frame']],['move','기동',['legs','tracks','wheels','hover','prop','thruster','gyro']],['wpn','무기',['ac','laser','shotgun','missile','mortar','cannon','rail']],['dev','장치',['engine','armor','shield','pd']]];
 let ED=null;
 const edBy=id=>ED.parts.find(p=>p.id===id);
 const slotName=f=>f==='C'?'몸통 자체':f==='T'?'상부':f==='B'?'하부':FACEN[f];
-function openEditor(free){const D=free?(H0.free||{...H0.me,name:'자유 설계'}):H0.me;ED={free:!!free,parts:D.parts.map(p=>({...p})),pal:D.pal,name:D.name,sel:D.parts[0].id,slot:'C',tab:'body',item:null,ang:.7,tilt:.72,zoom:1,fs:true,fc:null,mode:'design',rp:'stat'};phase='editor';$('#hg').classList.remove('on');$('#mm').classList.remove('on');$('#ed').classList.add('on');$('#edtt').textContent=free?'자유 설계':'기체 편집';$('#edsl').innerHTML=ic('disk','설계 슬롯');$('#ed').classList.remove('test');syncTop();edRebuild()}
+function openEditor(free){const D=free?(H0.free||{...H0.me,name:'자유 설계'}):H0.me;ED={free:!!free,parts:D.parts.map(p=>({...p})),pal:D.pal,name:D.name,sel:D.parts[0].id,slot:'C',tab:'body',item:null,ang:.7,tilt:.72,zoom:1,fs:true,fc:null,mode:'design',rp:'stat'};phase='editor';$('#hg').classList.remove('on');$('#mm').classList.remove('on');$('#ed').classList.add('on');$('#edtt').textContent=free?'자유 설계':'기체 편집';$('#edo').textContent='완료';$('#edsl').innerHTML=ic('disk','설계 슬롯');$('#ed').classList.remove('test');syncTop();edRebuild()}
 function openDock(){const D=RUN.design;ED={dock:true,parts:D.parts.map(p=>({...p})),pal:D.pal,name:D.name,hp:{...RUN.hp},mat:RUN.mat,sel:D.parts[0].id,slot:'C',tab:'body',item:null,ang:.7,tilt:.72,zoom:1,fs:true,fc:null,mode:'design',rp:'stat'};
- phase='editor';$('#wt').hidden=$('#wp').hidden=true;$('#ed').classList.add('on');$('#edtt').textContent='정비소';$('#edsl').innerHTML=ic('disk','설계 슬롯');$('#ed').classList.remove('test');syncTop();edRebuild()}
-function closeEditor(save){stopTest();
+ phase='editor';$('#wt').hidden=$('#wp').hidden=true;$('#ed').classList.add('on');$('#edtt').textContent='정비소';$('#edo').textContent='완료';$('#edsl').innerHTML=ic('disk','설계 슬롯');$('#ed').classList.remove('test');syncTop();edRebuild()}
+function closeEditor(save){if(ED.start&&save){const iss=startIssues(ED.parts);if(iss.length){toast('출항 조건: '+iss.join(', '),1800);return}}stopTest();
+ if(ED.start){const d={parts:cleanParts(ED.parts),pal:ED.pal,name:ED.name,team:0};$('#ed').classList.remove('on');ED=null;if(save)newRun(d);else{openMenu();pickStart()}return}
  if(ED.dock){if(save){RUN.design={...RUN.design,parts:cleanParts(ED.parts),name:ED.name,cost:costOf({parts:ED.parts})};const ids=new Set(ED.parts.map(q=>q.id));RUN.hp={};for(const k in ED.hp)if(ids.has(+k))RUN.hp[k]=ED.hp[k];RUN.mat=ED.mat;saveRun()}$('#ed').classList.remove('on');ED=null;openWorld();return}const fr=ED.free;if(save){const o={...(fr?(H0.free||H0.me):H0.me),parts:cleanParts(ED.parts),pal:ED.pal,name:ED.name,cost:costOf({parts:ED.parts})};if(fr)H0.free=o;else H0.me=o}
  $('#ed').classList.remove('on');ED=null;if(fr)openMenu();else openHangar()}
 function edRebuild(){ED.rb=instantiate({parts:ED.parts,pal:ED.pal,name:ED.name,team:0,cost:costOf({parts:ED.parts})});ED.ents=edEnts(ED.rb);renderEd()}
@@ -1284,7 +1295,7 @@ function subtree(x){const S=new Set([x.id]);let g=true;while(g){g=false;for(cons
 function dockPrice(t,b,f){const c=CAT[t];if(f==='C')return c.c-Math.round(CAT[b.t].c*(1-.5*edLoss(b)));
  let pr=c.k==='body'?c.c:Math.round(c.c*(1-.5*edLoss(b)));const o=slotOcc(b,f);if(o&&o.k!=='body')pr-=Math.round(CAT[o.t].c*(1-.5*edLoss(b)));return pr}
 function dockRefund(S){let r=0;for(const y of ED.parts)if(S.has(y.id)){const h=y.k==='body'?y:edBy(y.host);r+=CAT[y.t].c*(1-.5*(h?edLoss(h):0))}return Math.round(r)}
-function mountWhy(t,b,f){const w=mountWhy0(t,b,f);if(w||!ED.dock)return w;if(!RUN.bp.includes(t))return'청사진이 없습니다';const pr=dockPrice(t,b,f);return pr>ED.mat?`재료 부족 (필요 ${pr}, 보유 ${ED.mat})`:''}
+function mountWhy(t,b,f){const w=mountWhy0(t,b,f);if(w)return w;if(ED.start)return startWhy(t,b,f);if(!ED.dock)return'';if(!RUN.bp.includes(t))return'청사진이 없습니다';const pr=dockPrice(t,b,f);return pr>ED.mat?`재료 부족 (필요 ${pr}, 보유 ${ED.mat})`:''}
 function mountWhy0(t,b,f){const c=CAT[t];
  if(f==='C')return c.k==='body'?'':'몸통 자리는 몸통으로만 교체합니다';
  const o=slotOcc(b,f);if(o&&o.k==='body')return'연결된 몸통을 먼저 제거하세요';
@@ -1298,23 +1309,24 @@ function mountWhy0(t,b,f){const c=CAT[t];
  if(c.k==='dev')return f==='B'?'장치는 하부에 달 수 없습니다':'';
  if(t==='mortar')return f==='T'?'':'박격포는 상부에만 답니다';
  return''}
-function edMount(t){const b=edBy(ED.sel),f=ED.slot,why=mountWhy(t,b,f);if(why){toast(why);return}
+function edMount(t){const b=edBy(ED.sel),f=ED.slot,why=mountWhy(t,b,f);if(why){toast(why);return}edSnap();
  if(ED.dock){const pr=dockPrice(t,b,f);ED.mat-=pr;if(f==='C')delete ED.hp[b.id];toast(pr>=0?'재료 −'+pr:'재료 +'+(-pr),800)}
  if(f==='C'){b.t=t;edRebuild();return}
  const o=slotOcc(b,f);if(o)ED.parts.splice(ED.parts.indexOf(o),1);
  const p=CAT[t].k==='body'?(f==='T'?mkPart(t,b,'T',b.q,b.r,b.l+1):mkPart(t,b,f,b.q+DIRS[f][0],b.r+DIRS[f][1],b.l)):mkPart(t,b,f,b.q,b.r,f==='B'?b.l-1:b.l);
  ED.parts.push(p);if(p.k==='body'){ED.sel=p.id;ED.slot='C';ED.tab='body'}edRebuild()}
-function edRemove(){const b=edBy(ED.sel),x=ED.slot==='C'?b:slotOcc(b,ED.slot);if(!x)return;if(x===ED.parts[0]){toast('코어 몸통은 제거할 수 없고 교체만 됩니다');return}
+function edRemove(){const b=edBy(ED.sel),x=ED.slot==='C'?b:slotOcc(b,ED.slot);if(!x)return;if(x===ED.parts[0]){toast('코어 몸통은 제거할 수 없고 교체만 됩니다');return}edSnap();
  const S=new Set([x.id]);let g=true;while(g){g=false;for(const y of ED.parts)if(!S.has(y.id)&&S.has(y.host)){S.add(y.id);g=true}}
  if(ED.dock){const r=dockRefund(S);ED.mat+=r;for(const id of S)delete ED.hp[id];toast('재료 +'+r,800)}
  ED.parts=ED.parts.filter(y=>!S.has(y.id));if(S.has(ED.sel)){ED.sel=x.host&&edBy(x.host)?x.host:ED.parts[0].id;ED.slot='C'}edRebuild()}
 function renderEd(){const rb=ED.rb,st=rb.st,cost=costOf({parts:ED.parts}),b=edBy(ED.sel),pal=ED.pal;
- {const lim=ED.free||ED.dock?0:60;$('#edc').innerHTML=`<span class="${lim&&cost>lim?'bad':''}" data-tip="${ED.dock?'보유 재료 (기체 재료값 '+cost+')':'재료'+(lim?' (예산 '+lim+')':' (자유 설계: 제한 없음)')}">${ic('cost')}<b>${ED.dock?ED.mat:cost}${lim?'/'+lim:''}</b></span><span class="${st.cap<st.mass?'bad':''}" data-tip="질량 / 하중 (하중이 질량 이상이어야 지상에서 제 속도)">${ic('mass')}<b>${st.mass}/${st.cap}</b>${ic('cap')}</span><em>${esc(ED.name)}</em>`}
+ {const lim=ED.free||ED.dock?0:ED.start?START_CAP:60;$('#edc').innerHTML=`<span class="${lim&&cost>lim?'bad':''}" data-tip="${ED.dock?'보유 재료 (기체 재료값 '+cost+')':'재료'+(lim?' (예산 '+lim+')':' (자유 설계: 제한 없음)')}">${ic('cost')}<b>${ED.dock?ED.mat:cost}${lim?'/'+lim:''}</b></span><span class="${st.cap<st.mass?'bad':''}" data-tip="질량 / 하중 (하중이 질량 이상이어야 지상에서 제 속도)">${ic('mass')}<b>${st.mass}/${st.cap}</b>${ic('cap')}</span><em>${esc(ED.name)}</em>`}
  const ws=ED.parts.filter(p=>p.k==='wpn'),warn=[],bodies=ED.parts.filter(p=>p.k==='body');
  if(!ws.length)warn.push('무장이 없습니다');if(!st.lt)warn.push('기동장치가 없어 지상에서 움직이지 못합니다');if(!st.th)warn.push('스러스터가 없어 우주에서 움직이지 못합니다');if(!st.ep)warn.push('도약 엔진이 없어 발진 이탈을 못 합니다');
  if(st.lt&&st.cap<st.mass)warn.push(`하중 부족 ${st.cap}/${st.mass} — 지상 속도가 ${Math.round(st.f*100)}%로 떨어집니다`);
  if(ED.parts.some(p=>p.k==='loco'&&!CAT[p.t].up&&p.l!==st.L0))warn.push('맨 아래층이 아닌 하부 기동장치는 하중을 내지 못합니다');
- if(!ED.free&&!ED.dock&&cost>60)warn.push('재료 예산 60을 넘었습니다 (시험용이라 출격은 됩니다)');
+ if(ED.start)for(const x of startIssues(ED.parts))warn.push('출항 조건 위반: '+x);
+ if(!ED.free&&!ED.dock&&!ED.start&&cost>60)warn.push('재료 예산 60을 넘었습니다 (시험용이라 출격은 됩니다)');
  const dps=ws.reduce((s,p)=>{const c=CAT[p.t];return s+(c.dmg?c.dmg*c.sh/c.rl:0)},0);
  const stt=[['mass','질량',st.mass],['cap','하중'+(st.lt?' ('+CAT[st.lt].n+')':' (기동장치 없음)'),st.cap],['hp','몸통 체력 합',bodyHP(rb)],['gnd','지상 이동(칸/s) · 선회',`${st.gSpd.toFixed(1)} · ${st.gTrn|0}°`],['spc','우주 이동(칸/s) · 선회',`${st.sSpd.toFixed(1)} · ${st.sTrn|0}°`],['jump','도약 충전 시간',st.ep?(st.jump|0)+'초':'불가'],['shd','방어막 (+초당 재충전)',st.sp?st.sp+' +'+st.spr:'0'],['fire','초당 피해 (무장 합)',dps.toFixed(1)],['cell','점유 칸',rb.fo.length]];
  $('#eps').innerHTML=stt.map(([k,t,v])=>`<div data-tip="${t}">${ic(k)}<b>${v}</b></div>`).join('')+(warn.length?`<div class="wn" data-tip="${warn.join(' · ')}">${ic('ang','경고')}<b>경고 ${warn.length}</b></div>`:'');
@@ -1334,17 +1346,19 @@ function renderEd(){const rb=ED.rb,st=rb.st,cost=costOf({parts:ED.parts}),b=edBy
  else sd+='<p class="d">비어 있습니다. 아래 목록에서 부품을 골라 장착하세요.</p>';
  $('#eds').innerHTML=sd;
  $('#edt').innerHTML=EDCATS.map(([k,n,l])=>`<button data-tab="${k}" class="${ED.tab===k?'on':''}">${n} <small>${l.length}</small></button>`).join('');
- const list=EDCATS.find(c=>c[0]===ED.tab)[2];
- $('#edp').innerHTML=list.map(t=>{const why=mountWhy(t,b,f);return`<button class="pc${why?' no':''}${ED.item===t?' on':''}" data-it="${t}"><img src="${partSprite(t,pal)}" alt=""><b>${CAT[t].n}</b><small class="cm">${ic('cost','재료')}${CAT[t].c}${ic('mass','질량')}${CAT[t].m}</small></button>`}).join('');
+ const LO=locoParts(),nL=LO.length,tb=f==='T'||f==='B',list=EDCATS.find(c=>c[0]===ED.tab)[2].filter(t=>!(CAT[t].k==='loco'&&nL&&tb&&t!==LO[0].t));
+ $('#edp').innerHTML=list.map(t=>{const bk=bulkMode(t),why=bk?bulkWhy(t):mountWhy(t,b,f),k=bk?nL:1;return`<button class="pc${why?' no':''}${ED.item===t?' on':''}" data-it="${t}"><img src="${partSprite(t,pal)}" alt=""><b>${CAT[t].n}${bk?` <i class="xn">×${nL}</i>`:''}</b><small class="cm">${ic('cost','재료')}${CAT[t].c*k}${ic('mass','질량')}${CAT[t].m*k}</small></button>`}).join('')+
+  (ED.tab==='move'&&nL?`<button class="pc strip" data-a="strip"><b>모두 떼기</b><small>기동장치 ×${nL}</small></button>`:'');
  if(ED.item){const t=ED.item,c=CAT[t];
   $('#edi').innerHTML=`<div class="ih2"><img src="${partSprite(t,pal)}" alt=""><b>${c.n}</b><button class="ib2" data-info="${t}" aria-label="${c.n} 소개">${ic('info','소개')}</button></div><div class="ist">${partRows(t).map(([i,k,v])=>`<div data-tip="${k}">${ic(i)}<b>${v}</b></div>`).join('')}</div>`}
  else $('#edi').innerHTML='<p class="d">부품을 누르면 제원이 여기에 나옵니다. ⓘ 버튼으로 소개를 봅니다.</p>';
+ $('#eun').disabled=!(ED.undo&&ED.undo.length);$('#ere').disabled=!(ED.redo&&ED.redo.length);
  for(const x of document.querySelectorAll('.mseg button'))x.classList.toggle('on',x.dataset.mode===ED.mode);for(const x of document.querySelectorAll('.rpt button'))x.classList.toggle('on',x.dataset.rp===ED.rp);
  $('#eps').hidden=ED.rp!=='stat';$('#edh').hidden=ED.rp!=='hex';
  $('#eph').textContent=ED.mode==='design'?'끌기 회전·기울기 · 휠·두 손가락 확대 · 탭 선택':'탭: 이동 · 기체에서 끌기: 선회 · 포탑은 허수아비를 자동 사격';
- const bi=bodies.indexOf(b),cur=f==='C'?b:slotOcc(b,f),it=ED.item,wy=it?mountWhy(it,b,f):'',canRm=cur&&cur!==ED.parts[0];
+ const bi=bodies.indexOf(b),cur=f==='C'?b:slotOcc(b,f),it=ED.item,bk=it&&bulkMode(it),wy=it?(bk?bulkWhy(it):mountWhy(it,b,f)):'',lbl=bk?'일괄 ×'+locoParts().length:(f==='C'||cur)?'교체':'장착',canRm=cur&&cur!==ED.parts[0];
  $('#edq').innerHTML=`<div class="qb"><span class="qs">${cur?`<img src="${partSprite(cur.t,pal)}" alt="">`:'<i>+</i>'}</span><div class="qt"><small>${bi?'몸통 '+(bi+1):'코어'} · ${slotName(f)}</small><b>${cur?CAT[cur.t].n:'빈 연결부'}${ED.dock&&cur&&cur.k==='body'?` <small class="hpx">체력 ${ED.hp[cur.id]??CAT[cur.t].hp}/${CAT[cur.t].hp}</small>`:''}</b></div>`+(it||cur?`<button class="ib2" data-info="${it||cur.t}" aria-label="소개">${ic('info','소개: '+CAT[it||cur.t].n)}</button>`:'')+
-  (it?`<button class="pri qm" data-a="mount"${wy?' disabled':''} data-tip="${wy||((f==='C'||cur)?'교체':'장착')+': '+CAT[it].n}"><img src="${partSprite(it,pal)}" alt="">${(f==='C'||cur)?'교체':'장착'}${ED.dock&&!wy?'<span class="pc2">'+ic('cost')+dockPrice(it,b,f)+'</span>':''}</button>`:'')+
+  (it?`<button class="pri qm" data-a="${bk?'bulk':'mount'}"${wy?' disabled':''} data-tip="${wy||lbl+': '+CAT[it].n}"><img src="${partSprite(it,pal)}" alt="">${lbl}${ED.dock&&!wy?'<span class="pc2">'+ic('cost')+(bk?bulkPrice(it):dockPrice(it,b,f))+'</span>':''}</button>`:'')+
   (cur&&cur.k==='body'&&cur!==ED.parts[0]&&f==='C'?`<button data-a="core" data-tip="이 몸통을 코어로 지정">${ic('core')}코어</button>`:'')+(canRm?`<button class="hot" data-a="rm">${cur.k==='body'?'몸통 제거':'제거'}${ED.dock?' +'+dockRefund(subtree(cur)):''}</button>`:'')+'</div>'+(it&&wy?`<p class="qw">${wy}</p>`:'')+
   `<div class="ist">${cur?partRows(cur.t).map(([i,k,v])=>`<div data-tip="${k}">${ic(i)}<b>${v}</b></div>`).join(''):'<span class="d">빈 연결부 · 카탈로그에서 부품을 골라 장착</span>'}</div>`}
 $('#ed').addEventListener('click',e=>{const x=e.target.closest('button');if(!x||!ED)return;
@@ -1355,6 +1369,8 @@ $('#ed').addEventListener('click',e=>{const x=e.target.closest('button');if(!x||
  else if(x.dataset.tab){ED.tab=x.dataset.tab;renderEd()}
  else if(x.dataset.it){ED.item=x.dataset.it;renderEd()}
  else if(x.dataset.a==='mount'&&ED.item)edMount(ED.item);
+ else if(x.dataset.a==='bulk'&&ED.item)edBulk(ED.item);else if(x.dataset.a==='strip')edStripLoco();
+ else if(x.dataset.a==='undo')edUndo();else if(x.dataset.a==='redo')edRedo();else if(x.dataset.a==='rot')edRot();else if(x.dataset.a==='mir')edMir();
  else if(x.dataset.a==='rm')edRemove();
  else if(x.dataset.a==='core')edMakeCore();
  else if(x.id==='edsl')openSlots();
@@ -1514,11 +1530,35 @@ function slotAct(b){const a=slotsGet();
   const nm=($('#dsn').value||'').trim()||ED.name;ED.name=nm;const st=stats({parts:ED.parts});
   a[i]={name:nm,parts:cleanParts(ED.parts),pal:ED.pal,cost:costOf({parts:ED.parts}),mass:st.mass,at:Date.now()};if(slotsSet(a)){toast((i+1)+'번 슬롯에 저장',900);openSlots();renderEd()}return}
  if(b.dataset.dl!=null){const i=+b.dataset.dl;if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='삭제?';return}a[i]=null;slotsSet(a);openSlots();return}
- if(b.dataset.ld!=null){const d=a[+b.dataset.ld];if(!d)return;const idm=new Map();for(const p of d.parts)idm.set(p.id,PID++);
+ if(b.dataset.ld!=null){const d=a[+b.dataset.ld];if(!d)return;edSnap();const idm=new Map();for(const p of d.parts)idm.set(p.id,PID++);
   ED.parts=d.parts.map(p=>({...p,id:idm.get(p.id),host:p.host?idm.get(p.host)||0:0}));ED.pal=d.pal;ED.name=d.name;ED.sel=ED.parts[0].id;ED.slot='C';ED.item=null;ED.fc=null;
   if(ED.mode!=='design')setMode('design');$('#md').classList.remove('on');edRebuild();toast('불러옴: '+d.name,900)}}
 // make the selected body the core: reverse the attachment chain up to the old core, then re-centre on it
-function edMakeCore(){const n=edBy(ED.sel);if(!n||n===ED.parts[0]||n.k!=='body')return;
+function edSnap(){ED.undo=ED.undo||[];ED.undo.push(edCur());if(ED.undo.length>60)ED.undo.shift();ED.redo=[]}
+const edCur=()=>JSON.stringify({p:ED.parts,hp:ED.hp,mat:ED.mat,sel:ED.sel,slot:ED.slot});
+function edRestore(js){const o=JSON.parse(js);ED.parts=o.p;ED.hp=o.hp;ED.mat=o.mat;ED.sel=edBy(o.sel)?o.sel:ED.parts[0].id;ED.slot=o.slot;ED.fc=null;edRebuild()}
+function edUndo(){if(!ED.undo||!ED.undo.length)return;(ED.redo=ED.redo||[]).push(edCur());edRestore(ED.undo.pop())}
+function edRedo(){if(!ED.redo||!ED.redo.length)return;ED.undo.push(edCur());edRestore(ED.redo.pop())}
+function edRot(){edSnap();for(const p of ED.parts){[p.q,p.r]=rotHex(p.q,p.r,1);if(typeof p.face==='number')p.face=(p.face+1)%6}ED.fc=null;edRebuild()}
+function edMir(){edSnap();for(const p of ED.parts){const q=p.q+p.r;p.r=-p.r;p.q=q;if(typeof p.face==='number')p.face=(6-p.face)%6}ED.fc=null;edRebuild()}
+const locoParts=()=>ED.parts.filter(p=>p.k==='loco');
+const bulkMode=t=>CAT[t].k==='loco'&&locoParts().length>0&&ED.slot!=='T'&&ED.slot!=='B';
+function bulkPrice(t){let s=0;for(const p of locoParts()){const h=edBy(p.host),k=1-.5*(h?edLoss(h):0);s+=Math.round(CAT[t].c*k)-Math.round(CAT[p.t].c*k)}return s}
+function bulkWhy(t){const L=locoParts(),cur=L[0].t;if(cur===t)return'이미 장착된 기동장치입니다';if(!!CAT[cur].up!==!!CAT[t].up)return'배치가 달라 일괄 교체할 수 없습니다 (모두 떼기 후 장착)';
+ if(ED.dock){if(!RUN.bp.includes(t))return'청사진이 없습니다';const pr=bulkPrice(t);if(pr>ED.mat)return`재료 부족 (필요 ${pr}, 보유 ${ED.mat})`}
+ if(ED.start){const nc=costOf({parts:ED.parts})+L.length*(CAT[t].c-CAT[cur].c);if(nc>START_CAP)return`시작 자금 초과 (${nc}/${START_CAP})`}return''}
+function edBulk(t){const w=bulkWhy(t);if(w){toast(w);return}edSnap();if(ED.dock)ED.mat-=bulkPrice(t);for(const p of locoParts())p.t=t;edRebuild();toast('기동장치 일괄 교체',800)}
+function edStripLoco(){const L=locoParts();if(!L.length)return;edSnap();if(ED.dock)ED.mat+=dockRefund(new Set(L.map(p=>p.id)));ED.parts=ED.parts.filter(p=>p.k!=='loco');edRebuild();toast('기동장치를 모두 뗐습니다',800)}
+const sgrp=x=>x==='pd'?'dev':CAT[x].k==='wpn'?'wpn':CAT[x].k==='dev'&&!['engine','thruster','gyro'].includes(x)?'dev':null;
+function startIssues(parts){const o=[];if(parts.some(p=>p.t==='heavy'))o.push('중장 몸통');const w=new Set(parts.filter(p=>sgrp(p.t)==='wpn').map(p=>p.t)),d=new Set(parts.filter(p=>sgrp(p.t)==='dev').map(p=>p.t));
+ if(w.size>1)o.push('무기 '+w.size+'종');if(d.size>1)o.push('엔진 외 장치 '+d.size+'종');const c=costOf({parts});if(c>START_CAP)o.push('재료 '+c+'/'+START_CAP);return o}
+function startWhy(t,b,f){if(t==='heavy')return'시작 기체는 중장 몸통을 쓸 수 없습니다';const o=f==='C'?null:slotOcc(b,f),rest=ED.parts.filter(p=>p!==o&&!(f==='C'&&p===b)),g=sgrp(t);
+ if(g){const ex=[...new Set(rest.filter(p=>sgrp(p.t)===g).map(p=>p.t))].filter(x=>x!==t);if(ex.length)return g==='wpn'?`시작 기체는 무기 한 종류만 (지금 ${CAT[ex[0]].n})`:`시작 기체는 엔진 외 장치 한 종류만 (지금 ${CAT[ex[0]].n})`}
+ const nc=costOf({parts:ED.parts})-(o?CAT[o.t].c:0)-(f==='C'?CAT[b.t].c:0)+CAT[t].c;return nc>START_CAP?`시작 자금 초과 (${nc}/${START_CAP})`:''}
+function openStartEditor(d){const idm=new Map();for(const q of d.parts)idm.set(q.id,PID++);
+ ED={start:true,parts:d.parts.map(q=>({...q,id:idm.get(q.id),host:q.host?idm.get(q.host)||0:0})),pal:d.pal,name:d.name,sel:idm.get(d.parts[0].id),slot:'C',tab:'body',item:null,ang:.7,tilt:.72,zoom:1,fs:true,fc:null,mode:'design',rp:'stat'};
+ phase='editor';$('#md').classList.remove('on');$('#mm').classList.remove('on');$('#ed').classList.add('on');$('#edtt').textContent='출항 준비';$('#edo').textContent='출항';$('#edsl').innerHTML=ic('disk','설계 슬롯');$('#ed').classList.remove('test');syncTop();edRebuild()}
+function edMakeCore(){const n=edBy(ED.sel);if(!n||n===ED.parts[0]||n.k!=='body')return;edSnap();
  const chain=[];let c=n;while(c&&c.host){const p=edBy(c.host);if(!p)break;chain.push([c,p,c.face]);c=p}
  for(const[c,p,f]of chain){p.host=c.id;p.face=typeof f==='number'?(f+3)%6:f==='T'?'B':'T'}
  n.host=0;n.face=null;ED.parts.splice(ED.parts.indexOf(n),1);ED.parts.unshift(n);
@@ -1551,8 +1591,8 @@ const PRESETS=[
 function startDesign(){return PRESETS[0]()}
 let START_LIST=[];
 function pickStart(){START_LIST=[...PRESETS.map(f=>({d:f(),src:'기본 설계'})),...slotsGet().filter(Boolean).map(d=>({d:{...d,team:0},src:'저장한 설계'}))];
- modal(`<h3>출항 기체 선택</h3><p>시작 자금 ${ic('cost')} ${START_CAP}. 기체 재료값을 빼고 남은 만큼을 재료로 가지고 출발합니다. 기체에 쓰인 부품의 청사진은 처음부터 가집니다.</p><div class="slots">${START_LIST.map((x,i)=>{const c=costOf({parts:x.d.parts}),st=stats({parts:x.d.parts}),ok=c<=START_CAP;
-  return`<div class="slr${ok?'':' off'}"><img src="${partSprite(x.d.parts[0].t,x.d.pal)}" alt=""><div class="si"><b>${esc(x.d.name)}</b><small>${x.src} · ${ic('cost','재료')}${c}&nbsp;${ic('mass','질량')}${st.mass}/${st.cap}${ok?' · 남는 재료 '+(START_CAP-c):''}</small></div><button class="pri" data-start="${i}"${ok?'':' disabled'}>${ok?'출항':'재료 초과'}</button></div>`}).join('')}</div>`)}
+ modal(`<h3>출항 기체 선택</h3><p>시작 자금 ${ic('cost')} ${START_CAP}. 고른 설계는 출항 전에 고칠 수 있고, 기체 재료값을 빼고 남은 만큼을 재료로 가지고 떠납니다. 기체에 쓰인 부품의 청사진은 처음부터 가집니다.</p><p>시작 기체 조건: 중장 몸통 불가 · 무기 한 종류 · 엔진 외 장치 한 종류 (요격포는 장치)</p><div class="slots">${START_LIST.map((x,i)=>{const c=costOf({parts:x.d.parts}),st=stats({parts:x.d.parts}),iss=startIssues(x.d.parts),ok=!iss.length;
+  return`<div class="slr${ok?'':' off'}"><img src="${partSprite(x.d.parts[0].t,x.d.pal)}" alt=""><div class="si"><b>${esc(x.d.name)}</b><small>${x.src} · ${ic('cost','재료')}${c}&nbsp;${ic('mass','질량')}${st.mass}/${st.cap}${ok?' · 남는 재료 '+(START_CAP-c):''}</small>${ok?'':`<small class="bad">수정 필요: ${iss.join(', ')}</small>`}</div><button class="pri" data-start="${i}">선택</button></div>`}).join('')}</div>`)}
 function saveRun(){if(!RUN)return;if(WD&&WD.fa&&WD.seed===RUN.seed)RUN.fog=WD.fa.join('');try{localStorage.setItem(RKEY,JSON.stringify(RUN))}catch(e){}}
 function loadRun(){try{const r=JSON.parse(localStorage.getItem(RKEY)||'null');return r&&r.v===1&&!r.dead?r:null}catch(e){return null}}
 function dropRun(){try{localStorage.removeItem(RKEY)}catch(e){}}
@@ -1560,6 +1600,7 @@ function newRun(d){d=d||startDesign();const idm=new Map();for(const q of d.parts
  RUN={v:1,seed:(Math.random()*1e9)|0,day:0,x:0,y:0,at:0,tgt:null,head:-Math.PI/2,mat:Math.max(0,START_CAP-ds.cost),bp:[...new Set([...START_BP,...ds.parts.map(q=>q.t)])],frag:{},design:ds,hp:{},visited:[0],cleared:[],pending:null,fog:null};WD=null;saveRun();openWorld()}
 function resumeRun(r){RUN=r;for(const p of RUN.design.parts)PID=Math.max(PID,p.id+1);openWorld()}
 const vR=()=>Math.max(0,RUN.day-WD.T0)*WD.VV;
+const tgtPos=t=>typeof t==='number'?WD.nodes[t]:t;
 const FOG_C=50,FOG_H=WR*1.2,FOG_N=Math.ceil(2*FOG_H/FOG_C),VIS=450;
 function fogInit(){if(!RUN.fog||RUN.fog.length!==FOG_N*FOG_N)RUN.fog='0'.repeat(FOG_N*FOG_N);WD.fa=Uint8Array.from(RUN.fog,c=>c==='1'?1:0);WD.fogDirty=true;WD.rv=null;reveal()}
 function reveal(){if(WD.rv&&Math.hypot(RUN.x-WD.rv[0],RUN.y-WD.rv[1])<15)return;WD.rv=[RUN.x,RUN.y];const r=Math.ceil(VIS/FOG_C)+1,ci=Math.floor((RUN.x+FOG_H)/FOG_C),cj=Math.floor((RUN.y+FOG_H)/FOG_C);
@@ -1594,9 +1635,9 @@ function wEvent(inV){const d=Math.hypot(RUN.x,RUN.y),r=rnd();
  else modal('<h3>조용한 항로</h3><p>희미한 구조 신호를 따라갔지만 아무것도 없었습니다.</p>');
  saveRun();renderWP()}
 function updateWorld(dt){if(!RUN||!WD)return;
- if(RUN.tgt!=null&&!WC.paused&&!$('#md').classList.contains('on')){const n=WD.nodes[RUN.tgt],v=runSpeed(),dx=n.x-RUN.x,dy=n.y-RUN.y,d=Math.hypot(dx,dy),m=Math.min(d,v*dt*DAYS_PS*WC.spd);
+ if(RUN.tgt!=null&&!WC.paused&&!$('#md').classList.contains('on')){const n=tgtPos(RUN.tgt),v=runSpeed(),dx=n.x-RUN.x,dy=n.y-RUN.y,d=Math.hypot(dx,dy),m=Math.min(d,v*dt*DAYS_PS*WC.spd);
   if(d>1e-6){RUN.x+=dx/d*m;RUN.y+=dy/d*m;RUN.head=Math.atan2(dy,dx)}RUN.day+=m/v;
-  if(m>=d-1e-6){RUN.x=n.x;RUN.y=n.y;RUN.at=n.id;RUN.tgt=null;if(!RUN.visited.includes(n.id))RUN.visited.push(n.id);WC.sel=n.id;saveRun();renderWP();toast(n.name+' 도착',900)}
+  if(m>=d-1e-6){RUN.x=n.x;RUN.y=n.y;if(n.id!=null){RUN.at=n.id;if(!RUN.visited.includes(n.id))RUN.visited.push(n.id);WC.sel=n.id;toast(n.name+' 도착',900)}else{RUN.at=null;toast('지정 지점 도착',900)}RUN.tgt=null;saveRun();renderWP()}
   else{const inV=Math.hypot(RUN.x,RUN.y)<vR(),L=EV_L0*Math.sqrt(v/VSTD)*(inV?.5:1);if(rnd()<m/L)wEvent(inV)}}
  reveal();
  if(WC.follow){const k=Math.min(1,dt*4);WC.x+=(RUN.x-WC.x)*k;WC.y+=(RUN.y-WC.y)*k}
@@ -1621,27 +1662,30 @@ function drawWorld(){const g=ctx;g.setTransform(DPR,0,0,DPR,0,0);g.fillStyle='#0
   if(n.id===WC.sel){g.strokeStyle='#ffd23f';g.lineWidth=2;g.beginPath();g.arc(x,y,(n.k==='pl'?Math.max(6,22*WC.s):Math.max(3,7*WC.s))+6+Math.sin(now/250)*1.5,0,7);g.stroke();g.lineWidth=1}}
  drawFog();g.font='700 12px "Galmuri11","Noto Sans KR"';g.textAlign='center';
  const[px,py]=wS(RUN.x,RUN.y);
- if(RUN.tgt!=null){const[c,d]=wS(WD.nodes[RUN.tgt].x,WD.nodes[RUN.tgt].y);g.strokeStyle='rgba(56,200,255,.7)';g.setLineDash([6,6]);g.lineDashOffset=-now/60;g.beginPath();g.moveTo(px,py);g.lineTo(c,d);g.stroke();g.setLineDash([])}
+ for(const P of[WC.sel,RUN.tgt])if(P&&typeof P==='object'){const[a,b2]=wS(P.x,P.y),r=7;g.strokeStyle='#ffd23f';g.lineWidth=2;g.beginPath();g.moveTo(a-r,b2-r);g.lineTo(a+r,b2+r);g.moveTo(a+r,b2-r);g.lineTo(a-r,b2+r);g.stroke();g.beginPath();g.arc(a,b2,r+4+Math.sin(now/250)*1.5,0,7);g.stroke();g.lineWidth=1}
+ if(RUN.tgt!=null){const tp=tgtPos(RUN.tgt),[c,d]=wS(tp.x,tp.y);g.strokeStyle='rgba(56,200,255,.7)';g.setLineDash([6,6]);g.lineDashOffset=-now/60;g.beginPath();g.moveTo(px,py);g.lineTo(c,d);g.stroke();g.setLineDash([])}
  const h=RUN.head??-Math.PI/2;g.save();g.translate(px,py);g.rotate(h);g.fillStyle='#38c8ff';g.strokeStyle='#e8fbff';g.lineWidth=1.5;g.beginPath();g.moveTo(10,0);g.lineTo(-7,6);g.lineTo(-4,0);g.lineTo(-7,-6);g.closePath();g.fill();g.stroke();
  if(RUN.tgt!=null){g.fillStyle=`rgba(127,243,255,${.5+.4*Math.sin(now/90)})`;g.fillRect(-11,-1.5,5,3)}g.restore()}
 function renderWP(){if(phase!=='world'||!RUN)return;const v=runSpeed(),bodies=RUN.design.parts.filter(p=>p.k==='body'),core=bodies[0],tot=bodies.reduce((a,b)=>a+bHP(b),0),mx=bodies.reduce((a,b)=>a+CAT[b.t].hp,0),rc=Math.ceil(repairCost()),fr=Object.entries(RUN.frag);
  let h=`<div class="wr1"><span data-tip="재료">${ic('cost')}<b>${RUN.mat}</b></span><span data-tip="보유 청사진: ${RUN.bp.map(t=>CAT[t].n).join(', ')}">${ic('bp')}<b>${RUN.bp.length}</b></span><span data-tip="청사진 조각: ${fr.map(([t,n])=>CAT[t].n+' '+n+'/'+FRAG_NEED).join(', ')||'없음'}">${ic('bp')}<b>조각 ${fr.reduce((a,[,n])=>a+n,0)}</b></span><span data-tip="순항 속도 (표준 ${VSTD}/일)">${ic('jump')}<b>${v.toFixed(0)}/일</b></span></div>
 <div class="g3"><div><small>코어<em>${bHP(core)}/${CAT[core.t].hp}</em></small><i class="br c"><u style="width:${bHP(core)/CAT[core.t].hp*100}%"></u></i></div><div><small>몸통<em>${tot}/${mx}</em></small><i class="br"><u style="width:${tot/mx*100}%"></u></i></div><div><small>${esc(RUN.design.name)}</small></div></div>
 <div class="wr2"><button data-w="ship">기체</button><button data-w="repair"${rc&&RUN.mat?'':' disabled'}>${ic('regen')}수리 ${rc}</button></div>`;
- const n=WC.sel!=null?WD.nodes[WC.sel]:null;
- if(n){const here=RUN.at===n.id&&RUN.tgt==null,d=Math.hypot(n.x-RUN.x,n.y-RUN.y),cl=RUN.cleared.includes(n.id);
+ const sp=WC.sel&&typeof WC.sel==='object'?WC.sel:null,n=!sp&&WC.sel!=null?WD.nodes[WC.sel]:null;
+ if(sp){const d=Math.hypot(sp.x-RUN.x,sp.y-RUN.y),going=RUN.tgt&&typeof RUN.tgt==='object'&&RUN.tgt.x===sp.x&&RUN.tgt.y===sp.y;
+  h+=`<div class="wn"><div class="wnh"><b>지정 지점</b><small>${seen(sp.x,sp.y)?'탐사한 구역':'미탐사 구역'}</small></div><div class="wr2"><span class="d">거리 ${Math.round(d)} · 약 ${(d/v).toFixed(1)}일</span><button class="pri" data-w="go"${going?' disabled':''}>${going?'이동 중':'이동'}</button></div></div>`}
+ else if(n){const here=RUN.at===n.id&&RUN.tgt==null,d=Math.hypot(n.x-RUN.x,n.y-RUN.y),cl=RUN.cleared.includes(n.id);
   h+=`<div class="wn"><div class="wnh"><b>${n.name}</b><small>${n.k==='pl'?'행성':'우주정거장'}${here?' · 현재 위치':RUN.visited.includes(n.id)?' · 방문함':''}${cl?' · 토벌 완료':''}</small></div>`;
   if(here){if(n.k==='st')h+=`<div class="wr2"><button data-w="shop">${ic('bp')}청사진 상점</button><button data-w="dock">${ic('armor')}정비소</button></div>`;
    else h+=cl?'<p class="d">이 행성의 수호 기체는 토벌했습니다.</p>':'<div class="wr2"><button class="hot" data-w="boss">지상 강하 · 수호 기체와 전투</button></div>'}
   else h+=`<div class="wr2"><span class="d">거리 ${Math.round(d)} · 약 ${(d/v).toFixed(1)}일</span><button class="pri" data-w="go"${RUN.tgt===n.id?' disabled':''}>${RUN.tgt===n.id?'이동 중':'이동'}</button></div>`;
-  h+='</div>'}else h+='<p class="d">노드를 탭해 목적지를 고르세요.</p>';
+  h+='</div>'}else h+='<p class="d">노드나 빈 공간을 탭해 목적지를 고르세요.</p>';
  $('#wp').innerHTML=h}
 function openShop(){const n=WD.nodes[RUN.at],R=mkRng(RUN.seed^(n.id*7919+13)),pool=Object.keys(CAT),stock=[];
  for(let i=0;i<20&&stock.length<4;i++){const t=pool[Math.floor(R()*pool.length)];if(!stock.includes(t))stock.push(t)}
  modal(`<h3>${n.name} · 청사진 상점</h3><p>${ic('cost')} 보유 재료 ${RUN.mat}</p><div class="slots">${stock.map(t=>{const own=RUN.bp.includes(t),fg=RUN.frag[t]||0,p=bpPrice(t);
   return`<div class="slr"><img src="${partSprite(t,RUN.design.pal)}" alt=""><div class="si"><b>${CAT[t].n}</b><small>${own?'보유 중':`${ic('cost')}${p}${fg?` · 조각 ${fg}/${FRAG_NEED} 할인`:''}`}</small></div>${own?'':`<button class="pri" data-buy="${t}"${RUN.mat<p?' disabled':''}>구매</button>`}</div>`}).join('')}</div><p class="d">청사진을 가지면 정비소에서 그 부품을 만들어 달 수 있습니다. 가진 조각 비율만큼 값이 깎입니다.</p>`)}
 $('#wp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!RUN)return;const w=b.dataset.w;
- if(w==='go'&&WC.sel!=null){RUN.tgt=WC.sel;RUN.at=null;saveRun();renderWP()}
+ if(w==='go'&&WC.sel!=null){RUN.tgt=typeof WC.sel==='object'?{x:WC.sel.x,y:WC.sel.y}:WC.sel;RUN.at=null;saveRun();renderWP()}
  else if(w==='ship'){const rb=instantiate(RUN.design);for(const p of rb.parts)if(p.k==='body')p.hp=bHP(p);modal(infoHtml(rb))}
  else if(w==='repair')doRepair();else if(w==='shop')openShop();else if(w==='dock')openDock();
  else if(w==='boss'){const d=Math.hypot(RUN.x,RUN.y),bd=design(1,Math.round(70+50*d/WR));bd.name='GD-'+ri(10,99)+' 수호 기체';runBattle([bd],false,true)}});
@@ -1658,7 +1702,7 @@ cv.addEventListener('pointermove',e=>{if(phase!=='world'||!wptr.has(e.pointerId)
  if(wg.pinch&&wptr.size===2){const[a,b]=[...wptr.values()];WC.s=clamp(wg.s*Math.hypot(b.x-a.x,b.y-a.y)/wg.pinch,.12,1.8);return}
  if(!wg.m&&Math.hypot(e.clientX-wg.sx,e.clientY-wg.sy)>8)wg.m=true;if(wg.m&&!wg.pinch){WC.x-=(e.clientX-wg.x)/WC.s;WC.y-=(e.clientY-wg.y)/WC.s;if(WC.follow){WC.follow=false;$('#wfo').classList.remove('on')}}wg.x=e.clientX;wg.y=e.clientY});
 function wUp(e){if(phase!=='world'||!wptr.has(e.pointerId))return;wptr.delete(e.pointerId);
- if(wg&&!wg.m&&!wptr.size){let best=null,bd=22;for(const n of WD.nodes){if(!seen(n.x,n.y))continue;const[x,y]=wS(n.x,n.y),d=Math.hypot(x-e.clientX,y-e.clientY)-(n.k==='pl'?Math.max(6,22*WC.s):0);if(d<bd){bd=d;best=n}}if(best){WC.sel=best.id;renderWP()}}
+ if(wg&&!wg.m&&!wptr.size){let best=null,bd=22;for(const n of WD.nodes){if(!seen(n.x,n.y))continue;const[x,y]=wS(n.x,n.y),d=Math.hypot(x-e.clientX,y-e.clientY)-(n.k==='pl'?Math.max(6,22*WC.s):0);if(d<bd){bd=d;best=n}}WC.sel=best?best.id:{x:WC.x+(e.clientX-W/2)/WC.s,y:WC.y+(e.clientY-wCY())/WC.s};renderWP()}
  if(!wptr.size)wg=null;else if(wg&&wg.pinch){const[a]=[...wptr.values()];wg={x:a.x,y:a.y,sx:-99,sy:-99,m:true}}}
 cv.addEventListener('pointerup',wUp);cv.addEventListener('pointercancel',wUp);
 cv.addEventListener('wheel',e=>{if(phase!=='world')return;e.preventDefault();WC.s=clamp(WC.s*Math.exp(-e.deltaY*.0015),.12,1.8)},{passive:false});
