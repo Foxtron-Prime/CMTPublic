@@ -835,6 +835,7 @@ function destroyBody(e,b){
  refresh(e);occupy(e,nowCells(e));e.path=null;e.shield=Math.min(e.shield,e.st.sp);
  if(e===player&&selTur&&!e.parts.some(p=>p.id===selTur))selTur=null}
 function makeDebris(e,parts,b){
+ if(e.team===0)for(const q of parts)if(q.k==='body'){q.val=CAT[q.t].c+parts.reduce((a,x)=>a+(x.k!=='body'&&x.host===q.id?CAT[x.t].c:0),0);(B.lost=B.lost||[]).push(q)}
  const d={deb:true,id:RID++,team:e.team,name:e.name,parts,x:e.x,y:e.y,ang:e.ang,z:entZ(e),st:{L0:e.st.L0},
   pal:{metal:sh(e.pal.metal,.55),lite:sh(e.pal.lite,.55),dark:sh(e.pal.dark,.6),deep:0x1c1d1f,rub:0x232120,acc:sh(e.pal.acc&0xffffff,.42),glow:0x4a3424}};
  for(const p of parts)if(p.k==='wpn')p.tgt=null;
@@ -843,7 +844,7 @@ function makeDebris(e,parts,b){
  let vx=c[0]-oc[0],vy=c[1]-oc[1],l=Math.hypot(vx,vy);if(l<1){const a=rnd()*6.283;vx=Math.cos(a);vy=Math.sin(a);l=1}
  const v=B.space?(e.parts.length?16:6):(e.parts.length?12:2);
  d.C=c;d.lc=lc;d.vx=vx/l*v;d.vy=vy/l*v;d.va=(rnd()-.5)*(B.space?.9:.5);B.debris.push(d);B.hl=null}
-function killDebrisBody(d,b){B.hl=null;const w=bodyW(d,b);boom(w[0],w[1],w[2],0x6d6a66,14,9);
+function killDebrisBody(d,b){B.hl=null;b.gone=true;const w=bodyW(d,b);boom(w[0],w[1],w[2],0x6d6a66,14,9);
  d.parts=d.parts.filter(p=>p!==b&&p.host!==b.id);
  if(!d.parts.some(p=>p.k==='body')){B.debris.splice(B.debris.indexOf(d),1);return}
  d.mdl=bake(buildVM(d));buildExtras(d)}
@@ -1178,11 +1179,17 @@ function infoHtml(rb){const st=rb.st,bodies=rb.parts.filter(p=>p.k==='body'),ws=
  '<h4>장치·기동</h4><ul>'+rb.parts.filter(p=>p.k==='dev'||p.k==='loco').map(p=>`<li>${CAT[p.t].n} · ${where(p)}</li>`).join('')+'</ul>'}
 function showResult(){const k=B.over,foes=B.robots.filter(o=>o.team===1);
  const t={win:'승리',lose:'패배',escape:'거리 이탈 성공',jump:'도약 이탈 성공'}[k],col=k==='lose'?'var(--e)':k==='win'?'var(--p)':'#c58bff';
- const mine=B.debris.filter(d=>d.team===0).flatMap(d=>d.parts.filter(p=>p.k==='body')),theirs=B.debris.filter(d=>d.team===1).flatMap(d=>d.parts.filter(p=>p.k==='body'));
- const rec=b=>Math.max(0,Math.round(b.dhp-b.max));
+ const theirs=B.debris.filter(d=>d.team===1).flatMap(d=>d.parts.filter(p=>p.k==='body'));
+ const rec=b=>Math.max(0,Math.round(b.dhp-b.max)),back=b=>b.gone?1:Math.max(1,Math.round(b.dhp-b.max));
+ const valOf=(b,ps)=>CAT[b.t].c+ps.reduce((a,x)=>a+(x.k!=='body'&&x.host===b.id?CAT[x.t].c:0),0);
+ // repair: total value x 1/2 x loss ratio
+ const rows=[];if(k!=='lose'){for(const b of player.parts)if(b.k==='body')rows.push({b,hp:Math.max(0,b.hp),v:valOf(b,player.parts),ret:false});for(const b of B.lost||[])rows.push({b,hp:back(b),v:b.val,ret:true})}
+ const cost=r=>r.v*.5*(1-r.hp/r.b.max),tot=rows.reduce((a,r)=>a+cost(r),0);
  let h=`<h3 style="color:${col}">${t}</h3><p>전투 시간 ${fmtT(B.t)} · 격파 ${foes.filter(f=>f.dead).length} · 적 이탈 ${foes.filter(f=>f.fled).length}</p>`;
- if(k!=='lose'&&player.parts.length)h+=`<h4>내 기체</h4><p>몸통 체력 ${bodyHP(player)}/${player.hpMax0} · 남은 무장 ${weapons().length}</p>`;
- h+='<h4>내 잔해 회수</h4>'+(k==='escape'||k==='jump'?'<p>전장을 떠났으므로 잔해는 회수하지 못합니다.</p>':mine.length?'<ul>'+mine.map(b=>{const r=rec(b);return`<li><b>${CAT[b.t].n}</b> · 잔해 체력 ${Math.max(0,Math.round(b.dhp))} → ${r>0?`그대로 회수 ${r}/${b.max}`:'손상, 수리 후 회수'}</li>`}).join('')+'</ul>':'<p>잃은 몸통이 없습니다.</p>');
+ if(k==='lose')h+='<p>코어가 파괴되었습니다.</p>';
+ else{h+=`<h4>전투 후 몸통 상태</h4><p>떨어져 나간 몸통은 모두 기체로 돌아옵니다. 파괴된 몸통은 체력 1, 분리만 된 몸통은 분리될 때의 체력(잔해가 맞은 만큼 줄어듦)으로 돌아옵니다.</p><ul>`+
+  rows.map(r=>`<li><b>${CAT[r.b.t].n}</b>${r.b.id===player.root?' (코어)':''} · 체력 ${r.hp}/${r.b.max}${r.ret?' · 회수':''} · 총가치 ${r.v} · 수리 ${Math.ceil(cost(r))}</li>`).join('')+
+  `</ul><p>${ic('cost','재료')} 전부 수리하는 데 재료 <b>${Math.ceil(tot)}</b> (총가치 × ½ × 손실률)</p>`}
  if(k==='win')h+='<h4>적 잔해</h4>'+(theirs.length?`<p>몸통 ${theirs.length}개 · 무사한 부분 합 ${theirs.reduce((s,b)=>s+rec(b),0)} · 부품 ${B.debris.filter(d=>d.team===1).reduce((s,d)=>s+d.parts.filter(p=>p.k!=='body').length,0)}개</p>`:'<p>남은 잔해가 없습니다.</p>');
  modal(h,'<button class="pri" data-m="again">같은 편성으로 다시</button><button data-m="hangar">격납고</button>')}
 function rulesHtml(){return`<h3>전투 규칙 (프로토타입)</h3><p>정하신 규칙을 기준으로 만들었고, 비어 있던 부분은 임시값으로 채웠습니다. <b>임시</b> 표시가 다시 정하실 부분입니다.</p>
@@ -1200,7 +1207,7 @@ function rulesHtml(){return`<h3>전투 규칙 (프로토타입)</h3><p>정하신
 <li>탄은 날아가는 길에서 처음 닿는 몸통에 맞습니다. 그래서 앞쪽 몸통이 뒤쪽 몸통을 가려 대신 맞습니다. 위아래로 쌓인 몸통은 탄 높이에 가까운 쪽이 맞습니다.</li></ul>
 <h4>피해</h4><ul><li>공격은 항상 몸통을 때립니다. 장갑(중장 몸통 3, 장갑판 1장당 3)은 그 몸통에 맞는 피해에서 빼며, 최소 1은 들어갑니다 <b>(임시)</b>.</li>
 <li>방어막은 기체 전체의 공용 체력으로 먼저 깎이고, 마지막 피격 2.5초 뒤부터 발생기 1개당 초당 6씩 찹니다 <b>(임시)</b>.</li>
-<li>몸통이 파괴되면 체력 100%의 잔해가 되어 떨어져 나가고, 그 때문에 코어와 끊긴 부분은 각 몸통이 (현재 체력 + 최대 체력)의 잔해가 됩니다. 잔해는 탄을 막고, 맞으면 잔해 체력이 깎입니다. 전투 후 (잔해 체력 − 최대 체력)만큼 그대로 회수, 나머지는 수리 후 회수.</li>
+<li>몸통이 파괴되면 체력 100%의 잔해가 되어 떨어져 나가고, 그 때문에 코어와 끊긴 부분은 각 몸통이 (현재 체력 + 최대 체력)의 잔해가 됩니다. 잔해는 탄을 막고, 맞으면 잔해 체력이 깎입니다. 전투가 끝나면 떨어져 나간 몸통은 모두 돌아옵니다: 체력 = 잔해 체력 − 최대 체력 (최소 1, 잔해가 사라졌어도 1). 수리 비용 = 총가치(몸통 + 붙은 부품의 재료값) × ½ × 손실률.</li>
 <li>코어 몸통이 파괴되면 기체 파괴입니다.</li></ul>
 <h4>이탈</h4><ul><li>거리 유지: 모든 적과 ${BATTLE.R}칸 이상 떨어진 상태가 ${BATTLE.K}초 이어지면 '이탈' 가능 <b>(n=${BATTLE.R}, k=${BATTLE.K} 임시)</b>. 화면의 녹색 점선이 그 거리입니다.</li>
 <li>발진: 도약 충전 시간 = 12 × 질량 ÷ 엔진 출력 (20~240초) <b>(임시)</b>.</li>
@@ -1264,7 +1271,7 @@ function edRemove(){const b=edBy(ED.sel),x=ED.slot==='C'?b:slotOcc(b,ED.slot);if
  const S=new Set([x.id]);let g=true;while(g){g=false;for(const y of ED.parts)if(!S.has(y.id)&&S.has(y.host)){S.add(y.id);g=true}}
  ED.parts=ED.parts.filter(y=>!S.has(y.id));if(S.has(ED.sel)){ED.sel=x.host&&edBy(x.host)?x.host:ED.parts[0].id;ED.slot='C'}edRebuild()}
 function renderEd(){const rb=ED.rb,st=rb.st,cost=costOf({parts:ED.parts}),b=edBy(ED.sel),pal=ED.pal;
- {const lim=ED.free?0:60;$('#edc').innerHTML=`<span class="${lim&&cost>lim?'bad':''}" data-tip="재료${lim?' (예산 '+lim+')':' (자유 설계: 제한 없음)'}">${ic('cost')}<b>${cost}${lim?'/'+lim:''}</b></span><span data-tip="질량">${ic('mass')}<b>${st.mass}</b></span><span class="${st.cap<st.mass?'bad':''}" data-tip="하중 (질량 이상이어야 제 속도)">${ic('cap')}<b>${st.cap}</b></span><em>${esc(ED.name)}</em>`}
+ {const lim=ED.free?0:60;$('#edc').innerHTML=`<span class="${lim&&cost>lim?'bad':''}" data-tip="재료${lim?' (예산 '+lim+')':' (자유 설계: 제한 없음)'}">${ic('cost')}<b>${cost}${lim?'/'+lim:''}</b></span><span class="${st.cap<st.mass?'bad':''}" data-tip="질량 / 하중 (하중이 질량 이상이어야 지상에서 제 속도)">${ic('mass')}<b>${st.mass}/${st.cap}</b>${ic('cap')}</span><em>${esc(ED.name)}</em>`}
  const ws=ED.parts.filter(p=>p.k==='wpn'),warn=[],bodies=ED.parts.filter(p=>p.k==='body');
  if(!ws.length)warn.push('무장이 없습니다');if(!st.lt)warn.push('기동장치가 없어 지상에서 움직이지 못합니다');if(!st.th)warn.push('스러스터가 없어 우주에서 움직이지 못합니다');if(!st.ep)warn.push('도약 엔진이 없어 발진 이탈을 못 합니다');
  if(st.lt&&st.cap<st.mass)warn.push(`하중 부족 ${st.cap}/${st.mass} — 지상 속도가 ${Math.round(st.f*100)}%로 떨어집니다`);
