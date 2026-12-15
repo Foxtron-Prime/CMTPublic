@@ -44,7 +44,7 @@ canvas{image-rendering:pixelated}
 <button class="bt red" id="toSetup">전투 편성</button>
 <button class="bt" data-enc>백과사전</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.17 초안</span>
+<span class="ver">v0.18 초안</span>
 </section>
 
 <style>
@@ -216,8 +216,8 @@ const CG={melee:'swing',throw:'throw',gun:'shoot'};
 const TYPE={pro:{n:'능숙',st:[16,27],hp:[10,14]},raw:{n:'서투름',st:[0,6],hp:[8,11]}};
 /* 스포트라이트: 스타일리시한 행동마다 퍼포먼스 점수가 차오르고, 가장 높은 인물을 확대하며 시간을 늦춘다 */
 const PF={mparry:{n:'근접 공격 쳐내기',v:4},pparry:{n:'발사체 쳐내기',v:3},mguard:{n:'근접 공격 쳐내주기',v:6},pguard:{n:'발사체 쳐내주기',v:5},leap:{n:'도약해서 휘두르기',v:3},blink:{n:'점멸',v:2},kill:{n:'적 쓰러뜨리기',v:3}};
-const SP_BASE=5,SP_HOLD=1,THR_DECAY=.04,SP_ZOOM=2.6,SP_SLOW=.3,PF_DECAY=1.2;
-let spot=null,spotLeft=0,thr=SP_BASE,cam={x:W/2,y:H/2,z:1,ts:1},fxOn=true;
+const SP_BASE=5,SP_HOLD=1,THR_DECAY=.04,SP_ZOOM=2.6,SP_SLOW=.5,PF_DECAY=1.2;
+let spot=null,spotStart=0,spotEnd=0,thr=SP_BASE,cam={x:W/2,y:H/2,z:1,ts:1},fxOn=true;
 const PUSH=75,GPUSH=55,BLINK_D=26,FOCUS=3,PC_RATE=.2,HIT_STUN=.25,KNIFE_SPREAD=.08,DEF_SPREAD=.2,PPUSH=45;
 /* ---------- 무기 ---------- */
 const WP={
@@ -369,7 +369,7 @@ const floor=document.createElement('canvas');floor.width=W;floor.height=H;
 }
 let ground=document.createElement('canvas');ground.width=W;ground.height=H;const gg=ground.getContext('2d');
 /* ---------- 시뮬레이션 ---------- */
-let units=[],projs=[],parts=[],ghosts=[],T=0,uid=0,stats={parry:0,redir:0,ff:0,guard:0,blink:0},ended=0,endT=0,sel=null,logs=[],mode='corner',speed=1,paused=false,demo=false,logDirty=0;
+let units=[],projs=[],parts=[],ghosts=[],T=0,uid=0,stats={parry:0,redir:0,ff:0,guard:0,blink:0},ended=0,endT=0,sel=null,logs=[],mode='corner',speed=1,paused=false,demo=false,logDirty=0,decQ=[],logQ=[];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const alive=u=>u.st!=='down';
 function genStats(cls,pro){const S={},r=TYPE[pro?'pro':'raw'].st;for(const s of ST){let v=ri(r[0],r[1]);if(s.g===CG[cls])v+=FOCUS;S[s.k]=clamp(v,0,STMAX)}if(!pro)S.jmy=0;return S}
@@ -382,7 +382,7 @@ function makeUnit(f,cls,pro,x,y){
   ph2:rnd(0,7),kills:0,parries:0,name:pick(SUR)+pick(GIV),sheet:makeSheet(lk,w),lk};
 }
 function spawn(isDemo){
- demo=!!isDemo;units=[];projs=[];parts=[];ghosts=[];T=0;ended=0;endT=0;sel=null;logs=[];uid=0;stats={parry:0,redir:0,ff:0,guard:0,blink:0};spot=null;spotLeft=0;thr=SP_BASE;cam={x:W/2,y:H/2,z:1,ts:1};
+ demo=!!isDemo;units=[];projs=[];parts=[];ghosts=[];T=0;ended=0;endT=0;sel=null;logs=[];uid=0;stats={parry:0,redir:0,ff:0,guard:0,blink:0};decQ=[];logQ=[];
  gg.drawImage(floor,0,0);
  const plan=[];
  if(demo){for(let f=0;f<4;f++)plan.push({f,list:[['melee',1,1],['melee',0,2],['throw',1,1],['gun',0,1],['gun',1,1]]})}
@@ -397,7 +397,7 @@ function spawn(isDemo){
    units.push(makeUnit(P_.f,cls,!!pro,clamp(x,16,W-16),clamp(y,30,H-10)));
   }
  });
- logDirty=1;
+ prime();
 }
 function setSt(u,st,dur=0,ph=null){u.st=st;u.t=0;u.dur=dur;u.ph=ph}
 function interrupt(u){if(u.st==='reload')u.rl=Math.max(0,u.dur-u.t)}
@@ -415,7 +415,8 @@ function parryFx(x,y,blue){sparks(x,y,12,12,blue?['#ffffff','#9ff1ff','#7fe8ff',
 function sparks(x,y,z,n,cols){for(let i=0;i<n;i++){const a=rnd(0,7),s=rnd(30,90);parts.push({x,y,z,vx:Math.cos(a)*s,vy:Math.sin(a)*s*.6,vz:rnd(10,60),c:pick(cols),l:rnd(.15,.35),g:60})}}
 const fname=u=>`<b style="color:${FACTIONS[u.f].pal[1]}">${u.name}</b>`;
 function perf(u,k){if(demo||!u)return;u.pf=(u.pf||0)+PF[k].v}
-function addLog(html){if(demo)return;logs.unshift(html);if(logs.length>8)logs.pop();logDirty=1}
+function addLog(html){if(demo)return;logQ.push(html)}
+function decal(x,y,c){decQ.push([x,y,c])}
 function damage(t,dmg,src,how,dx,dy){
  interrupt(t);
  const d=Math.hypot(dx,dy)||1,kb=how.includes('총탄')?80:55;t.kx+=dx/d*kb;t.ky+=dy/d*kb;
@@ -571,16 +572,17 @@ function stepProj(p,dt){
     damage(u,p.dmg,p.src,(p.def?'되돌린 ':'')+(p.kind==='knife'?'비수':'총탄'),p.vx,p.vy);return}
   }
   if(p.x<4||p.x>W-4||p.y<18||p.y>H-4||p.life>4){
-   if(p.kind==='knife'&&p.y>18&&p.y<H-4){const a=Math.atan2(p.vy,p.vx);for(let i=0;i<3;i++)P(gg,p.x+Math.cos(a)*i,p.y+Math.sin(a)*i,i?'#d0d6de':'#5a3a20')}
+   if(p.kind==='knife'&&p.y>18&&p.y<H-4){const a=Math.atan2(p.vy,p.vx);for(let i=0;i<3;i++)decal(p.x+Math.cos(a)*i,p.y+Math.sin(a)*i,i?'#d0d6de':'#5a3a20')}
    p.tr.push([p.x,p.y,p.def]);p.dead=1;return;
   }
  }
 }
 function update(dt){
  T+=dt;
+ const pk=Math.exp(-PF_DECAY*dt);for(const u of units)if(u.pf){u.pf*=pk;if(u.pf<.01)u.pf=0}
  for(const u of units)stepUnit(u,dt);
  for(const p of projs)stepProj(p,dt);
- for(const q of parts){q.l-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.vz-=q.g*dt*3;if(q.z<0){q.z=0;q.vx*=.5;q.vy*=.5;if(q.c==='#8a1620'||q.c==='#b3202c'){P(gg,q.x,q.y,'#6a2a1e');q.l=0}}}
+ for(const q of parts){q.l-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.vz-=q.g*dt*3;if(q.z<0){q.z=0;q.vx*=.5;q.vy*=.5;if(q.c==='#8a1620'||q.c==='#b3202c'){decal(q.x,q.y,'#6a2a1e');q.l=0}}}
  parts=parts.filter(q=>q.l>0);
  for(const g of ghosts)g.l-=dt;ghosts=ghosts.filter(g=>g.l>0);
  if(!ended){const fs=new Set(units.filter(alive).map(u=>u.f));if(fs.size<=1&&!projs.some(p=>!p.dead)){ended=1;endT=T}}
@@ -598,30 +600,34 @@ function frameOf(u){
  }
  return 0;
 }
-function drawUnit(c,u){
- const x=Math.round(u.x),y=Math.round(u.y),row=(u.fy<0?2:0)+(u.face>0?0:1);
- if(alive(u)){c.fillStyle='rgba(30,20,10,.3)';c.fillRect(x-4,y-1,9,2);c.fillRect(x-3,y,7,1)}
- c.drawImage(u.sheet,frameOf(u)*CW,row*CW,CW,CW,x-12-OX,y-23-OY,CW,CW);
- if(alive(u)&&(u.hp<u.mhp||u===sel)&&!demo){c.fillStyle='#000';c.fillRect(x-5,y-27,10,2);c.fillStyle=u.hp/u.mhp>.5?'#6fd04a':u.hp/u.mhp>.25?'#e8b33c':'#e0452c';c.fillRect(x-5,y-27,Math.max(1,Math.round(10*u.hp/u.mhp)),2)}
- if(u===sel){c.fillStyle='#fff';const ty=y-(alive(u)?32:14);c.fillRect(x-2,ty,5,1);c.fillRect(x-1,ty+1,3,1);c.fillRect(x,ty+2,1,1)}
+function drawRec(c,r){
+ const x=Math.round(r.x),y=Math.round(r.y),u=r.u;
+ if(r.al){c.fillStyle='rgba(30,20,10,.3)';c.fillRect(x-4,y-1,9,2);c.fillRect(x-3,y,7,1)}
+ c.drawImage(u.sheet,r.fr*CW,r.row*CW,CW,CW,x-12-OX,y-23-OY,CW,CW);
+ if(r.al&&(r.hp<u.mhp||u===sel)&&!demo){c.fillStyle='#000';c.fillRect(x-5,y-27,10,2);c.fillStyle=r.hp/u.mhp>.5?'#6fd04a':r.hp/u.mhp>.25?'#e8b33c':'#e0452c';c.fillRect(x-5,y-27,Math.max(1,Math.round(10*r.hp/u.mhp)),2)}
+ if(u===sel){c.fillStyle='#fff';const ty=y-(r.al?32:14);c.fillRect(x-2,ty,5,1);c.fillRect(x-1,ty+1,3,1);c.fillRect(x,ty+2,1,1)}
 }
-function draw(c){
- c.imageSmoothingEnabled=false;
- c.drawImage(ground,0,0);
- const dead=units.filter(u=>!alive(u)),live=units.filter(alive).sort((a,b)=>a.y-b.y);
- c.globalAlpha=.85;dead.forEach(u=>drawUnit(c,u));
- for(const g of ghosts){c.globalAlpha=Math.max(0,g.l/g.m)*.45;c.drawImage(g.sh,g.fr*CW,g.row*CW,CW,CW,Math.round(g.x)-12-OX,Math.round(g.y)-23-OY,CW,CW)}
- c.globalAlpha=1;live.forEach(u=>drawUnit(c,u));
- for(const p of projs){
-  if(p.kind==='knife'){const kp=p.dead?p.tr:p.tr.concat([[p.x,p.y,p.def]]);for(let i=0;i<kp.length-1;i++){const A=kp[i],B=kp[i+1],L_=pts(A[0],A[1]-9,B[0],B[1]-9);L_.forEach(([x,y],j)=>{c.globalAlpha=.25+.5*j/L_.length;P(c,x,y,B[2]>0?'#7fe8ff':'#c8d0da')})}c.globalAlpha=1;if(p.dead)continue;const x=p.x,y=p.y-9,a=p.spin,co=Math.cos(a),si=Math.sin(a);P(c,x-co*1.5,y-si*1.5,'#5a3a20');P(c,x,y,'#e6ebf2');P(c,x+co*1.5,y+si*1.5,'#ffffff');if(p.def)P(c,x,y+1,'#7fe8ff');continue}
-  // 총탄: 이번 프레임에 지나간 경로를 선분으로, 튕긴 지점에서 꺾어 잇는다
-  const ptsA=p.dead?p.tr:p.tr.concat([[p.x,p.y,p.def]]);
-  for(let i=0;i<ptsA.length-1;i++){const A=ptsA[i],B=ptsA[i+1],col=B[2]>0?'#7fe8ff':'#ffe9a0';for(const[x,y]of pts(A[0],A[1]-9,B[0],B[1]-9))P(c,x,y,col)}
-  const e=ptsA[ptsA.length-1];P(c,e[0],e[1]-9,'#ffffff');
+let lastSegs=[];
+function render(c){
+ if(!cur)return;
+ c.imageSmoothingEnabled=false;c.drawImage(ground,0,0);
+ const dead=cur.u.filter(r=>!r.al),live=cur.u.filter(r=>r.al).sort((a,b)=>a.y-b.y);
+ c.globalAlpha=.85;dead.forEach(r=>drawRec(c,r));
+ for(const g of cur.g){c.globalAlpha=Math.max(0,g.l/g.m)*.45;c.drawImage(g.sh,g.fr*CW,g.row*CW,CW,CW,Math.round(g.x)-12-OX,Math.round(g.y)-23-OY,CW,CW)}
+ c.globalAlpha=1;live.forEach(r=>drawRec(c,r));
+ // 발사체 궤적: 이번 화면 프레임에 재생된 모든 틱의 경로를 잇는다(튕긴 지점에서 꺾임)
+ const segs=cons.length?cons.flatMap(f=>f.p):lastSegs;if(cons.length)lastSegs=segs;
+ for(const p of segs){
+  const A_=p.dead?p.tr:p.tr.concat([[p.x,p.y,p.def]]);
+  for(let i=0;i<A_.length-1;i++){const A=A_[i],B=A_[i+1],L_=pts(A[0],A[1]-9,B[0],B[1]-9);
+   if(p.kind==='knife')L_.forEach(([x,y],j)=>{c.globalAlpha=.25+.5*j/L_.length;P(c,x,y,B[2]>0?'#7fe8ff':'#c8d0da')});
+   else for(const[x,y]of L_)P(c,x,y,B[2]>0?'#7fe8ff':'#ffe9a0')}
+  c.globalAlpha=1;
  }
- for(const p of projs){if(p.dead)p.drawn=1;else p.tr=[[p.x,p.y,p.def]]}
- projs=projs.filter(p=>!(p.dead&&p.drawn));
- for(const q of parts){c.globalAlpha=Math.min(1,q.l*6);if(q.ring){const r=(1-q.l/q.m)*q.ring+2;for(let i=0;i<12;i++){const a=i/12*6.283;P(c,q.x+Math.cos(a)*r,q.y-q.z+Math.sin(a)*r*.7,q.c)}}else if(q.big){c.fillStyle=q.c;c.fillRect(Math.round(q.x)-1,Math.round(q.y-q.z)-1,3,3)}else P(c,q.x,q.y-q.z,q.c)}
+ for(const p of cur.p){if(p.dead)continue;const x=p.x,y=p.y-9;
+  if(p.kind==='knife'){const a=p.spin,co=Math.cos(a),si=Math.sin(a);P(c,x-co*1.5,y-si*1.5,'#5a3a20');P(c,x,y,'#e6ebf2');P(c,x+co*1.5,y+si*1.5,'#ffffff');if(p.def)P(c,x,y+1,'#7fe8ff')}
+  else P(c,x,y,'#ffffff')}
+ for(const q of cur.q){c.globalAlpha=Math.min(1,q.l*6);if(q.ring){const r=(1-q.l/q.m)*q.ring+2;for(let i=0;i<12;i++){const a=i/12*6.283;P(c,q.x+Math.cos(a)*r,q.y-q.z+Math.sin(a)*r*.7,q.c)}}else if(q.big){c.fillStyle=q.c;c.fillRect(Math.round(q.x)-1,Math.round(q.y-q.z)-1,3,3)}else P(c,q.x,q.y-q.z,q.c)}
  c.globalAlpha=1;
 }
 /* ---------- 백과사전 ---------- */
@@ -647,7 +653,7 @@ const ENC=[
   {t:'난전이란',h:`<h3>난전이란</h3><p>여러 진영의 인물들이 한 경기장에 뒤섞여 싸우는 모습을 <b>내려다보며 지켜보는</b> 시뮬레이션이다. 플레이어는 싸움에 손대지 않는다. 시작 전에 진영별 인원을 정하고, 그 뒤로는 정해진 규칙대로 벌어지는 난투를 관전한다.</p><p>모든 인물은 같은 규칙을 따르지만 스탯이 저마다 달라서, 같은 검을 들어도 누구는 한 걸음에 뛰어들어 베고 누구는 쳐내기 한 번 못 하고 쓰러진다.</p><p>경기장은 가로 ${W}px, 세로 ${H}px의 흙바닥이고 돌벽으로 둘러싸여 있다.</p>`},
   {t:'화면 흐름',h:`<h3>화면 흐름</h3><ul><li><b>타이틀</b> — 뒤에서 시범 난전이 저절로 돌아간다. 전투 편성 또는 백과사전으로 간다.</li><li><b>전투 편성</b> — 빠른 구성, 배치 방식, 진영별 참전 여부와 인원을 정하고 전투를 개시한다.</li><li><b>전투</b> — 난전을 관전한다. 메뉴에서 다시 하기, 편성으로, 백과사전, 타이틀로 갈 수 있다.</li><li><b>백과사전</b> — 어느 화면에서든 열 수 있다. 탭으로 주제를 고르고, 탭 안의 페이지를 넘겨 읽는다.</li></ul>`},
   {t:'전투 화면',h:`<h3>전투 화면</h3><ul><li><b>메뉴</b> — 누르면 전투가 멈추고 메뉴가 열린다.</li><li><b>일시정지 / 재생</b> — 전투 시간을 멈추거나 다시 흐르게 한다.</li><li><b>배속</b> — ½×, 1×, 2×, 4×.</li><li><b>진영 현황</b> — 진영별 생존 인원. 전멸한 진영은 줄이 그어진다.</li><li><b>집계</b> — 쳐냄(근접 공격을 쳐낸 횟수, 엄호 포함), 되돌림(발사체를 쳐내 돌린 횟수), 아군 피격(같은 편 공격에 맞은 횟수), 엄호(도약해 아군 대신 쳐낸 횟수), 점멸(점멸로 피한 횟수), 경과 시간.</li><li><b>전투 기록</b> — 쓰러뜨림, 되돌림, 엄호가 최근 순으로 쌓인다.</li><li><b>인물 카드</b> — 경기장에서 인물을 누르면 이름·진영·유형·무기·체력·쳐내기 충전이 나오고, <b>능력치</b>로 모든 스탯과 보정치를 볼 수 있다. 고른 인물 머리 위에는 흰 표식과 체력 막대가 뜬다.</li></ul><p>체력이 깎인 인물은 머리 위에 작은 체력 막대가 보인다(초록 → 노랑 → 빨강).</p>`},
-  {t:'스포트라이트',h:()=>`<h3>스포트라이트</h3><p>인물이 스타일리시한 행동을 할 때마다 그 인물의 <b>퍼포먼스 점수</b>가 차오른다. 점수가 <b>시작 역치</b>에 닿으면 카메라가 그 인물을 비추며(스포트라이트) 확대하고 시간을 느리게 한다.</p><table class="tb"><thead><tr><th>행동</th><th>점수</th></tr></thead><tbody>${Object.values(PF).map(p=>`<tr><td>${p.n}</td><td>+${p.v}</td></tr>`).join('')}</tbody></table><p>쳐내주기(엄호)는 쳐내 준 인물이, 도약해서 휘두르기와 적 쓰러뜨리기는 공격한 인물이 점수를 얻는다.</p><h4>절대시간</h4><p>스포트라이트의 모든 시간은 <b>절대시간</b>, 곧 전장 안에 놓인 시계에서 흐르는 시간으로 잰다. 배속과 스포트라이트 감속을 모두 따르고, 일시정지 중에는 멈춘다.</p><table class="tb"><thead><tr><th>상황</th><th>절대시간 1초 = 현실 시간</th></tr></thead><tbody><tr><td>4×</td><td>0.25초</td></tr><tr><td>1×</td><td>1초</td></tr><tr><td>½×</td><td>2초</td></tr><tr><td>1×, 스포트라이트로 ${Math.round(SP_SLOW*100)}%까지 느려짐</td><td>${(1/SP_SLOW).toFixed(0)}초</td></tr></tbody></table><h4>점수 감소</h4><p>모든 인물의 점수는 현재 점수에 비례해 줄어든다. 절대시간 1초마다 약 ${Math.round((1-Math.exp(-PF_DECAY))*100)}%씩 줄어, 남은 점수가 반이 되는 데 약 ${(Math.log(2)/PF_DECAY).toFixed(1)}초가 걸린다.</p><h4>비추기</h4><ul><li>아무도 비추지 않을 때 점수가 <b>시작 역치</b> 이상인 인물이 생기면, 그중 점수가 가장 높은 인물을 비춘다. 역치는 그 인물의 점수로 올라간다.</li><li>비추는 동안에는 <b>그 인물의 점수만</b> 본다. 다른 인물이 더 높은 점수를 내도 바뀌지 않는다.</li><li>비추는 인물이 역치보다 높은 점수에 이르면 역치가 그 점수로 딸려 오르고, 남은 스포트라이트 시간이 <b>절대시간 ${SP_HOLD}초</b>로 돌아간다.</li><li>남은 시간이 다 되면 스포트라이트가 끝난다. 즉 비춰진 인물은 최소 ${SP_HOLD}초 동안 주목받고, 그 안에 자기 최고점을 다시 넘으면 시간이 늘어난다.</li><li>효과의 세기는 점수와 무관하게 늘 최대다. 비추는 동안 ${SP_ZOOM}배로 확대되고 시간은 원래 속도의 ${Math.round(SP_SLOW*100)}%로 느려진다. 주변이 어두워지고, 왼쪽 위에 인물 이름·점수·역치가 뜬다.</li></ul><h4>역치 되돌아오기</h4><p>딸려 올라간 시작 역치는 아무도 비추지 않을 때만 기본값 <b>${SP_BASE}</b>를 향해 천천히 내려온다(남은 차이가 절대시간 1초마다 약 ${Math.round((1-Math.exp(-THR_DECAY))*100)}%씩 준다). 그래서 지금 싸우는 인물들 수준에 맞는 빈도로 장면이 강조되고, 오래 조용하면 다시 쉽게 강조된다.</p><p>인물 카드에서도 퍼포먼스 점수를 볼 수 있다. 전투 메뉴에서 스포트라이트를 끄거나 켤 수 있고, 타이틀의 시범 난전에서는 일어나지 않는다.</p>`},
+  {t:'스포트라이트',h:()=>`<h3>스포트라이트</h3><p>인물이 스타일리시한 행동을 할 때마다 그 인물의 <b>퍼포먼스 점수</b>가 차오른다. 점수가 <b>시작 역치</b>에 닿으면 카메라가 그 인물을 비추며(스포트라이트) 확대하고 시간을 느리게 한다.</p><table class="tb"><thead><tr><th>행동</th><th>점수</th></tr></thead><tbody>${Object.values(PF).map(p=>`<tr><td>${p.n}</td><td>+${p.v}</td></tr>`).join('')}</tbody></table><p>쳐내주기(엄호)는 쳐내 준 인물이, 도약해서 휘두르기와 적 쓰러뜨리기는 공격한 인물이 점수를 얻는다.</p><h4>절대시간</h4><p>스포트라이트의 모든 시간은 <b>절대시간</b>, 곧 전장 안에 놓인 시계에서 흐르는 시간으로 잰다. 배속과 스포트라이트 감속을 모두 따르고, 일시정지 중에는 멈춘다.</p><table class="tb"><thead><tr><th>상황</th><th>절대시간 1초 = 현실 시간</th></tr></thead><tbody><tr><td>4×</td><td>0.25초</td></tr><tr><td>1×</td><td>1초</td></tr><tr><td>½×</td><td>2초</td></tr><tr><td>1×, 스포트라이트로 ${Math.round(SP_SLOW*100)}%까지 느려짐</td><td>${(1/SP_SLOW).toFixed(0)}초</td></tr></tbody></table><h4>점수 감소</h4><p>모든 인물의 점수는 현재 점수에 비례해 줄어든다. 절대시간 1초마다 약 ${Math.round((1-Math.exp(-PF_DECAY))*100)}%씩 줄어, 남은 점수가 반이 되는 데 약 ${(Math.log(2)/PF_DECAY).toFixed(1)}초가 걸린다.</p><h4>미리 알고 비추기</h4><p>시뮬레이션은 화면보다 늘 <b>절대시간 ${LEAD}초 앞서</b> 계산되고, 화면은 그 기록을 재생한다. 그래서 스포트라이트는 1초 뒤에 일어날 일을 보고 판정한다. 전투 기록·집계·인물 카드·승패도 모두 재생 중인 시점을 따르므로, 미래가 먼저 드러나지는 않는다.</p><h4>비추기</h4><ul><li>아무도 비추지 않을 때, 앞서 계산된 기록에서 점수가 <b>시작 역치</b> 이상이 되는 인물이 생기면 그중 점수가 가장 높은 인물을 비춘다. 역치는 그 인물의 점수로 올라간다.</li><li>그 행동이 화면에 나오기 절대시간 ${SP_PRE}초 전부터 카메라가 그 인물에게 다가가며 확대와 감속이 깊어지고, 행동이 일어나는 순간에 가장 깊어진다.</li><li>비추는 동안에는 <b>그 인물의 점수만</b> 본다. 다른 인물이 더 높은 점수를 내도 바뀌지 않는다.</li><li>비추는 인물이 역치보다 높은 점수에 이르면 역치가 그 점수로 딸려 오르고, 스포트라이트는 그 행동이 일어나는 순간으로부터 <b>절대시간 ${SP_HOLD}초</b> 뒤까지 이어진다.</li><li>남은 시간이 다 되면 스포트라이트가 끝난다. 즉 비춰진 인물은 최소 ${SP_HOLD}초 동안 주목받고, 그 안에 자기 최고점을 다시 넘으면 시간이 늘어난다.</li><li>효과의 세기는 점수와 무관하게 늘 최대다. 비추는 동안 ${SP_ZOOM}배로 확대되고 시간은 원래 속도의 ${Math.round(SP_SLOW*100)}%로 느려진다. 주변이 어두워지고, 왼쪽 위에 인물 이름·점수·역치가 뜬다.</li></ul><h4>역치 되돌아오기</h4><p>딸려 올라간 시작 역치는 아무도 비추지 않을 때만 기본값 <b>${SP_BASE}</b>를 향해 천천히 내려온다(남은 차이가 절대시간 1초마다 약 ${Math.round((1-Math.exp(-THR_DECAY))*100)}%씩 준다). 그래서 지금 싸우는 인물들 수준에 맞는 빈도로 장면이 강조되고, 오래 조용하면 다시 쉽게 강조된다.</p><p>인물 카드에서도 퍼포먼스 점수를 볼 수 있다. 전투 메뉴에서 스포트라이트를 끄거나 켤 수 있고, 타이틀의 시범 난전에서는 일어나지 않는다.</p>`},
   {t:'승패',h:`<h3>승패</h3><p>살아 있는 인물이 한 진영만 남고, 날아다니는 발사체가 모두 사라지면 전투가 끝난다. 남은 진영이 승리한다. 마지막 순간 서로 쓰러뜨려 아무도 남지 않으면 <b>전멸</b>이다.</p><p>두 진영 이상이 참전해야 승부가 난다. 한 진영만 넣으면 그 진영이 곧바로 이긴다.</p>`}
  ]},
  {t:'진영',p:[
@@ -700,32 +706,34 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-go],[data-
 const stage=$('#stage');
 function fit(){const w=stage.clientWidth-12,h=stage.clientHeight-4;if(w<=0||h<=0)return;const s=Math.min(w,h*.8);cv.style.width=Math.floor(s)+'px';cv.style.height=Math.floor(s*1.25)+'px'}
 new ResizeObserver(fit).observe(stage);
+const recOf=u=>cur&&cur.u.find(r=>r.u===u);
 function refresh(){
- const on=FACTIONS.map((F,i)=>i).filter(i=>FACTIONS[i].on&&units.some(u=>u.f===i));
- $('#tal').innerHTML=on.map(f=>{const all=units.filter(u=>u.f===f),a=all.filter(alive).length;return`<span class="${a?'':'out'}">${sw(FACTIONS[f].pal[0])}${FACTIONS[f].name} ${a}/${all.length}</span>`}).join('');
- $('#cP').textContent=stats.parry;$('#cR').textContent=stats.redir;$('#cF').textContent=stats.ff;$('#cG').textContent=stats.guard;$('#cB').textContent=stats.blink;$('#cT').textContent=Math.floor(T);
- if(logDirty){logDirty=0;$('#log').innerHTML=logs.slice(0,3).map(l=>`<li>${l}</li>`).join('')||'<li>아직 쓰러진 사람이 없습니다.</li>'}
+ if(!cur)return;
+ const on=FACTIONS.map((F,i)=>i).filter(i=>cur.u.some(r=>r.u.f===i));
+ $('#tal').innerHTML=on.map(f=>{const all=cur.u.filter(r=>r.u.f===f),a=all.filter(r=>r.al).length;return`<span class="${a?'':'out'}">${sw(FACTIONS[f].pal[0])}${FACTIONS[f].name} ${a}/${all.length}</span>`}).join('');
+ const st=cur.st;$('#cP').textContent=st.parry;$('#cR').textContent=st.redir;$('#cF').textContent=st.ff;$('#cG').textContent=st.guard;$('#cB').textContent=st.blink;$('#cT').textContent=Math.floor(cur.t);
+ if(logDirty){logDirty=0;$('#log').innerHTML=dispLogs.slice(0,3).map(l=>`<li>${l}</li>`).join('')||'<li>아직 쓰러진 사람이 없습니다.</li>'}
  const uc=$('#uc');
  if(!sel){if(uc.dataset.s!=='-'){uc.dataset.s='-';uc.innerHTML='<span class="hint">경기장의 인물을 누르면 인물 카드가 열립니다.</span>'}return}
- const u=sel;uc.dataset.s=u.id;
- uc.innerHTML=`<div>${sw(FACTIONS[u.f].pal[0])} <b>${u.name}</b> · ${TYPE[u.pro?'pro':'raw'].n} · ${u.W.n}${u.cls==='gun'?` ${u.mag}/${u.M.tan}발`:''} · ${alive(u)?`체력 ${u.hp.toFixed(1)}/${u.mhp}`:'쓰러짐'} · 처치 ${u.kills} · 퍼포먼스 ${(u.pf||0).toFixed(1)}${u===spot?' ★':''}</div>
- <div class="hp"><i style="width:${u.hp/u.mhp*100}%"></i></div>
- <div class="pips" title="쳐내기 충전">${Array.from({length:Math.ceil(u.M.hos)},(_,i)=>`<i class="${u.pc>=i+1?'f':''}"></i>`).join('')}<span style="font-size:11px;color:var(--mu);margin-left:4px">쳐내기 ${u.parries}</span></div>
+ const u=sel,r=recOf(u);if(!r)return;uc.dataset.s=u.id;
+ uc.innerHTML=`<div>${sw(FACTIONS[u.f].pal[0])} <b>${u.name}</b> · ${TYPE[u.pro?'pro':'raw'].n} · ${u.W.n}${u.cls==='gun'?` ${r.mag}/${u.M.tan}발`:''} · ${r.al?`체력 ${r.hp.toFixed(1)}/${u.mhp}`:'쓰러짐'} · 처치 ${r.k} · 퍼포먼스 ${r.pf.toFixed(1)}${u===spot&&D>=spotStart?' ★':''}</div>
+ <div class="hp"><i style="width:${r.hp/u.mhp*100}%"></i></div>
+ <div class="pips" title="쳐내기 충전">${Array.from({length:Math.ceil(u.M.hos)},(_,i)=>`<i class="${r.pc>=i+1?'f':''}"></i>`).join('')}<span style="font-size:11px;color:var(--mu);margin-left:4px">쳐내기 ${r.pa}</span></div>
  <button class="bt" id="statB">능력치</button>`;
 }
 $('#uc').addEventListener('click',e=>{if(e.target.id==='statB')openStat()});
-function openStat(){if(!sel)return;const u=sel;statOpen=true;
+function openStat(){if(!sel)return;const u=sel,r=recOf(u)||{hp:u.hp};statOpen=true;
  $('#smT').innerHTML=`${sw(FACTIONS[u.f].pal[0])} ${u.name} · ${TYPE[u.pro?'pro':'raw'].n} ${CLS.find(c=>c.k===u.cls).n}(${u.W.n})`;
- $('#smB').innerHTML=`<div class="sr"><span>체력</span><span>${u.mhp}</span><span class="br"><i style="width:${u.hp/u.mhp*100}%"></i></span><span class="md">현재 ${u.hp.toFixed(1)}</span></div>`+
+ $('#smB').innerHTML=`<div class="sr"><span>체력</span><span>${u.mhp}</span><span class="br"><i style="width:${r.hp/u.mhp*100}%"></i></span><span class="md">현재 ${r.hp.toFixed(1)}</span></div>`+
   Object.entries(GROUPS).map(([g,n])=>`<div class="sg">${n}${g===CG[u.cls]?' · 주력 +'+FOCUS:''}</div>`+ST.filter(s=>s.g===g).map(s=>`<div class="sr"><span>${s.n}</span><span>${u.S[s.k]}</span><span class="br"><i style="width:${u.S[s.k]/STMAX*100}%"></i></span><span class="md">${fmt(s,u.M[s.k])}</span><span class="ml">${s.m}</span></div>`).join('')).join('');
  $('#ovStat').classList.add('on')}
 $('#smX').addEventListener('click',()=>{statOpen=false;$('#ovStat').classList.remove('on')});
 function openMenu(end){menuOpen=true;
- if(end){const left=units.filter(alive),f=left.length?left[0].f:-1;$('#mnT').textContent=f<0?'전멸':FACTIONS[f].name+' 승리';$('#mnT').style.color=f<0?'':FACTIONS[f].pal[1];$('#mnP').textContent=f<0?'아무도 남지 않았다.':`생존 ${left.length}명 · ${Math.floor(T)}초`;$('#resume').style.display='none'}
- else{$('#mnT').textContent='일시정지';$('#mnT').style.color='';$('#mnP').textContent=`${Math.floor(T)}초 경과`;$('#resume').style.display=''}
+ if(end){const left=cur.u.filter(r=>r.al).map(r=>r.u),f=left.length?left[0].f:-1;$('#mnT').textContent=f<0?'전멸':FACTIONS[f].name+' 승리';$('#mnT').style.color=f<0?'':FACTIONS[f].pal[1];$('#mnP').textContent=f<0?'아무도 남지 않았다.':`생존 ${left.length}명 · ${Math.floor(cur.t)}초`;$('#resume').style.display='none'}
+ else{$('#mnT').textContent='일시정지';$('#mnT').style.color='';$('#mnP').textContent=`${Math.floor(cur.t)}초 경과`;$('#resume').style.display=''}
  $('#ovMenu').classList.add('on')}
 function closeMenu(){menuOpen=false;$('#ovMenu').classList.remove('on');statOpen=false;$('#ovStat').classList.remove('on')}
-$('#menuB').addEventListener('click',()=>openMenu(ended&&T-endT>1));
+$('#menuB').addEventListener('click',()=>openMenu(cur.end&&D-cur.endT>1));
 $('#resume').addEventListener('click',closeMenu);
 $('#fxB').addEventListener('click',()=>{fxOn=!fxOn;if(!fxOn)spot=null;$('#fxB').textContent='스포트라이트: '+(fxOn?'켜짐':'꺼짐');$('#fxB').classList.toggle('on',fxOn)});
 function setPause(p){paused=p;$('#play').textContent=p?'재생':'일시정지';$('#play').classList.toggle('on',p)}
@@ -738,7 +746,7 @@ $('#start').addEventListener('click',go);$('#again').addEventListener('click',go
 $('#toSetup').addEventListener('click',()=>show('setup'));
 cv.addEventListener('pointerdown',e=>{
  const r=cv.getBoundingClientRect(),x=view.sx+(e.clientX-r.left)/r.width*W/view.z,y=view.sy+(e.clientY-r.top)/r.height*H/view.z;
- let b=null,bd=14;for(const u of units){const d=Math.hypot(u.x-x,(u.y-(alive(u)?10:4))-y)-(alive(u)?3:0);if(d<bd){bd=d;b=u}}
+ let b=null,bd=14;for(const r of cur.u){const d=Math.hypot(r.x-x,(r.y-(r.al?10:4))-y)-(r.al?3:0);if(d<bd){bd=d;b=r.u}}
  sel=b;$('#uc').dataset.s='';refresh();
 });
 /* 편성 */
@@ -754,18 +762,18 @@ $('#pre').innerHTML=PRESETS.map((p,i)=>`<button class="bt ${i?'':'on'}" data-p="
 $('#pre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;PRESETS[+b.dataset.p].f();$('#pre').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderSetup()});
 $('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;$('#mode').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
 const total=i=>CLS.reduce((s,c)=>s+FACTIONS[i].comp[c.k][0]+FACTIONS[i].comp[c.k][1],0);
-let cur=0;
+let curF=0;
 function renderSummary(){const on=FACTIONS.filter((F,i)=>F.on&&total(i)>0),n=FACTIONS.reduce((a,F,i)=>a+(F.on?total(i):0),0);
  $('#sumr').textContent=on.length<2?'두 진영 이상 참전해야 승부가 납니다.':`${on.length}개 진영 · 총 ${n}명`;$('#start').disabled=!on.length}
 function renderList(){
- $('#list').innerHTML=FACTIONS.map((F,i)=>`<div class="fr ${F.on?'':'off'} ${i===cur?'sel':''}" style="--c:${F.pal[0]}">
+ $('#list').innerHTML=FACTIONS.map((F,i)=>`<div class="fr ${F.on?'':'off'} ${i===curF?'sel':''}" style="--c:${F.pal[0]}">
  <button class="ck" data-tog="${i}" aria-pressed="${F.on}" aria-label="${F.name} 참전"><i>${F.on?'✓':''}</i></button>
  <button class="nm" data-sel="${i}">${F.name}</button><span class="tot" id="tot${i}">${total(i)}명</span></div>`).join('');
 }
 function lineup(c,f,ws,rows){const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,c.width,c.height);
  ws.forEach((w,k)=>g.drawImage(makeSheet(randLook(f<0?k%FACTIONS.length:f),w),0,(rows?rows[k]:0)*CW,CW,CW,k*CW,0,CW,CW))}
 function renderEd(){
- const i=cur,F=FACTIONS[i],ed=$('#ed');ed.style.setProperty('--c',F.pal[0]);
+ const i=curF,F=FACTIONS[i],ed=$('#ed');ed.style.setProperty('--c',F.pal[0]);
  ed.innerHTML=`<div class="et"><h3 style="color:${F.pal[1]}">${F.name}</h3><canvas class="pv" width="${4*CW}" height="${CW}"></canvas></div>
  <div class="cg"><span></span><span class="ch">능숙</span><span class="ch">서투름</span>
  ${CLS.map(c=>`<span>${c.n}</span>${[0,1].map(s=>`<span class="st"><button data-c="${c.k}" data-s="${s}" data-d="-1" aria-label="${c.n} ${s?'서투름':'능숙'} 줄이기">−</button><output id="o${c.k}${s}">${F.comp[c.k][s]}</output><button data-c="${c.k}" data-s="${s}" data-d="1" aria-label="${c.n} ${s?'서투름':'능숙'} 늘리기">+</button></span>`).join('')}`).join('')}</div>`;
@@ -773,13 +781,13 @@ function renderEd(){
 }
 function renderSetup(){renderList();renderEd();renderSummary()}
 $('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.tog){const i=+b.dataset.tog;FACTIONS[i].on=!FACTIONS[i].on;cur=i}else cur=+b.dataset.sel;renderSetup()});
+ if(b.dataset.tog){const i=+b.dataset.tog;FACTIONS[i].on=!FACTIONS[i].on;curF=i}else curF=+b.dataset.sel;renderSetup()});
 $('#ed').addEventListener('click',e=>{
  const b=e.target.closest('button[data-d]');if(!b)return;
- const F=FACTIONS[cur],c=b.dataset.c,s=+b.dataset.s,d=+b.dataset.d;
+ const F=FACTIONS[curF],c=b.dataset.c,s=+b.dataset.s,d=+b.dataset.d;
  const all=FACTIONS.reduce((a,_,k)=>a+total(k),0);
  if(d>0&&(F.comp[c][s]>=20||all>=140))return;
- F.comp[c][s]=Math.max(0,F.comp[c][s]+d);$('#o'+c+s).textContent=F.comp[c][s];$('#tot'+cur).textContent=total(cur)+'명';renderSummary();
+ F.comp[c][s]=Math.max(0,F.comp[c][s]+d);$('#o'+c+s).textContent=F.comp[c][s];$('#tot'+curF).textContent=total(curF)+'명';renderSummary();
 });
 /* 백과사전 */
 let eT=0,eP=0;
@@ -802,47 +810,74 @@ $('#pgs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 function encStep(d){const n=ENC[eT].p.length;eP+=d;if(eP<0){eT=(eT+ENC.length-1)%ENC.length;eP=ENC[eT].p.length-1}else if(eP>=n){eT=(eT+1)%ENC.length;eP=0}renderEnc()}
 $('#pPrev').addEventListener('click',()=>encStep(-1));$('#pNext').addEventListener('click',()=>encStep(1));
 document.addEventListener('keydown',e=>{if(!encOpen)return;if(e.key==='ArrowLeft')encStep(-1);if(e.key==='ArrowRight')encStep(1);if(e.key==='Escape')$('#encX').click()});
-/* 루프 */
-let last=performance.now(),acc=0,ui=0;
+/* 루프: 시뮬레이션은 절대시간 LEAD초 앞서 진행하며 틱마다 그릴 상태를 기록하고, 화면은 그 기록을 재생한다 */
+const LEAD=1,SP_PRE=.35;
+let last=performance.now(),ui=0,frames=[],cur=null,cons=[],D=0,dispLogs=[];
 const off=document.createElement('canvas');off.width=W;off.height=H;const octx=off.getContext('2d');
 let view={sx:0,sy:0,z:1};
-function camStep(rdt){
- const adt=rdt*speed*cam.ts; // 절대시간 = 전장 안의 시계: 배속과 스포트라이트 감속을 모두 따른다(일시정지 중 정지)
- const f=Math.exp(-PF_DECAY*adt);let best=null;
- for(const u of units){if(u.pf){u.pf*=f;if(u.pf<.01)u.pf=0}if(u.pf&&(!best||u.pf>best.pf))best=u}
+function snap(){
+ const f={t:T,
+  u:units.map(u=>({u,x:u.x,y:u.y,fr:frameOf(u),row:(u.fy<0?2:0)+(u.face>0?0:1),al:alive(u),hp:u.hp,pf:u.pf||0,mag:u.mag,k:u.kills,pa:u.parries,pc:u.pc})),
+  p:projs.map(p=>({kind:p.kind,x:p.x,y:p.y,spin:p.spin,def:p.def,tr:p.tr,dead:p.dead})),
+  q:parts.map(q=>({x:q.x,y:q.y,z:q.z,c:q.c,l:q.l,m:q.m,ring:q.ring,big:q.big})),
+  g:ghosts.map(g=>({x:g.x,y:g.y,fr:g.fr,row:g.row,sh:g.sh,l:g.l,m:g.m})),
+  dc:decQ,lg:logQ,st:{...stats},end:ended,endT};
+ decQ=[];logQ=[];
+ for(const p of projs)p.tr=[[p.x,p.y,p.def]];
+ projs=projs.filter(p=>!p.dead);
+ frames.push(f);checkSpot(f);
+}
+function prime(){
+ frames=[];cons=[];lastSegs=[];D=0;dispLogs=[];logDirty=1;
+ spot=null;spotStart=spotEnd=0;thr=SP_BASE;cam={x:W/2,y:H/2,z:1,ts:1};
+ snap();cur=frames[0];
+ while(T<LEAD){update(1/60);snap()}
+}
+function consume(f){for(const[x,y,c]of f.dc)P(gg,x,y,c);if(f.lg.length){dispLogs=f.lg.slice().reverse().concat(dispLogs).slice(0,8);logDirty=1}}
+function advance(rdt,spd){
+ const adt=rdt*spd*cam.ts;D+=adt;
+ let n=0;while(T<D+LEAD&&n<600){update(1/60);snap();n++}
+ cons=[];while(frames.length>1&&frames[1].t<=D+1e-9){frames.shift();consume(frames[0]);cons.push(frames[0])}
+ cur=frames[0];return adt;
+}
+// 스포트라이트 판정은 새로 계산된(1초 뒤의) 기록으로 한다
+function checkSpot(f){
+ if(demo||!fxOn)return;
+ if(spot){const r=f.u.find(r=>r.u===spot);if(r&&r.pf>thr){thr=r.pf;spotEnd=Math.max(spotEnd,f.t+SP_HOLD)}return}
+ let best=null;for(const r of f.u)if(r.pf>0&&(!best||r.pf>best.pf))best=r;
+ if(best&&best.pf>=thr){spot=best.u;thr=best.pf;spotStart=f.t-SP_PRE;spotEnd=f.t+SP_HOLD}
+}
+function camStep(rdt,adt){
  if(!fxOn)spot=null;
- else if(spot){ // 비추는 동안: 대상의 점수만 본다. 새 최고점이면 역치가 딸려 오르고 남은 시간이 1초로 돌아간다
-  if(spot.pf>thr){thr=spot.pf;spotLeft=SP_HOLD}
-  spotLeft-=adt;if(spotLeft<=0)spot=null;
- }else{ // 아무도 비추지 않을 때: 역치가 기본값을 향해 천천히 내려온다
-  thr=SP_BASE+(thr-SP_BASE)*Math.exp(-THR_DECAY*adt);
-  if(best&&best.pf>=thr){spot=best;thr=best.pf;spotLeft=SP_HOLD}
- }
- const tz=spot?SP_ZOOM:1,tts=spot?SP_SLOW:1;
- cam.z+=(tz-cam.z)*Math.min(1,rdt*(tz>cam.z?12:4));cam.ts+=(tts-cam.ts)*Math.min(1,rdt*(tts<cam.ts?12:4));
- if(spot){const m=Math.min(1,rdt*(cam.z<1.05?40:9));cam.x+=(spot.x-cam.x)*m;cam.y+=(spot.y-10-cam.y)*m}
+ if(spot&&D>=spotEnd){spot=null;for(let i=1;i<frames.length&&!spot;i++)checkSpot(frames[i]);if(spot)for(let i=1;i<frames.length;i++)if(frames[i].t>spotStart+SP_PRE)checkSpot(frames[i])}
+ let k=0;
+ if(spot)k=clamp((D-spotStart)/SP_PRE,0,1);
+ else thr=SP_BASE+(thr-SP_BASE)*Math.exp(-THR_DECAY*adt);
+ const tz=1+(SP_ZOOM-1)*k,tts=1-(1-SP_SLOW)*k;
+ cam.z+=(tz-cam.z)*Math.min(1,rdt*(tz>cam.z?14:4));cam.ts+=(tts-cam.ts)*Math.min(1,rdt*(tts<cam.ts?14:4));
+ const r=spot&&D>=spotStart&&recOf(spot);
+ if(r){const m=Math.min(1,rdt*(cam.z<1.05?40:9));cam.x+=(r.x-cam.x)*m;cam.y+=(r.y-10-cam.y)*m}
 }
 function present(){
  const z=cam.z;ctx.imageSmoothingEnabled=false;
  if(z<=1.002){view={sx:0,sy:0,z:1};ctx.drawImage(off,0,0);return}
  const vw=W/z,vh=H/z,sx=clamp(cam.x-vw/2,0,W-vw),sy=clamp(cam.y-vh/2,0,H-vh);view={sx,sy,z};
  ctx.drawImage(off,sx,sy,vw,vh,0,0,W,H);
- const k=Math.min(1,(z-1)/(SP_ZOOM-1));
- if(spot){const px=(spot.x-sx)*z,py=(spot.y-10-sy)*z,g=ctx.createRadialGradient(px,py,22*z,px,py,Math.max(W,H)*.75);
+ const k=Math.min(1,(z-1)/(SP_ZOOM-1)),r=spot&&recOf(spot);
+ if(r&&D>=spotStart){const px=(r.x-sx)*z,py=(r.y-10-sy)*z,g=ctx.createRadialGradient(px,py,22*z,px,py,Math.max(W,H)*.75);
   g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${.55*k})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   ctx.globalAlpha=Math.min(1,k*2);ctx.font='11px Galmuri11,monospace';ctx.textBaseline='top';
-  const tx=`★ ${spot.name}  ${spot.pf.toFixed(1)} / 역치 ${thr.toFixed(1)}`;ctx.fillStyle='#000';ctx.fillText(tx,9,9);ctx.fillStyle=FACTIONS[spot.f].pal[1];ctx.fillText(tx,8,8);ctx.globalAlpha=1}
+  const tx=`★ ${spot.name}  ${r.pf.toFixed(1)} / 역치 ${thr.toFixed(1)}`;ctx.fillStyle='#000';ctx.fillText(tx,9,9);ctx.fillStyle=FACTIONS[spot.f].pal[1];ctx.fillText(tx,8,8);ctx.globalAlpha=1}
 }
 function loop(now){
  const rdt=Math.min(.05,(now-last)/1000);last=now;
  if(!encOpen){
-  if(scr==='title'){acc+=rdt;let n=0;while(acc>=1/60&&n<4){update(1/60);acc-=1/60;n++}if(ended&&T-endT>2)spawn(true);draw(tctx)}
+  if(scr==='title'){advance(rdt,1);if(cur.end&&D-cur.endT>2)spawn(true);render(tctx)}
   else if(scr==='battle'){
    const run=!paused&&!menuOpen&&!statOpen;
-   if(run)camStep(rdt);
-   if(run){acc+=rdt*speed*cam.ts;let n=0;while(acc>=1/60&&n<12){update(1/60);acc-=1/60;n++}if(n>=12)acc=0}
-   draw(octx);present();ui+=rdt;if(ui>.2){ui=0;refresh()}
-   if(ended&&T-endT>1.2&&!menuOpen)openMenu(true);
+   if(run){const adt=advance(rdt,speed);camStep(rdt,adt)}
+   render(octx);present();ui+=rdt;if(ui>.2){ui=0;refresh()}
+   if(cur.end&&D-cur.endT>1.2&&!menuOpen)openMenu(true);
   }
  }
  requestAnimationFrame(loop);
