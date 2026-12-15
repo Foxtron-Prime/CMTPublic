@@ -44,7 +44,7 @@ canvas{image-rendering:pixelated}
 <button class="bt red" id="toSetup">전투 편성</button>
 <button class="bt" data-enc>백과사전</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.16 초안</span>
+<span class="ver">v0.17 초안</span>
 </section>
 
 <style>
@@ -177,7 +177,7 @@ canvas{image-rendering:pixelated}
 
 <script>
 {
-const W=320,H=400,CW=24,NF=22,BSPD=1400;
+const W=320,H=400,CW=32,OX=4,OY=6,NF=22,BSPD=1400;
 const $=s=>document.querySelector(s);
 const rand=Math.random,rnd=(a,b)=>a+rand()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(rand()*a.length)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -221,9 +221,9 @@ let spot=null,spotLeft=0,thr=SP_BASE,cam={x:W/2,y:H/2,z:1,ts:1},fxOn=true;
 const PUSH=75,GPUSH=55,BLINK_D=26,FOCUS=3,PC_RATE=.2,HIT_STUN=.25,KNIFE_SPREAD=.08,DEF_SPREAD=.2,PPUSH=45;
 /* ---------- 무기 ---------- */
 const WP={
- sword:{n:'검',c:'melee',reach:14,dmg:3,d:'길이와 무게가 고른 근접 무기.'},
- axe:{n:'도끼',c:'melee',reach:12,dmg:4,d:'짧지만 한 번에 크게 벤다.'},
- club:{n:'몽둥이',c:'melee',reach:13,dmg:2.5,d:'흔하고 투박한 둔기.'},
+ sword:{n:'검',c:'melee',reach:20,dmg:3,d:'길이와 무게가 고른 근접 무기.'},
+ axe:{n:'도끼',c:'melee',reach:18,dmg:4,d:'검보다 조금 짧지만 한 번에 크게 벤다.'},
+ club:{n:'몽둥이',c:'melee',reach:19,dmg:2.5,d:'흔하고 투박한 둔기.'},
  knife:{n:'비수',c:'throw',reach:9,dmg:2,tdmg:3,d:'던지는 단검. 수에 제한이 없다. 총탄보다 느리지만 충분히 빠르고 재장전이 없다.'},
  pistol:{n:'권총',c:'gun',reach:10,dmg:1.5,bdmg:5,range:140,spr:1,iv:1,aim:1,d:'가볍고 빠르게 쏜다. 붙은 적은 개머리로 친다.'},
  musket:{n:'장총',c:'gun',reach:11,dmg:2,bdmg:8,range:190,spr:.5,iv:1.6,aim:1.3,d:'멀리 정확히, 무겁게 쏘지만 조준과 연사가 느리다.'}
@@ -253,9 +253,9 @@ function L(g,x0,y0,x1,y1,c,w){for(const[x,y]of pts(x0,y0,x1,y1)){P(g,x,y,c);if(w
 function weapon(g,w,hx,hy,ang){
  const a=ang*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),px=-dy,py=dx;
  const at=(i,o,c)=>P(g,hx+dx*i+px*o,hy+dy*i+py*o,c);
- if(w==='sword'){for(let i=-1;i<=1;i++)at(i,0,'#6b4426');at(1,-1,'#c9a54a');at(1,1,'#c9a54a');for(let i=2;i<=8;i++)at(i,0,i===8?'#ffffff':'#d7dde6')}
- else if(w==='axe'){for(let i=-1;i<=7;i++)at(i,0,'#7a5230');for(let i=5;i<=7;i++){at(i,1,'#9aa3af');at(i,2,'#dfe4ea')}at(6,-1,'#9aa3af')}
- else if(w==='club'){for(let i=-1;i<=4;i++)at(i,0,'#8a5a32');for(let i=5;i<=7;i++){at(i,0,'#6b4426');at(i,1,'#5a3820')}}
+ if(w==='sword'){for(let i=-1;i<=1;i++)at(i,0,'#6b4426');at(1,-1,'#c9a54a');at(1,1,'#c9a54a');for(let i=2;i<=12;i++)at(i,0,i===12?'#ffffff':'#d7dde6')}
+ else if(w==='axe'){for(let i=-1;i<=11;i++)at(i,0,'#7a5230');for(let i=8;i<=11;i++){at(i,1,'#9aa3af');at(i,2,'#dfe4ea')}at(9,-1,'#9aa3af');at(10,-1,'#9aa3af')}
+ else if(w==='club'){for(let i=-1;i<=7;i++)at(i,0,'#8a5a32');for(let i=8;i<=11;i++){at(i,0,'#6b4426');at(i,1,'#5a3820')}}
  else if(w==='knife'){at(0,0,'#5a3a20');for(let i=1;i<=3;i++)at(i,0,'#e6ebf2')}
  else if(w==='pistol'){at(-1,1,'#5a3a20');at(0,1,'#5a3a20');for(let i=-1;i<=4;i++)at(i,0,'#3a3a44')}
  else if(w==='musket'){for(let i=-4;i<=0;i++)at(i,0,'#7a5230');at(-4,1,'#7a5230');at(-3,1,'#7a5230');for(let i=1;i<=9;i++)at(i,0,'#45454f')}
@@ -292,7 +292,7 @@ const tmp=document.createElement('canvas');tmp.width=tmp.height=CW;
 const tg=tmp.getContext('2d',{willReadFrequently:true});
 function arm(g,sh,h,c,skin){const p=pts(sh[0],sh[1],h[0],h[1]);p.forEach(([x,y],i)=>P(g,x,y,i>=p.length-1?skin:c))}
 function drawFrame(g,lk,p,w,v){
- g.clearRect(0,0,CW,CW);
+ g.clearRect(0,0,CW,CW);g.save();g.translate(OX,OY);
  const B=v==='b',ox=p.l,oy=p.b,[a,b,c]=lk.pal,skin=lk.skin,hip=16+oy;
  const sleeve=lk.cloth==='armor'?'#8f98a6':lk.cloth==='vest'?b:a;
  const sh=[12+ox,11+oy],hf=[p.hf[0]+ox,p.hf[1]+oy],hb=[p.hb[0]+ox,p.hb[1]+oy];
@@ -334,6 +334,7 @@ function drawFrame(g,lk,p,w,v){
   if(st==='cap'){rc(g,hx,hy-1,6,3,b);rc(g,hx,hy+2,6,2,hd);rc(g,hx,hy+1,6,1,c)}
  }
  if(B)arm(g,sh,hb,sleeve,skin);else frontArm();
+ g.restore();
  const id=g.getImageData(0,0,CW,CW),d=id.data,o=new Uint8ClampedArray(d);
  for(let y=0;y<CW;y++)for(let x=0;x<CW;x++){const i=(y*CW+x)*4;if(d[i+3])continue;if((x>0&&d[i-1])||(x<CW-1&&d[i+7])||(y>0&&d[i-CW*4+3])||(y<CW-1&&d[i+CW*4+3])){o[i]=26;o[i+1]=18;o[i+2]=14;o[i+3]=255}}
  g.putImageData(new ImageData(o,CW,CW),0,0);
@@ -347,7 +348,7 @@ function makeSheet(lk,w){
   if((w==='pistol'||w==='musket')&&i<=8)p={...p0,hf:[15,13],hb:[13,14]};
   drawFrame(tg,lk,p,w,v);
   for(let dir=0;dir<2;dir++){g.save();g.translate(i*CW,(vi*2+dir)*CW);if(dir){g.translate(CW,0);g.scale(-1,1)}
-   if(p.rot){g.translate(12,13+p.sh);g.rotate(p.rot*Math.PI/180);g.drawImage(tmp,-12,-13)}else g.drawImage(tmp,0,0);g.restore()}
+   if(p.rot){g.translate(12+OX,13+OY+p.sh);g.rotate(p.rot*Math.PI/180);g.drawImage(tmp,-12-OX,-13-OY)}else g.drawImage(tmp,0,0);g.restore()}
  }));
  return s;
 }
@@ -453,9 +454,10 @@ function tryBlink(u,a,p){
  const nx=clamp(u.x+vx/l*BLINK_D,12,W-12),ny=clamp(u.y+vy/l*BLINK_D,30,H-8);
  if(a&&Math.hypot(nx-a.x,ny-a.y)<=a.W.reach+6)return false;
  if(p){const sp=Math.hypot(p.vx,p.vy),ux=p.vx/sp,uy=p.vy/sp,rx=nx-p.x,ry=ny-p.y;if(rx*ux+ry*uy>-5&&Math.abs(rx*uy-ry*ux)<6)return false}
- const row=(u.fy<0?2:0)+(u.face>0?0:1);ghosts.push({x:u.x,y:u.y,fr:frameOf(u),row,sh:u.sheet,l:.25,m:.25});
- sparks(u.x,u.y,10,6,['#9ff1ff','#ffffff']);u.x=nx;u.y=ny;sparks(nx,ny,10,6,['#9ff1ff','#ffffff']);
- parts.push({x:nx,y:ny,z:10,vx:0,vy:0,vz:0,c:'#9ff1ff',l:.15,m:.15,g:0,ring:7});
+ // 재빠른 백스텝·사이드스텝: 한 프레임에 옮겨 가며 지나온 길에 잔상과 흙먼지를 남긴다
+ const row=(u.fy<0?2:0)+(u.face>0?0:1),fr=frameOf(u),ox=u.x,oy=u.y;
+ for(let k=0;k<4;k++)ghosts.push({x:ox+(nx-ox)*k/4,y:oy+(ny-oy)*k/4,fr,row,sh:u.sheet,l:.2+k*.05,m:.24+k*.05});
+ sparks(ox,oy,1,4,['#b99a6a','#8f7450']);u.x=nx;u.y=ny;sparks(nx,ny,1,5,['#b99a6a','#8f7450','#d8c49a']);
  u.bcd=u.M.jmy;stats.blink++;perf(u,'blink');return true;
 }
 function leap(u,tx,ty){const ox=u.x,oy=u.y,row=(u.fy<0?2:0)+(u.face>0?0:1),n=Math.max(2,Math.min(6,Math.round(Math.hypot(tx-ox,ty-oy)/10)));
@@ -599,7 +601,7 @@ function frameOf(u){
 function drawUnit(c,u){
  const x=Math.round(u.x),y=Math.round(u.y),row=(u.fy<0?2:0)+(u.face>0?0:1);
  if(alive(u)){c.fillStyle='rgba(30,20,10,.3)';c.fillRect(x-4,y-1,9,2);c.fillRect(x-3,y,7,1)}
- c.drawImage(u.sheet,frameOf(u)*CW,row*CW,CW,CW,x-12,y-23,CW,CW);
+ c.drawImage(u.sheet,frameOf(u)*CW,row*CW,CW,CW,x-12-OX,y-23-OY,CW,CW);
  if(alive(u)&&(u.hp<u.mhp||u===sel)&&!demo){c.fillStyle='#000';c.fillRect(x-5,y-27,10,2);c.fillStyle=u.hp/u.mhp>.5?'#6fd04a':u.hp/u.mhp>.25?'#e8b33c':'#e0452c';c.fillRect(x-5,y-27,Math.max(1,Math.round(10*u.hp/u.mhp)),2)}
  if(u===sel){c.fillStyle='#fff';const ty=y-(alive(u)?32:14);c.fillRect(x-2,ty,5,1);c.fillRect(x-1,ty+1,3,1);c.fillRect(x,ty+2,1,1)}
 }
@@ -608,7 +610,7 @@ function draw(c){
  c.drawImage(ground,0,0);
  const dead=units.filter(u=>!alive(u)),live=units.filter(alive).sort((a,b)=>a.y-b.y);
  c.globalAlpha=.85;dead.forEach(u=>drawUnit(c,u));
- for(const g of ghosts){c.globalAlpha=Math.max(0,g.l/g.m)*.45;c.drawImage(g.sh,g.fr*CW,g.row*CW,CW,CW,Math.round(g.x)-12,Math.round(g.y)-23,CW,CW)}
+ for(const g of ghosts){c.globalAlpha=Math.max(0,g.l/g.m)*.45;c.drawImage(g.sh,g.fr*CW,g.row*CW,CW,CW,Math.round(g.x)-12-OX,Math.round(g.y)-23-OY,CW,CW)}
  c.globalAlpha=1;live.forEach(u=>drawUnit(c,u));
  for(const p of projs){
   if(p.kind==='knife'){const kp=p.dead?p.tr:p.tr.concat([[p.x,p.y,p.def]]);for(let i=0;i<kp.length-1;i++){const A=kp[i],B=kp[i+1],L_=pts(A[0],A[1]-9,B[0],B[1]-9);L_.forEach(([x,y],j)=>{c.globalAlpha=.25+.5*j/L_.length;P(c,x,y,B[2]>0?'#7fe8ff':'#c8d0da')})}c.globalAlpha=1;if(p.dead)continue;const x=p.x,y=p.y-9,a=p.spin,co=Math.cos(a),si=Math.sin(a);P(c,x-co*1.5,y-si*1.5,'#5a3a20');P(c,x,y,'#e6ebf2');P(c,x+co*1.5,y+si*1.5,'#ffffff');if(p.def)P(c,x,y+1,'#7fe8ff');continue}
@@ -635,7 +637,7 @@ const ACTN=[
 ];
 const sw=c=>`<i class="chip" style="background:${c}"></i>`;
 const statTable=g=>`<table class="tb stack"><thead><tr><th>스탯</th><th>보정치</th><th>스탯 0</th><th>스탯 15</th><th>스탯 30</th></tr></thead><tbody>${ST.filter(s=>s.g===g).map(s=>`<tr><td data-l="스탯"><b>${s.n}</b></td><td data-l="보정치">${s.m}</td><td data-l="스탯 0">${fmt(s,modOf(s,0))}</td><td data-l="스탯 15">${fmt(s,modOf(s,15))}</td><td data-l="스탯 30">${fmt(s,modOf(s,30))}</td></tr>`).join('')}</tbody></table>${ST.filter(s=>s.g===g).map(s=>`<h4>${s.n} · ${s.m}</h4><p>${s.d}</p>`).join('')}`;
-const wpTable=c=>Object.entries(WP).filter(([,w])=>w.c===c).map(([k,w])=>`<h4>${w.n}</h4><canvas class="spr" data-wpn="${k}" width="96" height="24" style="width:192px;height:48px"></canvas><p>${w.d}</p><table class="tb"><tbody>
+const wpTable=c=>Object.entries(WP).filter(([,w])=>w.c===c).map(([k,w])=>`<h4>${w.n}</h4><canvas class="spr" data-wpn="${k}" width="${4*CW}" height="${CW}" style="width:${8*CW}px;height:${2*CW}px"></canvas><p>${w.d}</p><table class="tb"><tbody>
 <tr><th>근접 사거리</th><td>${w.reach} px</td></tr><tr><th>근접 기본 피해</th><td>${w.dmg} (× 휘두르기 위력)</td></tr>
 ${w.tdmg?`<tr><th>투척 피해</th><td>${w.tdmg}</td></tr><tr><th>지닌 비수</th><td>제한 없음</td></tr><tr><th>투척 편각</th><td>±${(KNIFE_SPREAD*57.3).toFixed(1)}° (고정)</td></tr>`:''}
 ${w.bdmg?`<tr><th>총탄 피해</th><td>${w.bdmg}</td></tr><tr><th>사거리</th><td>${w.range} px</td></tr><tr><th>편각 배율</th><td>×${w.spr}</td></tr><tr><th>연사 배율</th><td>×${w.iv}</td></tr><tr><th>조준 배율</th><td>×${w.aim}</td></tr>`:''}
@@ -649,21 +651,21 @@ const ENC=[
   {t:'승패',h:`<h3>승패</h3><p>살아 있는 인물이 한 진영만 남고, 날아다니는 발사체가 모두 사라지면 전투가 끝난다. 남은 진영이 승리한다. 마지막 순간 서로 쓰러뜨려 아무도 남지 않으면 <b>전멸</b>이다.</p><p>두 진영 이상이 참전해야 승부가 난다. 한 진영만 넣으면 그 진영이 곧바로 이긴다.</p>`}
  ]},
  {t:'진영',p:[
-  {t:'진영과 배색',h:()=>`<h3>진영과 배색</h3><p>진영은 옷의 배색으로 구분한다. 각 진영은 주색·밝은색·어두운색 세 가지 팔레트를 가지며, 옷의 바탕·장식·허리띠 등에 나뉘어 칠해진다. 바지와 신발은 진영과 무관하다.</p><table class="tb"><tbody>${FACTIONS.map((F,i)=>`<tr><td>${F.pal.map(sw).join(' ')}</td><td><b>${F.name}</b></td><td><canvas data-lineup="${i}" width="96" height="24" style="width:96px;height:24px"></canvas></td></tr>`).join('')}</tbody></table>`},
+  {t:'진영과 배색',h:()=>`<h3>진영과 배색</h3><p>진영은 옷의 배색으로 구분한다. 각 진영은 주색·밝은색·어두운색 세 가지 팔레트를 가지며, 옷의 바탕·장식·허리띠 등에 나뉘어 칠해진다. 바지와 신발은 진영과 무관하다.</p><table class="tb"><tbody>${FACTIONS.map((F,i)=>`<tr><td>${F.pal.map(sw).join(' ')}</td><td><b>${F.name}</b></td><td><canvas data-lineup="${i}" width="${4*CW}" height="${CW}" style="width:${4*CW}px;height:${CW}px"></canvas></td></tr>`).join('')}</tbody></table>`},
   {t:'편성',h:`<h3>편성</h3><p>진영마다 <b>근접·투척·화기</b> 세 무기 계열과 <b>능숙·서투름</b> 두 유형을 곱한 여섯 칸에 인원을 정한다. 한 칸은 최대 20명, 전체는 최대 140명이다.</p><p>진영 목록의 네모를 눌러 참전·불참을 바꾸고, 이름을 눌러 아래 편집 칸에서 인원을 고친다. 편집 칸 오른쪽에는 그 진영 배색으로 그린 견본 인물이 보인다.</p><p>같은 칸의 인물이라도 무기 종류(근접은 검·도끼·몽둥이, 화기는 권총·장총), 생김새, 스탯은 저마다 무작위로 정해진다.</p>`},
   {t:'배치 방식',h:`<h3>배치 방식</h3><ul><li><b>진영별로 모여서</b> — 진영들이 경기장 둘레에 고르게 자리 잡고, 각자 반지름 약 30px 안에 모여 시작한다. 가까운 진영끼리 먼저 부딪힌다.</li><li><b>처음부터 뒤섞여</b> — 모든 인물이 경기장 곳곳에 무작위로 흩어져 시작한다.</li></ul>`},
   {t:'빠른 구성',h:()=>`<h3>빠른 구성</h3><p>미리 짜 둔 편성을 한 번에 불러온다. 불러온 뒤에도 자유롭게 고칠 수 있다.</p><ul>${PRESETS.map(p=>`<li><b>${p.n}</b> — ${p.d}</li>`).join('')}</ul>`}
  ]},
  {t:'인물',p:[
-  {t:'종이인형',h:`<h3>종이인형</h3><p>모든 인물은 같은 몸체 위에 부품을 정해진 자리에 붙여 그린다. 그린 뒤 바깥에 1px 검은 테두리를 두른다.</p><canvas class="spr" data-lineup="-1" width="192" height="24" style="width:384px;height:48px"></canvas><ul><li><b>몸체</b> — 머리, 몸통, 두 팔, 두 다리. 피부색 5가지.</li><li><b>머리 모양</b> 7가지 — 짧은 머리, 긴 머리, 꽁지머리, 닭벼슬 머리, 민머리, 모자, 상투.</li><li><b>머리색</b> 7가지.</li><li><b>옷</b> 4가지 — 튜닉, 로브, 조끼, 갑옷.</li><li><b>옷 팔레트</b> — 진영의 세 가지 색.</li><li><b>무기</b> — 앞손에 쥐고, 동작 프레임마다 정해진 각도로 붙는다.</li></ul><p>인물이 생겨날 때 모든 동작 프레임을 미리 그려 한 장의 시트로 만들어 둔다.</p>`},
-  {t:'네 방향',h:`<h3>네 방향</h3><p>모든 동작은 <b>비스듬한 앞모습</b>과 <b>비스듬한 뒷모습</b> 두 벌로 그려지고, 좌우반전을 더해 오른쪽 앞·왼쪽 앞·오른쪽 뒤·왼쪽 뒤 네 방향이 된다.</p><canvas class="spr" data-dirs="1" width="96" height="24" style="width:192px;height:48px"></canvas><ul><li>앞모습은 눈과 입, 옷 앞면 장식이 보인다. 무기 든 팔이 몸 앞에 온다.</li><li>뒷모습은 얼굴이 머리카락에 가리고 옷이 한 톤 어둡다. 무기 든 팔이 몸 너머로 가서 가려진다.</li><li>상대(또는 날아오는 발사체)가 아래쪽에 있으면 앞모습, 위쪽이면 뒷모습. 높이 차가 3px 이내면 직전 방향을 유지한다.</li></ul>`},
+  {t:'종이인형',h:`<h3>종이인형</h3><p>모든 인물은 같은 몸체 위에 부품을 정해진 자리에 붙여 그린다. 그린 뒤 바깥에 1px 검은 테두리를 두른다.</p><canvas class="spr" data-lineup="-1" width="${8*CW}" height="${CW}" style="width:${16*CW}px;height:${2*CW}px"></canvas><ul><li><b>몸체</b> — 머리, 몸통, 두 팔, 두 다리. 피부색 5가지.</li><li><b>머리 모양</b> 7가지 — 짧은 머리, 긴 머리, 꽁지머리, 닭벼슬 머리, 민머리, 모자, 상투.</li><li><b>머리색</b> 7가지.</li><li><b>옷</b> 4가지 — 튜닉, 로브, 조끼, 갑옷.</li><li><b>옷 팔레트</b> — 진영의 세 가지 색.</li><li><b>무기</b> — 앞손에 쥐고, 동작 프레임마다 정해진 각도로 붙는다.</li></ul><p>인물이 생겨날 때 모든 동작 프레임을 미리 그려 한 장의 시트로 만들어 둔다.</p>`},
+  {t:'네 방향',h:`<h3>네 방향</h3><p>모든 동작은 <b>비스듬한 앞모습</b>과 <b>비스듬한 뒷모습</b> 두 벌로 그려지고, 좌우반전을 더해 오른쪽 앞·왼쪽 앞·오른쪽 뒤·왼쪽 뒤 네 방향이 된다.</p><canvas class="spr" data-dirs="1" width="${4*CW}" height="${CW}" style="width:${8*CW}px;height:${2*CW}px"></canvas><ul><li>앞모습은 눈과 입, 옷 앞면 장식이 보인다. 무기 든 팔이 몸 앞에 온다.</li><li>뒷모습은 얼굴이 머리카락에 가리고 옷이 한 톤 어둡다. 무기 든 팔이 몸 너머로 가서 가려진다.</li><li>상대(또는 날아오는 발사체)가 아래쪽에 있으면 앞모습, 위쪽이면 뒷모습. 높이 차가 3px 이내면 직전 방향을 유지한다.</li></ul>`},
   {t:'유형',h:()=>{const h=STK.hos,r=TYPE.raw.st,p=TYPE.pro.st;return`<h3>능숙과 서투름</h3><p>인물은 <b>능숙</b> 또는 <b>서투름</b> 유형으로 태어난다. 유형은 체력과 스탯이 뽑히는 범위를 정한다.</p><table class="tb"><thead><tr><th></th><th>체력</th><th>스탯</th></tr></thead><tbody><tr><td><b>능숙</b></td><td>${TYPE.pro.hp.join('~')}</td><td>각 ${p.join('~')}</td></tr><tr><td><b>서투름</b></td><td>${TYPE.raw.hp.join('~')}</td><td>각 ${r.join('~')}</td></tr></tbody></table><p>무기 계열에 맞는 스탯 묶음(근접은 휘두르기, 투척은 투척, 화기는 사격)에는 <b>+${FOCUS}</b>가 더해진다(최대 ${STMAX}).</p><p>서투른 인물은 쳐내기 최대 충전량이 ${fmt(h,modOf(h,r[0]))}~${fmt(h,modOf(h,r[1]))}이다. 1회에 못 미치는 인물은 아예 쳐내지 못하고, 나머지도 한 번 쳐내면 다시 차기까지 수 초가 걸린다. 쳐낼 수 있는 틈(변초·수습)도 좁고 도약도 짧아 엄호는 거의 하지 못한다. 점멸은 <b>쓸 수 없다</b>(신법 스탯이 반드시 0).</p><p>능숙한 인물은 점멸 쿨다운이 ${fmt(STK.jmy,modOf(STK.jmy,p[1]))}~${fmt(STK.jmy,modOf(STK.jmy,p[0]))}이고, 충전이 ${fmt(h,modOf(h,p[0]))}~${fmt(h,modOf(h,p[1]))}에 이르고 빨리 차며, 틈이 넓고 도약이 길어 자기 몸은 물론 곁의 아군까지 지킨다. 목표도 더 자주 다시 고른다.</p>`}},
   {t:'체력',h:`<h3>체력 (파라메터)</h3><p>인물이 가진 파라메터는 체력 하나다. 공격을 맞으면 피해만큼 줄고, 0이 되면 쓰러진다. 쓰러진 인물은 다시 일어나지 않는다.</p><p>체력은 스탯과 달리 보정치를 거치지 않는 값 그 자체다.</p>`},
   {t:'스탯과 보정치',h:`<h3>스탯과 보정치</h3><p><b>스탯</b>은 0~${STMAX}의 정수다. 스탯 자체는 속도나 시간이 아니라, 전투 행동의 한 부분에 대한 <b>보정치</b>를 만드는 값이다.</p><p>보정치는 각각 스탯 하나에 대응한다. 보정치는 스탯 0일 때의 값과 스탯 ${STMAX}일 때의 값 사이를 곧게 잇는다. 스탯이 높을수록 빨라지거나, 강해지거나, 거리가 길어지거나, 시간이 짧아진다. 상한은 현실보다 영웅적인 움직임에 맞춰 높게 잡혀 있다.</p><p>예: <b>출수</b> 스탯 15 → 휘두르기 선딜레이 ${fmt(STK.chu,modOf(STK.chu,15))}. 스탯 ${STMAX} → ${fmt(STK.chu,modOf(STK.chu,STMAX))}.</p><p>스탯 탭에서 동작별로 묶어 모든 스탯과 보정치를 볼 수 있다.</p>`}
  ]},
  {t:'스탯',p:Object.entries(GROUPS).map(([g,n])=>({t:n,h:()=>`<h3>${n} 스탯</h3>${statTable(g)}`}))},
  {t:'동작',p:[
-  ...ACTN.map(a=>({t:a.n,h:`<h3>${a.n}</h3><p>${ACT[a.k].length}프레임. 위는 앞모습, 아래는 뒷모습.</p><canvas class="spr" data-act="${a.k}" data-w="${a.w}" width="${ACT[a.k].length*24}" height="48" style="width:${ACT[a.k].length*72}px;height:144px"></canvas><p>${a.d}</p>`})),
+  ...ACTN.map(a=>({t:a.n,h:`<h3>${a.n}</h3><p>${ACT[a.k].length}프레임. 위는 앞모습, 아래는 뒷모습.</p><canvas class="spr" data-act="${a.k}" data-w="${a.w}" width="${ACT[a.k].length*CW}" height="${2*CW}" style="width:${ACT[a.k].length*CW*3}px;height:${CW*6}px"></canvas><p>${a.d}</p>`})),
   {t:'선딜과 후딜',h:`<h3>선딜레이와 후딜레이</h3><p>행동 상태는 몇 부류로 나뉜다. 이 구분이 쳐내기를 할 수 있는지를 정한다.</p><table class="tb"><thead><tr><th>부류</th><th>상태</th></tr></thead><tbody><tr><td><b>자유</b></td><td>서있기·걷기·뛰기 — 언제든 쳐낼 수 있다.</td></tr><tr><td><b>선딜레이</b></td><td>휘두르기 준비, 투척 준비, 조준, 연사 간격의 뒤쪽 절반</td></tr><tr><td><b>후딜레이</b></td><td>휘두르기 후딜, 쳐내졌을 때 경직, 투척 후딜, 연사 간격의 앞쪽 절반, 재장전, 쳐내기 후딜</td></tr><tr><td><b>불가</b></td><td>맞기(${HIT_STUN}초), 쓰러짐</td></tr></tbody></table><p>연사 간격은 둘로 나뉜다. 앞쪽 절반은 방금 쏜 발의 후딜레이(뒤쪽 수습 비중만큼 쳐내기 가능), 뒤쪽 절반은 다음 발의 선딜레이(앞쪽 변초 비중만큼 쳐내기 가능)다. 그래서 연사하는 인물도 사격 중간에 쳐낼 틈이 두 번 생긴다.</p>`}
  ]},
  {t:'무기',p:[
@@ -677,7 +679,7 @@ const ENC=[
   {t:'쳐내기',h:`<h3>쳐내기</h3><p>근접 무기는 물론 비수, 총 개머리판으로도 쳐낸다. 공격이 들어오면 먼저 <b>점멸</b>로 피할 수 있는지 보고, 피할 수 없으면 쳐내기를, 그것도 안 되면 아군의 <b>엄호 도약</b>을 기다린다. 쳐낼 때는 불꽃과 고리 모양 섬광이 인다(발사체를 쳐내면 푸른 섬광). 근접 공격이 들어오는 순간, 또는 발사체가 12px 안으로 다가오는 순간 다음을 모두 만족하면 반드시 쳐낸다.</p><ul><li>쳐내기 충전이 1 이상 있다(쳐내면 1을 쓴다).</li><li>자유 상태이거나,</li><li>선딜레이 중이면 경과 시간이 선딜레이 × <b>변초</b> 보정치 이내이거나,</li><li>후딜레이 중이면 남은 시간이 후딜레이 × <b>수습</b> 보정치 이내다.</li></ul><p>쳐내면 하던 동작(선딜·후딜 모두)을 버리고 휘두르기 모양의 쳐내기 동작을 한 뒤 <b>쳐내기 후딜레이</b>에 들어간다. 이것도 후딜레이이므로 수습 범위 안이면 연이어 다시 쳐낼 수 있다.</p><p>충전은 초당 최대 충전량의 ${PC_RATE*100}%씩 찬다. 최대 충전량이 클수록 빨리 찬다. 발사체 하나에는 인물마다 한 번만 판정하며, 한 번 놓치면 그 발사체는 다시 쳐낼 수 없다.</p>`},
   {t:'발사체 되돌리기',h:`<h3>발사체 되돌리기</h3><p>비수와 총탄은 <b>피아를 가리지 않는다</b>. 던진 사람(잠깐 동안)만 빼고, 경로에 있는 누구든 맞힌다. 같은 편 사이로 쏘면 같은 편이 맞을 수 있다.</p><p>발사체를 쳐내면 발사체는 쳐낸 인물의 자리를 지나 <b>반사각 법칙</b>에 따라 꺾인다. 쳐낸 순간 쳐낸 인물에서 발사체로 향하는 방향을 법선으로 삼아, 입사각과 같은 각도로 반대편으로 튕겨 나가는 방향이 원래 날아가야 할 방향이다. 여기에 ±${(DEF_SPREAD*57.3).toFixed(1)}° 안의 무작위 오차가 더해진다. 정면으로 날아온 발사체는 거의 왔던 길로 되돌아가고, 비스듬히 스친 발사체는 비스듬히 빗나간다. 속도는 그대로다. 되돌린 발사체의 주인은 쳐낸 인물이 되어, 그 발사체로 쓰러뜨리면 쳐낸 인물의 처치가 된다. 되돌린 발사체는 푸르게 빛난다.</p><p>튕긴 발사체는 누구를 노리지 않으므로 적에게 갈 수도, 아군에게 갈 수도, 허공으로 갈 수도 있다. 정면으로 쏜 사람에게는 되돌아가기 쉽다. 그 사람이 또 쳐낼 수 있으면 다시 튕겨, 능숙한 인물끼리는 발사체가 여러 번 오가기도 한다.</p>`},
   {t:'투척',h:`<h3>투척</h3><ul><li>투척 쿨다운이 끝났고 적이 130px 안이면 투척 선딜레이에 들어간다.</li><li>선딜레이가 끝나면 비수가 손을 떠난다. 대상의 움직임을 내다보고 조금 앞을 겨눈다. 편각은 ±${(KNIFE_SPREAD*57.3).toFixed(1)}°로 고정.</li><li>이어 투척 후딜레이, 그리고 다음 투척까지 쿨다운이 돈다.</li><li>비수는 <b>수에 제한이 없고 재장전도 없다</b>. 총탄(${BSPD} px/초)보다는 느리지만 초당 ${STK.eok.a}~${STK.eok.b}px로 충분히 빠르다. 비수도 이번 프레임에 지나간 길을 옅은 선으로 그린다.</li><li>벽에 닿은 비수는 바닥에 떨어져 남는다.</li><li>적이 16px 안으로 붙으면 던지지 않고 비수로 벤다(휘두르기 규칙).</li></ul>`},
-  {t:'점멸',h:()=>`<h3>점멸</h3><p>피격당할 위기에 <b>쳐내기보다 먼저</b> 쓰는 순간이동이다. 근접 공격이 들어오는 순간, 또는 발사체가 12px 안으로 다가오는 순간에 판단한다.</p><ul><li>점멸 쿨다운(신법 스탯의 보정치)이 다 돌았고, 맞기·쓰러짐 상태가 아니어야 한다. 하던 동작은 끊기지 않고 이어진다.</li><li>방향은 <b>자기에게 가까운 발사체들로부터 가장 멀어지는 쪽</b>이다. 90px 안의 발사체마다 가까울수록 크게 밀어내는 힘을 더해 방향을 정하며, 근접 공격이면 공격자도 밀어내는 쪽에 넣는다.</li><li>거리는 ${BLINK_D}px로 고정이다(벽에 막히면 짧아진다).</li><li>옮겨 간 자리에서도 이번 공격을 피할 수 없다면(근접 사거리 안이거나 발사체 경로 위라면) 점멸하지 않고 쳐내기로 넘어간다.</li><li>점멸한 자리에는 잔상이 남고 푸른 고리가 번진다.</li></ul><table class="tb"><tbody><tr><th>신법 0</th><td>사용 불가</td></tr><tr><th>신법 1</th><td>${fmt(STK.jmy,modOf(STK.jmy,1))}</td></tr><tr><th>신법 15</th><td>${fmt(STK.jmy,modOf(STK.jmy,15))}</td></tr><tr><th>신법 ${STMAX}</th><td>${fmt(STK.jmy,modOf(STK.jmy,STMAX))}</td></tr></tbody></table><p>서투른 인물은 신법이 반드시 0이라 점멸을 쓸 수 없다.</p>`},
+  {t:'점멸',h:()=>`<h3>점멸</h3><p>피격당할 위기에 <b>쳐내기보다 먼저</b> 쓰는 재빠른 <b>백스텝·사이드스텝</b>이다. 순간이동이 아니라 몸을 날려 비켜나는 동작이지만, 워낙 빨라서 한 프레임 만에 옮겨 간다. 근접 공격이 들어오는 순간, 또는 발사체가 12px 안으로 다가오는 순간에 판단한다.</p><ul><li>점멸 쿨다운(신법 스탯의 보정치)이 다 돌았고, 맞기·쓰러짐 상태가 아니어야 한다. 하던 동작은 끊기지 않고 이어진다.</li><li>방향은 <b>자기에게 가까운 발사체들로부터 가장 멀어지는 쪽</b>이다. 90px 안의 발사체마다 가까울수록 크게 밀어내는 힘을 더해 방향을 정하며, 근접 공격이면 공격자도 밀어내는 쪽에 넣는다.</li><li>거리는 ${BLINK_D}px로 고정이다(벽에 막히면 짧아진다).</li><li>옮겨 간 자리에서도 이번 공격을 피할 수 없다면(근접 사거리 안이거나 발사체 경로 위라면) 점멸하지 않고 쳐내기로 넘어간다.</li><li>지나온 길에는 잔상이 남고, 발밑에서 흙먼지가 튄다.</li></ul><table class="tb"><tbody><tr><th>신법 0</th><td>사용 불가</td></tr><tr><th>신법 1</th><td>${fmt(STK.jmy,modOf(STK.jmy,1))}</td></tr><tr><th>신법 15</th><td>${fmt(STK.jmy,modOf(STK.jmy,15))}</td></tr><tr><th>신법 ${STMAX}</th><td>${fmt(STK.jmy,modOf(STK.jmy,STMAX))}</td></tr></tbody></table><p>서투른 인물은 신법이 반드시 0이라 점멸을 쓸 수 없다.</p>`},
   {t:'사격',h:`<h3>사격</h3><ul><li>화기 사거리 안에 적이 들면 조준한다. 조준 시간 = 0.1초 + 거리 ÷ 조준 속도 × 무기 조준 배율. 조준은 선딜레이다.</li><li>조준이 끝나면 쏜다. 연사 시간마다 한 발씩, <b>탄을 다 쓰거나 대상이 쓰러질 때까지</b> 같은 대상을 쏜다.</li><li>연사 간격의 앞쪽 절반은 후딜레이, 뒤쪽 절반은 다음 발의 선딜레이다. 이 틈에 쳐내기를 하면 사격이 끊긴다.</li><li>탄을 다 쓰면 재장전한다(후딜레이). 쳐내기를 해서, 또는 대상이 쓰러져서 사격을 그만두었을 때는 남은 탄이 장탄수의 <b>절반 이하면 재장전</b>하고, 절반보다 많으면 재장전하지 않는다.</li><li>재장전은 늘 장탄수를 가득 채운다. 쳐내기나 피격으로 끊기면 남은 시간을 기억했다가 나중에 이어서 한다.</li><li>사격이 끊기면 조준이 풀려, 다음에는 다시 조준한다.</li><li>적이 16px 안으로 붙으면 쏘지 않고 개머리로 친다(휘두르기 규칙).</li></ul>`},
   {t:'총탄 궤적',h:`<h3>총탄 궤적</h3><p>총탄은 초당 ${BSPD}px로 날아, 한 화면 프레임에 수십 px를 지나간다. 그래서 총탄은 점이 아니라 <b>이번 프레임 동안 지나간 시작점과 도착점을 잇는 선분</b>으로 그린다.</p><ul><li>도중에 인물에게 맞으면 선분은 그 인물의 자리에서 끝난다.</li><li>도중에 쳐내기로 튕기면 선분은 그 인물의 자리를 지나 꺾여서, 튕겨 나간 방향으로 이어진다. 튕긴 뒤 구간은 푸르게 그린다.</li><li>배속을 올리면 한 화면 프레임에 여러 번 계산되므로 선분이 길어진다.</li></ul>`},
   {t:'피해와 쓰러짐',h:`<h3>피해와 쓰러짐</h3><ul><li>맞으면 피해만큼 체력이 줄고, 맞은 방향으로 밀려나며(총탄은 더 세게) ${HIT_STUN}초 동안 맞기 상태가 된다. 맞기 중에는 쳐낼 수 없다.</li><li>재장전 중에 맞으면 재장전이 끊기고 남은 시간을 기억한다.</li><li>체력이 0이 되면 쓰러진다. 쓰러뜨린 이가 적이면 처치로 기록되고, 같은 편이면 <b>아군 오사</b>로 기록된다.</li><li>같은 편 발사체에 맞은 횟수는 아군 피격으로 집계한다.</li></ul>`}
@@ -761,10 +763,10 @@ function renderList(){
  <button class="nm" data-sel="${i}">${F.name}</button><span class="tot" id="tot${i}">${total(i)}명</span></div>`).join('');
 }
 function lineup(c,f,ws,rows){const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,c.width,c.height);
- ws.forEach((w,k)=>g.drawImage(makeSheet(randLook(f<0?k%FACTIONS.length:f),w),0,(rows?rows[k]:0)*CW,CW,CW,k*24,0,CW,CW))}
+ ws.forEach((w,k)=>g.drawImage(makeSheet(randLook(f<0?k%FACTIONS.length:f),w),0,(rows?rows[k]:0)*CW,CW,CW,k*CW,0,CW,CW))}
 function renderEd(){
  const i=cur,F=FACTIONS[i],ed=$('#ed');ed.style.setProperty('--c',F.pal[0]);
- ed.innerHTML=`<div class="et"><h3 style="color:${F.pal[1]}">${F.name}</h3><canvas class="pv" width="96" height="24"></canvas></div>
+ ed.innerHTML=`<div class="et"><h3 style="color:${F.pal[1]}">${F.name}</h3><canvas class="pv" width="${4*CW}" height="${CW}"></canvas></div>
  <div class="cg"><span></span><span class="ch">능숙</span><span class="ch">서투름</span>
  ${CLS.map(c=>`<span>${c.n}</span>${[0,1].map(s=>`<span class="st"><button data-c="${c.k}" data-s="${s}" data-d="-1" aria-label="${c.n} ${s?'서투름':'능숙'} 줄이기">−</button><output id="o${c.k}${s}">${F.comp[c.k][s]}</output><button data-c="${c.k}" data-s="${s}" data-d="1" aria-label="${c.n} ${s?'서투름':'능숙'} 늘리기">+</button></span>`).join('')}`).join('')}</div>`;
  lineup(ed.querySelector('.pv'),i,['sword','knife','musket','axe'],[0,1,2,3]);
@@ -790,9 +792,9 @@ function renderEnc(){
  const ec=$('#ec');ec.innerHTML=typeof pg.h==='function'?pg.h():pg.h;ec.scrollTop=0;
  $('#pNum').textContent=`${tab.t} ${eP+1} / ${tab.p.length}`;
  $('#pgs .on')?.scrollIntoView({block:'nearest',inline:'nearest'});$('#tabs .on')?.scrollIntoView({block:'nearest',inline:'nearest'});
- ec.querySelectorAll('canvas[data-act]').forEach(c=>{const g=c.getContext('2d');g.imageSmoothingEnabled=false;const sh=makeSheet(randLook(ri(0,3)),c.dataset.w);ACT[c.dataset.act].forEach((fi,k)=>{g.drawImage(sh,fi*CW,0,CW,CW,k*24,0,CW,CW);g.drawImage(sh,fi*CW,2*CW,CW,CW,k*24,24,CW,CW)})});
- ec.querySelectorAll('canvas[data-lineup]').forEach(c=>{const f=+c.dataset.lineup,n=c.width/24;lineup(c,f,Array.from({length:n},(_,k)=>['sword','axe','club','knife','pistol','musket'][k%6]))});
- ec.querySelectorAll('canvas[data-dirs]').forEach(c=>{const g=c.getContext('2d');g.imageSmoothingEnabled=false;const sh=makeSheet(randLook(1),'sword');[0,1,2,3].forEach(r=>g.drawImage(sh,0,r*CW,CW,CW,r*24,0,CW,CW))});
+ ec.querySelectorAll('canvas[data-act]').forEach(c=>{const g=c.getContext('2d');g.imageSmoothingEnabled=false;const sh=makeSheet(randLook(ri(0,3)),c.dataset.w);ACT[c.dataset.act].forEach((fi,k)=>{g.drawImage(sh,fi*CW,0,CW,CW,k*CW,0,CW,CW);g.drawImage(sh,fi*CW,2*CW,CW,CW,k*CW,CW,CW,CW)})});
+ ec.querySelectorAll('canvas[data-lineup]').forEach(c=>{const f=+c.dataset.lineup,n=c.width/CW;lineup(c,f,Array.from({length:n},(_,k)=>['sword','axe','club','knife','pistol','musket'][k%6]))});
+ ec.querySelectorAll('canvas[data-dirs]').forEach(c=>{const g=c.getContext('2d');g.imageSmoothingEnabled=false;const sh=makeSheet(randLook(1),'sword');[0,1,2,3].forEach(r=>g.drawImage(sh,0,r*CW,CW,CW,r*CW,0,CW,CW))});
  ec.querySelectorAll('canvas[data-wpn]').forEach(c=>{const w=c.dataset.wpn;lineup(c,-1,[w,w,w,w],[0,1,2,3])});
 }
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;eT=+b.dataset.t;eP=0;renderEnc()});
