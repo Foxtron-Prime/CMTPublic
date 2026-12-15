@@ -44,7 +44,7 @@ canvas{image-rendering:pixelated}
 <button class="bt red" id="toSetup">전투 편성</button>
 <button class="bt" data-enc>백과사전</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.18 초안</span>
+<span class="ver">v0.19 초안</span>
 </section>
 
 <style>
@@ -216,7 +216,7 @@ const CG={melee:'swing',throw:'throw',gun:'shoot'};
 const TYPE={pro:{n:'능숙',st:[16,27],hp:[10,14]},raw:{n:'서투름',st:[0,6],hp:[8,11]}};
 /* 스포트라이트: 스타일리시한 행동마다 퍼포먼스 점수가 차오르고, 가장 높은 인물을 확대하며 시간을 늦춘다 */
 const PF={mparry:{n:'근접 공격 쳐내기',v:4},pparry:{n:'발사체 쳐내기',v:3},mguard:{n:'근접 공격 쳐내주기',v:6},pguard:{n:'발사체 쳐내주기',v:5},leap:{n:'도약해서 휘두르기',v:3},blink:{n:'점멸',v:2},kill:{n:'적 쓰러뜨리기',v:3}};
-const SP_BASE=5,SP_HOLD=1,THR_DECAY=.04,SP_ZOOM=2.6,SP_SLOW=.5,PF_DECAY=1.2;
+const SP_BASE=5,SP_HOLD=1,THR_DECAY=.04,SP_ZOOM=2.6,SP_SLOW=.2,PF_DECAY=1.2;
 let spot=null,spotStart=0,spotEnd=0,thr=SP_BASE,cam={x:W/2,y:H/2,z:1,ts:1},fxOn=true;
 const PUSH=75,GPUSH=55,BLINK_D=26,FOCUS=3,PC_RATE=.2,HIT_STUN=.25,KNIFE_SPREAD=.08,DEF_SPREAD=.2,PPUSH=45;
 /* ---------- 무기 ---------- */
