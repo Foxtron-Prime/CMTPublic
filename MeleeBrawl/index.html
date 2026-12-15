@@ -44,7 +44,7 @@ canvas{image-rendering:pixelated}
 <button class="bt red" id="toSetup">전투 편성</button>
 <button class="bt" data-enc>백과사전</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.9 초안</span>
+<span class="ver">v0.10 초안</span>
 </section>
 
 <style>
@@ -94,15 +94,16 @@ canvas{image-rendering:pixelated}
 .bm{flex:1;min-height:0;display:flex;flex-direction:column}
 .stage{flex:1;min-height:0;display:grid;place-items:center;position:relative;padding:0 6px}
 #cv{display:block;border:2px solid var(--ln);background:#7d6343;touch-action:manipulation}
-.side{display:grid;gap:5px;padding:5px 6px 6px;align-content:start}
-.tal{display:flex;flex-wrap:wrap;gap:3px 10px;padding:5px 8px;font-size:13px}
-.tal span{display:flex;align-items:center;gap:5px}
+.side{flex:none;display:grid;gap:5px;padding:5px 6px 6px;grid-template-rows:auto 18px 54px 66px;align-content:start;overflow:hidden}
+.tal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:20px;height:52px;overflow:hidden;gap:2px 8px;padding:5px 8px;font-size:12px;align-content:start}
+.tal span{display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden}
 .tal span.out{opacity:.35;text-decoration:line-through}
-.cnt{display:flex;gap:10px;flex-wrap:wrap;color:var(--mu);font-size:12px;padding:0 2px}
+.cnt{display:flex;gap:8px;white-space:nowrap;overflow:hidden;color:var(--mu);font-size:12px;padding:0 2px}
 .cnt b{color:var(--tx);font-weight:400}
-.log{list-style:none;margin:0;padding:0 2px;font-size:12px;color:#d8c8ac;display:grid;gap:1px}
+.log{list-style:none;margin:0;padding:0 2px;font-size:12px;line-height:18px;color:#d8c8ac;display:grid;grid-auto-rows:18px;height:54px;overflow:hidden}
 .log li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.uc{padding:6px 8px;font-size:13px;min-height:58px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center}
+.uc{padding:6px 8px;font-size:13px;height:66px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center}
+.uc>div:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .uc .hp{grid-column:1;height:8px;background:#000;border:1px solid var(--ln)}
 .uc .hp i{display:block;height:100%;background:#6fd04a}
 .uc .pips{display:flex;gap:3px;grid-column:1}
@@ -110,7 +111,7 @@ canvas{image-rendering:pixelated}
 .uc .pips i.f{background:var(--cy)}
 .uc .bt{grid-row:1/4;grid-column:2;min-height:44px}
 .uc .hint{grid-column:1/3;color:var(--mu)}
-@media(min-width:760px) and (min-aspect-ratio:5/4){.bm{flex-direction:row}.side{width:310px}.log li{white-space:normal}}
+@media(min-width:760px) and (min-aspect-ratio:5/4){.bm{flex-direction:row}.side{width:310px;grid-template-rows:auto auto auto 66px}.tal{grid-template-columns:repeat(2,minmax(0,1fr));height:auto}.cnt{flex-wrap:wrap;white-space:normal}.log{height:auto;grid-auto-rows:auto;line-height:1.5}.log li{white-space:normal}}
 .ov{position:absolute;inset:0;display:none;place-items:center;background:rgba(5,3,2,.6);z-index:5;padding:12px}
 .ov.on{display:grid}
 .mn{padding:16px;display:grid;gap:8px;width:min(300px,100%);text-align:center}
@@ -224,12 +225,12 @@ const WP={
  musket:{n:'장총',c:'gun',reach:11,dmg:2,bdmg:8,range:190,spr:.5,iv:1.6,aim:1.3,d:'멀리 정확히, 무겁게 쏘지만 조준과 연사가 느리다.'}
 };
 const FACTIONS=[
- {name:'붉은 칼단',pal:['#c8323c','#ef7a6e','#6e1820'],on:true,comp:mk([20,0],[0,0],[0,0])},
- {name:'푸른 늑대단',pal:['#2f63c8','#74a2f0','#182f6a'],on:true,comp:mk([20,0],[0,0],[0,0])},
- {name:'초록 사냥꾼',pal:['#3c9a3a','#86d26f','#1d4f1f'],on:true,comp:mk([0,0],[20,0],[0,0])},
- {name:'황금 상단',pal:['#d8a21c','#f6d965','#76550e'],on:true,comp:mk([0,0],[20,0],[0,0])},
- {name:'보라 결사',pal:['#8344c6','#bb8cf0','#3e1d66'],on:true,comp:mk([0,0],[0,0],[20,0])},
- {name:'잿빛 용병',pal:['#d6d3c9','#ffffff','#6b6860'],on:true,comp:mk([0,0],[0,0],[20,0])}
+ {name:'붉은 칼단',pal:['#c8323c','#ef7a6e','#6e1820'],on:true,comp:mk([5,0],[0,0],[0,0])},
+ {name:'푸른 늑대단',pal:['#2f63c8','#74a2f0','#182f6a'],on:true,comp:mk([5,0],[0,0],[0,0])},
+ {name:'초록 사냥꾼',pal:['#3c9a3a','#86d26f','#1d4f1f'],on:true,comp:mk([0,0],[5,0],[0,0])},
+ {name:'황금 상단',pal:['#d8a21c','#f6d965','#76550e'],on:true,comp:mk([0,0],[5,0],[0,0])},
+ {name:'보라 결사',pal:['#8344c6','#bb8cf0','#3e1d66'],on:true,comp:mk([0,0],[0,0],[5,0])},
+ {name:'잿빛 용병',pal:['#d6d3c9','#ffffff','#6b6860'],on:true,comp:mk([0,0],[0,0],[5,0])}
 ];
 const SKIN=['#f2c9a0','#e0ac7e','#c68a5a','#8d5a3b','#f7d8bb'];
 const HAIRC=['#2a1d15','#5a3622','#a0642c','#d8b25a','#e8e0d0','#8a2e1a','#3a3a44'];
@@ -731,7 +732,7 @@ cv.addEventListener('pointerdown',e=>{
 });
 /* 편성 */
 const PRESETS=[
- {n:'기본',d:'여섯 진영이 능숙한 사용자 20명씩. 붉은 칼단·푸른 늑대단은 근접, 초록 사냥꾼·황금 상단은 투척, 보라 결사·잿빛 용병은 화기. 총 120명.',f:()=>FACTIONS.forEach((F,i)=>{F.on=true;F.comp=i<2?mk([20,0],[0,0],[0,0]):i<4?mk([0,0],[20,0],[0,0]):mk([0,0],[0,0],[20,0])})},
+ {n:'기본',d:'여섯 진영이 능숙한 사용자 5명씩. 붉은 칼단·푸른 늑대단은 근접, 초록 사냥꾼·황금 상단은 투척, 보라 결사·잿빛 용병은 화기. 총 30명.',f:()=>FACTIONS.forEach((F,i)=>{F.on=true;F.comp=i<2?mk([5,0],[0,0],[0,0]):i<4?mk([0,0],[5,0],[0,0]):mk([0,0],[0,0],[5,0])})},
  {n:'혼성 편성',d:'네 진영, 진영마다 근접 6(능숙 2) · 투척 3(능숙 1) · 화기 2(능숙 1).',f:()=>FACTIONS.forEach((F,i)=>{F.on=i<4;F.comp=mk([2,4],[1,2],[1,1])})},
  {n:'고수 셋 vs 오합지졸',d:'붉은 칼단은 능숙한 근접 3명뿐, 나머지 세 진영은 서투른 12명씩.',f:()=>FACTIONS.forEach((F,i)=>{F.on=i<4;F.comp=i===0?mk([3,0],[0,0],[0,0]):mk([0,7],[0,3],[0,2])})},
  {n:'비수 소나기',d:'네 진영 모두 투척 위주. 되돌리기가 쏟아진다.',f:()=>FACTIONS.forEach((F,i)=>{F.on=i<4;F.comp=mk([2,0],[2,6],[0,0])})},
