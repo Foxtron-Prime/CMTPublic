@@ -44,7 +44,7 @@ canvas{image-rendering:pixelated}
 <button class="bt red" id="toSetup">전투 편성</button>
 <button class="bt" data-enc>백과사전</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.11 초안</span>
+<span class="ver">v0.12 초안</span>
 </section>
 
 <style>
@@ -140,7 +140,7 @@ canvas{image-rendering:pixelated}
 <div class="uc pn" id="uc"></div>
 </div></div>
 <div class="ov" id="ovMenu"><div class="mn pn"><h2 id="mnT">일시정지</h2><p id="mnP"></p>
-<button class="bt" id="resume">계속하기</button><button class="bt" id="fxB">인상적인 순간 연출: 켜짐</button><button class="bt red" id="again">같은 편성으로 다시</button><button class="bt" data-go="setup">편성으로</button><button class="bt" data-enc>백과사전</button><button class="bt" data-go="title">타이틀로</button></div></div>
+<button class="bt" id="resume">계속하기</button><button class="bt on" id="fxB">스포트라이트: 켜짐</button><button class="bt red" id="again">같은 편성으로 다시</button><button class="bt" data-go="setup">편성으로</button><button class="bt" data-enc>백과사전</button><button class="bt" data-go="title">타이틀로</button></div></div>
 <div class="ov" id="ovStat"><div class="sm pn"><div class="sh"><h3 id="smT"></h3><button class="bt" id="smX">닫기</button></div><div class="bd" id="smB"></div></div></div>
 </section>
 
@@ -214,10 +214,10 @@ function modOf(s,v){if(s.z){if(v<=0)return 0;return s.a+(s.b-s.a)*(clamp(v,1,STM
 function fmt(s,m){if(s.z&&m===0)return'사용 불가';switch(s.u){case'%':return Math.round(m*100)+'%';case'배':return'×'+m.toFixed(2);case'초':return m.toFixed(2)+'초';case'rad':return'±'+(m*57.3).toFixed(1)+'°';case'회':return m.toFixed(1)+'회';case'발':return m+'발';default:return Math.round(m)+' '+s.u}}
 const CG={melee:'swing',throw:'throw',gun:'shoot'};
 const TYPE={pro:{n:'능숙',st:[16,27],hp:[10,14]},raw:{n:'서투름',st:[0,6],hp:[8,11]}};
-/* 인상적인 순간 */
-const MOMENTS={mparry:'근접 공격 쳐내기',pparry:'발사체 쳐내기',mguard:'근접 공격 쳐내주기',pguard:'발사체 쳐내주기',leap:'도약해서 휘두르기'};
-const M_QUIET=2,M_LOCK=3,HL_ZOOM=2.4,HL_SLOW=.08,HL_IN=.12,HL_HOLD=.7,HL_OUT=.45;
-let mLast={},hlLast=-1e9,hl=null,fxOn=true;
+/* 스포트라이트: 스타일리시한 행동마다 퍼포먼스 점수가 차오르고, 가장 높은 인물을 확대하며 시간을 늦춘다 */
+const PF={mparry:{n:'근접 공격 쳐내기',v:4},pparry:{n:'발사체 쳐내기',v:3},mguard:{n:'근접 공격 쳐내주기',v:6},pguard:{n:'발사체 쳐내주기',v:5},leap:{n:'도약해서 휘두르기',v:3},blink:{n:'점멸',v:2},kill:{n:'적 쓰러뜨리기',v:3}};
+const SP_ON=13,SP_OFF=5,SP_FULL=19,SP_ZOOM=2.6,SP_SLOW=.1,PF_DECAY=2.4;
+let spot=null,cam={x:W/2,y:H/2,z:1,ts:1},fxOn=true;
 const PUSH=75,GPUSH=55,BLINK_D=26,FOCUS=3,PC_RATE=.2,HIT_STUN=.25,KNIFE_SPREAD=.08,DEF_SPREAD=.2,PPUSH=45;
 /* ---------- 무기 ---------- */
 const WP={
@@ -381,7 +381,7 @@ function makeUnit(f,cls,pro,x,y){
   ph2:rnd(0,7),kills:0,parries:0,name:pick(SUR)+pick(GIV),sheet:makeSheet(lk,w),lk};
 }
 function spawn(isDemo){
- demo=!!isDemo;units=[];projs=[];parts=[];ghosts=[];T=0;ended=0;endT=0;sel=null;logs=[];uid=0;stats={parry:0,redir:0,ff:0,guard:0,blink:0};mLast={};hlLast=-1e9;hl=null;
+ demo=!!isDemo;units=[];projs=[];parts=[];ghosts=[];T=0;ended=0;endT=0;sel=null;logs=[];uid=0;stats={parry:0,redir:0,ff:0,guard:0,blink:0};spot=null;cam={x:W/2,y:H/2,z:1,ts:1};
  gg.drawImage(floor,0,0);
  const plan=[];
  if(demo){for(let f=0;f<4;f++)plan.push({f,list:[['melee',1,1],['melee',0,2],['throw',1,1],['gun',0,1],['gun',1,1]]})}
@@ -413,11 +413,7 @@ function doParry(u,sx,sy){if(u.cls==='gun'&&(u.st==='fire'||u.st==='aim'))u.wr=u
 function parryFx(x,y,blue){sparks(x,y,12,12,blue?['#ffffff','#9ff1ff','#7fe8ff','#ffd34a']:['#ffffff','#fff6c0','#ffd34a','#ffb030']);parts.push({x,y,z:12,vx:0,vy:0,vz:0,c:blue?'#9ff1ff':'#fff6c0',l:.18,m:.18,g:0,ring:9});parts.push({x,y,z:12,vx:0,vy:0,vz:0,c:'#ffffff',l:.07,g:0,big:1})}
 function sparks(x,y,z,n,cols){for(let i=0;i<n;i++){const a=rnd(0,7),s=rnd(30,90);parts.push({x,y,z,vx:Math.cos(a)*s,vy:Math.sin(a)*s*.6,vz:rnd(10,60),c:pick(cols),l:rnd(.15,.35),g:60})}}
 const fname=u=>`<b style="color:${FACTIONS[u.f].pal[1]}">${u.name}</b>`;
-function moment(k,x,y){
- if(demo)return;const quiet=T-(mLast[k]??-1e9)>=M_QUIET;mLast[k]=T;
- if(!fxOn||!quiet||hl||T-hlLast<M_LOCK)return;
- hlLast=T;hl={k,x,y:y-8,t:0};
-}
+function perf(u,k){if(demo||!u)return;u.pf=(u.pf||0)+PF[k].v}
 function addLog(html){if(demo)return;logs.unshift(html);if(logs.length>8)logs.pop();logDirty=1}
 function damage(t,dmg,src,how,dx,dy){
  interrupt(t);
@@ -425,7 +421,7 @@ function damage(t,dmg,src,how,dx,dy){
  t.hp=Math.max(0,t.hp-dmg);sparks(t.x,t.y,11,5,['#b3202c','#8a1620','#d8404a']);
  const ff=src&&src!==t&&src.f===t.f;if(ff)stats.ff++;
  if(t.hp<=0){setSt(t,'down');sparks(t.x,t.y,2,6,['#b99a6a','#8f7450']);
-  if(src&&src!==t){if(!ff)src.kills++;addLog(`${fname(src)} → ${fname(t)} · ${how}${ff?' <b style="color:#ff8a6a">아군 오사</b>':''}`)}
+  if(src&&src!==t){if(!ff){src.kills++;perf(src,'kill')}addLog(`${fname(src)} → ${fname(t)} · ${how}${ff?' <b style="color:#ff8a6a">아군 오사</b>':''}`)}
   else addLog(`${fname(t)} 쓰러짐 · ${how}`);
  }else setSt(t,'hit',HIT_STUN,'x');
 }
@@ -435,11 +431,11 @@ function resolveMelee(a){
   if(tryBlink(t,a,null)){setSt(a,'swingR',a.M.hoe,'r');return}
   if(canParry(t)){
    doParry(t,a.x,a.y);const d=dist(a,t)||1;a.kx+=(a.x-t.x)/d*PUSH;a.ky+=(a.y-t.y)/d*PUSH;t.kx-=(a.x-t.x)/d*PPUSH;t.ky-=(a.y-t.y)/d*PPUSH;stats.parry++;
-   parryFx((a.x+t.x)/2,(a.y+t.y)/2);moment('mparry',(a.x+t.x)/2,(a.y+t.y)/2);setSt(a,'stagger',a.M.gyu,'r');return;
+   parryFx((a.x+t.x)/2,(a.y+t.y)/2);perf(t,'mparry');setSt(a,'stagger',a.M.gyu,'r');return;
   }
   const g=guard(t,a.x,a.y);
   if(g){doParry(g,a.x,a.y);const d=dist(a,g)||1;a.kx+=(a.x-g.x)/d*PUSH;a.ky+=(a.y-g.y)/d*PUSH;g.kx-=(a.x-g.x)/d*PPUSH;g.ky-=(a.y-g.y)/d*PPUSH;stats.parry++;
-   parryFx((a.x+g.x)/2,(a.y+g.y)/2);moment('mguard',(a.x+g.x)/2,(a.y+g.y)/2);setSt(a,'stagger',a.M.gyu,'r');return}
+   parryFx((a.x+g.x)/2,(a.y+g.y)/2);perf(g,'mguard');setSt(a,'stagger',a.M.gyu,'r');return}
   damage(t,a.W.dmg*a.M.wan,a,a.cls==='gun'?'개머리':a.W.n,t.x-a.x,t.y-a.y);
  }
  setSt(a,'swingR',a.M.hoe,'r');
@@ -460,7 +456,7 @@ function tryBlink(u,a,p){
  const row=(u.fy<0?2:0)+(u.face>0?0:1);ghosts.push({x:u.x,y:u.y,fr:frameOf(u),row,sh:u.sheet,l:.25,m:.25});
  sparks(u.x,u.y,10,6,['#9ff1ff','#ffffff']);u.x=nx;u.y=ny;sparks(nx,ny,10,6,['#9ff1ff','#ffffff']);
  parts.push({x:nx,y:ny,z:10,vx:0,vy:0,vz:0,c:'#9ff1ff',l:.15,m:.15,g:0,ring:7});
- u.bcd=u.M.jmy;stats.blink++;return true;
+ u.bcd=u.M.jmy;stats.blink++;perf(u,'blink');return true;
 }
 function leap(u,tx,ty){const ox=u.x,oy=u.y,row=(u.fy<0?2:0)+(u.face>0?0:1),n=Math.max(2,Math.min(6,Math.round(Math.hypot(tx-ox,ty-oy)/10)));
  for(let k=0;k<n;k++)ghosts.push({x:ox+(tx-ox)*k/n,y:oy+(ty-oy)*k/n,fr:5+k%4,row,sh:u.sheet,l:.16+k*.03,m:.2+k*.03});u.x=tx;u.y=ty;u.vx=u.vy=0}
@@ -477,7 +473,7 @@ function guard(v,sx,sy){
 function startSwing(u,t,d){
  const reach=u.W.reach;
  if(d>reach){ // 도약: 한 프레임 만에 다가서며 잔상을 남긴다
-  moment('leap',(u.x+t.x)/2,(u.y+t.y)/2);
+  perf(u,'leap');
   const nx=(t.x-u.x)/d,ny=(t.y-u.y)/d;
   leap(u,clamp(t.x-nx*(reach-3),12,W-12),clamp(t.y-ny*(reach-3),30,H-8));
  }
@@ -501,7 +497,7 @@ function fire(u){
 function stopFire(u){if(u.mag<=u.M.tan/2)startReload(u);else setSt(u,'move')}
 function startReload(u){setSt(u,'reload',u.rl>0?u.rl:u.M.jnj,'r');u.rl=0}
 function deflect(p,u,gd){
- moment(gd?'pguard':'pparry',u.x,u.y);
+ perf(u,gd?'pguard':'pparry');
  doParry(u,p.x,p.y);
  // 반사: 쳐낸 인물에서 발사체 쪽을 법선으로 삼아 입사각 = 반사각, 여기에 편각 오차를 더한다
  const sp=Math.hypot(p.vx,p.vy);let nx=p.x-u.x,ny=p.y-u.y,nl=Math.hypot(nx,ny);
@@ -649,7 +645,7 @@ const ENC=[
   {t:'난전이란',h:`<h3>난전이란</h3><p>여러 진영의 인물들이 한 경기장에 뒤섞여 싸우는 모습을 <b>내려다보며 지켜보는</b> 시뮬레이션이다. 플레이어는 싸움에 손대지 않는다. 시작 전에 진영별 인원을 정하고, 그 뒤로는 정해진 규칙대로 벌어지는 난투를 관전한다.</p><p>모든 인물은 같은 규칙을 따르지만 스탯이 저마다 달라서, 같은 검을 들어도 누구는 한 걸음에 뛰어들어 베고 누구는 쳐내기 한 번 못 하고 쓰러진다.</p><p>경기장은 가로 ${W}px, 세로 ${H}px의 흙바닥이고 돌벽으로 둘러싸여 있다.</p>`},
   {t:'화면 흐름',h:`<h3>화면 흐름</h3><ul><li><b>타이틀</b> — 뒤에서 시범 난전이 저절로 돌아간다. 전투 편성 또는 백과사전으로 간다.</li><li><b>전투 편성</b> — 빠른 구성, 배치 방식, 진영별 참전 여부와 인원을 정하고 전투를 개시한다.</li><li><b>전투</b> — 난전을 관전한다. 메뉴에서 다시 하기, 편성으로, 백과사전, 타이틀로 갈 수 있다.</li><li><b>백과사전</b> — 어느 화면에서든 열 수 있다. 탭으로 주제를 고르고, 탭 안의 페이지를 넘겨 읽는다.</li></ul>`},
   {t:'전투 화면',h:`<h3>전투 화면</h3><ul><li><b>메뉴</b> — 누르면 전투가 멈추고 메뉴가 열린다.</li><li><b>일시정지 / 재생</b> — 전투 시간을 멈추거나 다시 흐르게 한다.</li><li><b>배속</b> — ½×, 1×, 2×, 4×.</li><li><b>진영 현황</b> — 진영별 생존 인원. 전멸한 진영은 줄이 그어진다.</li><li><b>집계</b> — 쳐냄(근접 공격을 쳐낸 횟수, 엄호 포함), 되돌림(발사체를 쳐내 돌린 횟수), 아군 피격(같은 편 공격에 맞은 횟수), 엄호(도약해 아군 대신 쳐낸 횟수), 점멸(점멸로 피한 횟수), 경과 시간.</li><li><b>전투 기록</b> — 쓰러뜨림, 되돌림, 엄호가 최근 순으로 쌓인다.</li><li><b>인물 카드</b> — 경기장에서 인물을 누르면 이름·진영·유형·무기·체력·쳐내기 충전이 나오고, <b>능력치</b>로 모든 스탯과 보정치를 볼 수 있다. 고른 인물 머리 위에는 흰 표식과 체력 막대가 뜬다.</li></ul><p>체력이 깎인 인물은 머리 위에 작은 체력 막대가 보인다(초록 → 노랑 → 빨강).</p>`},
-  {t:'인상적인 순간',h:()=>`<h3>인상적인 순간</h3><p>다섯 가지 행동은 <b>인상적인 순간</b>으로 다뤄진다.</p><ul>${Object.values(MOMENTS).map(n=>`<li>${n}</li>`).join('')}</ul><p>강조가 일어나면 그 자리로 빠르게 ${HL_ZOOM}배 확대되고, 시뮬레이션이 원래 속도의 ${Math.round(HL_SLOW*100)}%로 매우 느려진다. 확대가 ${HL_IN}초 만에 끝나고 ${HL_HOLD}초 머문 뒤, ${HL_OUT}초 동안 배율이 원래대로 돌아오면서 재생 속도도 함께 돌아온다(모두 실제 시간).</p><h4>언제 강조되나</h4><ul><li>종류마다 따로 타이머가 있다. 그 종류의 행동이 일어날 때마다 타이머가 처음으로 돌아간다.</li><li>그 종류의 행동이 인게임 시간으로 <b>${M_QUIET}초 넘게</b> 일어나지 않다가 일어났을 때만 강조한다. 쉬지 않고 이어지는 같은 행동은 처음 한 번만 강조되거나, 아예 강조되지 않는다.</li><li>어떤 종류든 강조가 한 번 일어나면 인게임 시간으로 <b>${M_LOCK}초 동안</b>은 어떤 강조도 일어나지 않는다.</li></ul><p>전투 메뉴에서 이 연출을 끄거나 켤 수 있다. 타이틀의 시범 난전에서는 일어나지 않는다. 강조 중에도 인물을 눌러 고를 수 있다.</p>`},
+  {t:'스포트라이트',h:()=>`<h3>스포트라이트</h3><p>인물이 스타일리시한 행동을 할 때마다 그 인물의 <b>퍼포먼스 점수</b>가 차오른다. 카메라는 점수가 가장 높은 인물을 비추며 확대하고, 인게임 시간을 느리게 한다.</p><table class="tb"><thead><tr><th>행동</th><th>점수</th></tr></thead><tbody>${Object.values(PF).map(p=>`<tr><td>${p.n}</td><td>+${p.v}</td></tr>`).join('')}</tbody></table><p>쳐내주기(엄호)는 쳐내 준 인물이, 도약해서 휘두르기와 적 쓰러뜨리기는 공격한 인물이 점수를 얻는다.</p><h4>감소</h4><p>모든 인물의 점수는 실제 시간 1초마다 약 ${Math.round((1-Math.exp(-PF_DECAY))*100)}%씩 빠르게 줄어든다(배속을 올리면 그만큼 빨리 준다). 그래서 짧은 시간에 멋진 행동을 몰아서 해야 높은 점수가 쌓인다.</p><h4>비추기와 놓기</h4><ul><li>점수가 <b>${SP_ON}</b> 이상인 인물이 하나라도 생기면, 그중 점수가 가장 높은 인물을 스포트라이트한다.</li><li>스포트라이트한 인물은 점수가 <b>${SP_OFF}</b> 이하로 떨어지거나, 다른 인물의 점수가 그보다 높아질 때까지 계속 비춘다. 더 높은 인물이 나오면 그쪽으로 옮겨 간다.</li><li>확대 배율과 느려지는 정도는 비추는 인물의 점수를 따른다. 점수 ${SP_OFF}에서 1배·원래 속도, 점수 ${SP_FULL} 이상에서 ${SP_ZOOM}배·원래 속도의 ${Math.round(SP_SLOW*100)}%다. 점수가 줄면 화면이 서서히 축소되고 시간도 제 속도로 돌아온다.</li><li>비추는 동안 주변이 어두워지고, 왼쪽 위에 인물 이름과 점수가 뜬다. 인물 카드에서도 퍼포먼스 점수를 볼 수 있다.</li></ul><p>전투 메뉴에서 스포트라이트를 끄거나 켤 수 있다. 타이틀의 시범 난전에서는 일어나지 않는다.</p>`},
   {t:'승패',h:`<h3>승패</h3><p>살아 있는 인물이 한 진영만 남고, 날아다니는 발사체가 모두 사라지면 전투가 끝난다. 남은 진영이 승리한다. 마지막 순간 서로 쓰러뜨려 아무도 남지 않으면 <b>전멸</b>이다.</p><p>두 진영 이상이 참전해야 승부가 난다. 한 진영만 넣으면 그 진영이 곧바로 이긴다.</p>`}
  ]},
  {t:'진영',p:[
@@ -710,7 +706,7 @@ function refresh(){
  const uc=$('#uc');
  if(!sel){if(uc.dataset.s!=='-'){uc.dataset.s='-';uc.innerHTML='<span class="hint">경기장의 인물을 누르면 인물 카드가 열립니다.</span>'}return}
  const u=sel;uc.dataset.s=u.id;
- uc.innerHTML=`<div>${sw(FACTIONS[u.f].pal[0])} <b>${u.name}</b> · ${TYPE[u.pro?'pro':'raw'].n} · ${u.W.n}${u.cls==='gun'?` ${u.mag}/${u.M.tan}발`:''} · ${alive(u)?`체력 ${u.hp.toFixed(1)}/${u.mhp}`:'쓰러짐'} · 처치 ${u.kills}</div>
+ uc.innerHTML=`<div>${sw(FACTIONS[u.f].pal[0])} <b>${u.name}</b> · ${TYPE[u.pro?'pro':'raw'].n} · ${u.W.n}${u.cls==='gun'?` ${u.mag}/${u.M.tan}발`:''} · ${alive(u)?`체력 ${u.hp.toFixed(1)}/${u.mhp}`:'쓰러짐'} · 처치 ${u.kills} · 퍼포먼스 ${(u.pf||0).toFixed(1)}${u===spot?' ★':''}</div>
  <div class="hp"><i style="width:${u.hp/u.mhp*100}%"></i></div>
  <div class="pips" title="쳐내기 충전">${Array.from({length:Math.ceil(u.M.hos)},(_,i)=>`<i class="${u.pc>=i+1?'f':''}"></i>`).join('')}<span style="font-size:11px;color:var(--mu);margin-left:4px">쳐내기 ${u.parries}</span></div>
  <button class="bt" id="statB">능력치</button>`;
@@ -729,7 +725,7 @@ function openMenu(end){menuOpen=true;
 function closeMenu(){menuOpen=false;$('#ovMenu').classList.remove('on');statOpen=false;$('#ovStat').classList.remove('on')}
 $('#menuB').addEventListener('click',()=>openMenu(ended&&T-endT>1));
 $('#resume').addEventListener('click',closeMenu);
-$('#fxB').addEventListener('click',()=>{fxOn=!fxOn;if(!fxOn)hl=null;$('#fxB').textContent='인상적인 순간 연출: '+(fxOn?'켜짐':'꺼짐');$('#fxB').classList.toggle('on',fxOn)});
+$('#fxB').addEventListener('click',()=>{fxOn=!fxOn;if(!fxOn)spot=null;$('#fxB').textContent='스포트라이트: '+(fxOn?'켜짐':'꺼짐');$('#fxB').classList.toggle('on',fxOn)});
 function setPause(p){paused=p;$('#play').textContent=p?'재생':'일시정지';$('#play').classList.toggle('on',p)}
 $('#play').addEventListener('click',()=>setPause(!paused));
 const SP=[.5,1,2,4];
@@ -808,19 +804,27 @@ document.addEventListener('keydown',e=>{if(!encOpen)return;if(e.key==='ArrowLeft
 let last=performance.now(),acc=0,ui=0;
 const off=document.createElement('canvas');off.width=W;off.height=H;const octx=off.getContext('2d');
 let view={sx:0,sy:0,z:1};
-const ease=k=>1-(1-k)*(1-k);
-function hlState(){ // [확대 배율, 시간 배율]
- if(!hl)return[1,1];const t=hl.t;
- if(t<HL_IN){const k=ease(t/HL_IN);return[1+(HL_ZOOM-1)*k,1+(HL_SLOW-1)*k]}
- if(t<HL_IN+HL_HOLD)return[HL_ZOOM,HL_SLOW];
- const k=Math.min(1,(t-HL_IN-HL_HOLD)/HL_OUT),e=k*k*(3-2*k);return[HL_ZOOM-(HL_ZOOM-1)*e,HL_SLOW+(1-HL_SLOW)*e];
+function camStep(rdt){
+ const f=Math.exp(-PF_DECAY*rdt*speed);let best=null;
+ for(const u of units){if(u.pf){u.pf*=f;if(u.pf<.01)u.pf=0}if(u.pf&&(!best||u.pf>best.pf))best=u}
+ if(!fxOn)spot=null;
+ else{if(spot&&!(spot.pf>SP_OFF))spot=null;
+  if(spot){if(best&&best!==spot&&best.pf>spot.pf)spot=best}
+  else if(best&&best.pf>=SP_ON)spot=best}
+ const k=spot?clamp((spot.pf-SP_OFF)/(SP_FULL-SP_OFF),0,1):0,tz=1+(SP_ZOOM-1)*k,tts=1-(1-SP_SLOW)*k;
+ cam.z+=(tz-cam.z)*Math.min(1,rdt*(tz>cam.z?12:4));cam.ts+=(tts-cam.ts)*Math.min(1,rdt*(tts<cam.ts?12:4));
+ if(spot){const m=Math.min(1,rdt*(cam.z<1.05?40:9));cam.x+=(spot.x-cam.x)*m;cam.y+=(spot.y-10-cam.y)*m}
 }
-function present(z){
- ctx.imageSmoothingEnabled=false;
- if(z<=1.001){view={sx:0,sy:0,z:1};ctx.drawImage(off,0,0);return}
- const vw=W/z,vh=H/z,sx=clamp(hl.x-vw/2,0,W-vw),sy=clamp(hl.y-vh/2,0,H-vh);view={sx,sy,z};
+function present(){
+ const z=cam.z;ctx.imageSmoothingEnabled=false;
+ if(z<=1.002){view={sx:0,sy:0,z:1};ctx.drawImage(off,0,0);return}
+ const vw=W/z,vh=H/z,sx=clamp(cam.x-vw/2,0,W-vw),sy=clamp(cam.y-vh/2,0,H-vh);view={sx,sy,z};
  ctx.drawImage(off,sx,sy,vw,vh,0,0,W,H);
- const a=Math.min(1,(z-1)/(HL_ZOOM-1))*.35;ctx.fillStyle=`rgba(0,0,0,${a})`;ctx.fillRect(0,0,W,6);ctx.fillRect(0,H-6,W,6);
+ const k=Math.min(1,(z-1)/(SP_ZOOM-1));
+ if(spot){const px=(spot.x-sx)*z,py=(spot.y-10-sy)*z,g=ctx.createRadialGradient(px,py,22*z,px,py,Math.max(W,H)*.75);
+  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${.55*k})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=Math.min(1,k*2);ctx.font='11px Galmuri11,monospace';ctx.textBaseline='top';
+  const tx=`★ ${spot.name}  ${spot.pf.toFixed(1)}`;ctx.fillStyle='#000';ctx.fillText(tx,9,9);ctx.fillStyle=FACTIONS[spot.f].pal[1];ctx.fillText(tx,8,8);ctx.globalAlpha=1}
 }
 function loop(now){
  const rdt=Math.min(.05,(now-last)/1000);last=now;
@@ -828,10 +832,9 @@ function loop(now){
   if(scr==='title'){acc+=rdt;let n=0;while(acc>=1/60&&n<4){update(1/60);acc-=1/60;n++}if(ended&&T-endT>2)spawn(true);draw(tctx)}
   else if(scr==='battle'){
    const run=!paused&&!menuOpen&&!statOpen;
-   if(run&&hl){hl.t+=rdt;if(hl.t>=HL_IN+HL_HOLD+HL_OUT)hl=null}
-   const[z,ts]=hlState();
-   if(run){acc+=rdt*speed*ts;let n=0;while(acc>=1/60&&n<12){update(1/60);acc-=1/60;n++}if(n>=12)acc=0}
-   draw(octx);present(z);ui+=rdt;if(ui>.2){ui=0;refresh()}
+   if(run)camStep(rdt);
+   if(run){acc+=rdt*speed*cam.ts;let n=0;while(acc>=1/60&&n<12){update(1/60);acc-=1/60;n++}if(n>=12)acc=0}
+   draw(octx);present();ui+=rdt;if(ui>.2){ui=0;refresh()}
    if(ended&&T-endT>1.2&&!menuOpen)openMenu(true);
   }
  }
