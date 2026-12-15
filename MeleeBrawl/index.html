@@ -39,12 +39,12 @@ canvas{image-rendering:pixelated}
 .blink{animation:bl 1.2s steps(2) infinite}@keyframes bl{50%{opacity:.35}}
 </style>
 <section class="scr on" id="title">
-<canvas id="tcv" width="320" height="400"></canvas>
+<canvas id="tcv" width="640" height="800"></canvas>
 <div class="tl"><div class="logo">난전</div><p class="sub">뒤엉킨 칼끝, 피아를 가리지 않는 탄환</p>
 <button class="bt red" id="toSetup">전투 편성</button>
 <button class="bt" data-enc>백과사전</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.23 초안</span>
+<span class="ver">v0.24 초안</span>
 </section>
 
 <style>
@@ -67,7 +67,7 @@ canvas{image-rendering:pixelated}
 .ed{padding:8px 10px;border-top:4px solid var(--c)}
 .et{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .et h3{font-size:17px}
-.pv{width:128px;height:32px;margin-left:auto}
+.pv{width:160px;height:40px;margin-left:auto;image-rendering:auto}
 .cg{display:grid;grid-template-columns:2.8em minmax(0,1fr) minmax(0,1fr);gap:4px 6px;align-items:center;font-size:13px}
 .cg .ch{text-align:center;color:var(--mu)}
 .st{display:flex;align-items:center;background:#00000050;border:2px solid var(--ln)}
@@ -132,7 +132,7 @@ canvas{image-rendering:pixelated}
 <section class="scr" id="battle">
 <div class="hb"><button class="bt" id="menuB">≡ 메뉴</button><button class="bt" id="play">일시정지</button><span class="sp" id="spd"></span></div>
 <div class="bm">
-<div class="stage" id="stage"><canvas id="cv" width="320" height="400" aria-label="난전 경기장"></canvas></div>
+<div class="stage" id="stage"><canvas id="cv" width="640" height="800" aria-label="난전 경기장"></canvas></div>
 <div class="side">
 <div class="tal pn" id="tal"></div>
 <div class="cnt">쳐냄 <b id="cP">0</b> 되돌림 <b id="cR">0</b> 아군 피격 <b id="cF">0</b> 엄호 <b id="cG">0</b> 점멸 <b id="cB">0</b> 시간 <b id="cT">0</b>초</div>
@@ -177,7 +177,7 @@ canvas{image-rendering:pixelated}
 
 <script>
 {
-const W=320,H=400,CW=32,OX=4,OY=6,NF=22,BSPD=1400;
+const W=320,H=400,S=2,CW=64,OX=8,OY=12,NF=22,BSPD=1400;
 const $=s=>document.querySelector(s);
 const rand=Math.random,rnd=(a,b)=>a+rand()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(rand()*a.length)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -252,13 +252,17 @@ function pts(x0,y0,x1,y1){x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);
 function L(g,x0,y0,x1,y1,c,w){for(const[x,y]of pts(x0,y0,x1,y1)){P(g,x,y,c);if(w>1)P(g,x+1,y,c)}}
 function weapon(g,w,hx,hy,ang){
  const a=ang*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),px=-dy,py=dx;
- const at=(i,o,c)=>P(g,hx+dx*i+px*o,hy+dy*i+py*o,c);
- if(w==='sword'){for(let i=-1;i<=1;i++)at(i,0,'#6b4426');at(1,-1,'#c9a54a');at(1,1,'#c9a54a');for(let i=2;i<=12;i++)at(i,0,i===12?'#ffffff':'#d7dde6')}
- else if(w==='axe'){for(let i=-1;i<=11;i++)at(i,0,'#7a5230');for(let i=8;i<=11;i++){at(i,1,'#9aa3af');at(i,2,'#dfe4ea')}at(9,-1,'#9aa3af');at(10,-1,'#9aa3af')}
- else if(w==='club'){for(let i=-1;i<=7;i++)at(i,0,'#8a5a32');for(let i=8;i<=11;i++){at(i,0,'#6b4426');at(i,1,'#5a3820')}}
- else if(w==='knife'){at(0,0,'#5a3a20');for(let i=1;i<=3;i++)at(i,0,'#e6ebf2')}
- else if(w==='pistol'){at(-1,1,'#5a3a20');at(0,1,'#5a3a20');for(let i=-1;i<=4;i++)at(i,0,'#3a3a44')}
- else if(w==='musket'){for(let i=-4;i<=0;i++)at(i,0,'#7a5230');at(-4,1,'#7a5230');at(-3,1,'#7a5230');for(let i=1;i<=9;i++)at(i,0,'#45454f')}
+ const at=(i,o,c)=>{g.fillStyle=c;g.fillRect(Math.round(hx+dx*i+px*o),Math.round(hy+dy*i+py*o),1,1)};
+ const seg=(i0,i1,o0,o1,c)=>{for(let i=i0;i<=i1+1e-9;i+=.5)for(let o=o0;o<=o1+1e-9;o+=.5)at(i,o,c)};
+ if(w==='sword'){seg(-5,-4,-1.5,1.5,'#c9a54a');for(let i=-3;i<=3;i++)seg(i,i,-1,1,i%2?'#4a2c18':'#6b4426');seg(4,5,-5,5,'#c9a54a');seg(4,4,-5,5,'#e8cf7a');
+  seg(6,22,-1.5,1.5,'#c3cbd6');seg(6,22,-.5,0,'#eef2f6');seg(6,22,1.5,1.5,'#7f8998');seg(23,24,-1,.5,'#e6ebf2');at(25,0,'#ffffff')}
+ else if(w==='axe'){for(let i=-3;i<=23;i++)seg(i,i,-1,.5,i%5===0?'#5a3a20':'#7a5230');
+  seg(15,23,1,6,'#9aa3af');seg(16,22,1.5,2.5,'#747c88');seg(15,23,6,6.5,'#eef2f6');seg(15,15,1,6,'#6a7280');seg(17,21,-3.5,-1.5,'#9aa3af');at(19,-4,'#c3cad4')}
+ else if(w==='club'){for(let i=-3;i<=13;i++)seg(i,i,-1,.5,i%4===0?'#6b4426':'#8a5a32');
+  seg(14,23,-2.5,2.5,'#6b4426');seg(14,23,-2.5,-1.5,'#8f6038');seg(14,23,2,2.5,'#4a2c18');seg(24,24,-1.5,1.5,'#5a3820');at(16,1.5,'#c3cad4');at(19,-1.5,'#c3cad4');at(21,1,'#c3cad4');at(18,.5,'#e6ebf2')}
+ else if(w==='knife'){seg(-3,2,-1,.5,'#5a3a20');seg(-3,-3,-1,.5,'#c9a54a');seg(3,3,-2.5,2,'#c9a54a');seg(4,11,-1,1,'#c3cbd6');seg(4,11,-.5,0,'#ffffff');seg(12,13,-.5,.5,'#eef2f6')}
+ else if(w==='pistol'){seg(-2,2,1.5,6,'#6b4426');seg(-2,2,5.5,6,'#4a2c18');seg(-4,10,-1.5,1,'#3a3a44');seg(-4,10,-1.5,-1.5,'#7a7a88');seg(10,11,-1.5,1,'#22222a');seg(1,3,1.5,2.5,'#c9a54a')}
+ else if(w==='musket'){seg(-13,-1,0,3,'#7a5230');seg(-13,-1,0,0,'#9a6a3e');seg(-14,-11,-.5,4,'#5a3a20');seg(0,24,-1.5,.5,'#45454f');seg(0,24,-1.5,-1.5,'#80808e');seg(4,5,-1.5,2,'#c9a54a');seg(15,16,-1.5,1,'#c9a54a');seg(24,25,-1.5,.5,'#22222a')}
 }
 // 동작별 프레임: [시작 인덱스들]
 const ACT={stand:[0],walk:[1,2,3,4],run:[5,6,7,8],swing:[9,10,11],throw:[12,13,14],shoot:[15,16],hit:[17,18],fall:[19,20,21]};
@@ -290,84 +294,101 @@ const POSE=[
 function holdAng(w){return w==='pistol'?20:w==='musket'?-25:w==='knife'?-20:-55}
 const tmp=document.createElement('canvas');tmp.width=tmp.height=CW;
 const tg=tmp.getContext('2d',{willReadFrequently:true});
-function arm(g,sh,h,c,skin){const p=pts(sh[0],sh[1],h[0],h[1]);p.forEach(([x,y],i)=>P(g,x,y,i>=p.length-1?skin:c))}
+function thick(g,x0,y0,x1,y1,w,c){g.fillStyle=c;const h=Math.floor(w/2);for(const[x,y]of pts(x0,y0,x1,y1))g.fillRect(x-h,y-h,w,w)}
+// 종이인형 한 프레임 (2배 해상도). 자세 좌표는 기존 단위의 2배로 읽는다.
 function drawFrame(g,lk,p,w,v){
  g.clearRect(0,0,CW,CW);g.save();g.translate(OX,OY);
- const B=v==='b',ox=p.l,oy=p.b,[a,b,c]=lk.pal,skin=lk.skin,hip=16+oy;
- const sleeve=lk.cloth==='armor'?'#8f98a6':lk.cloth==='vest'?b:a;
- const sh=[12+ox,11+oy],hf=[p.hf[0]+ox,p.hf[1]+oy],hb=[p.hb[0]+ox,p.hb[1]+oy];
- const frontArm=()=>{arm(g,sh,hf,B?shade(sleeve,-.12):sleeve,skin);if(!p.nw)weapon(g,w,hf[0],hf[1],p.wa??holdAng(w))};
- // 뒷모습: 무기 팔이 몸 너머로 가므로 먼저 그림 / 앞모습: 반대팔이 몸 뒤
- if(B)frontArm();else arm(g,sh,hb,shade(sleeve,-.3),shade(skin,-.15));
- L(g,10,hip,p.fb[0],p.fb[1]-1,shade(lk.pants,-.25),2);rc(g,p.fb[0],p.fb[1],2,1,'#21180f');
- L(g,12,hip,p.ff[0],p.ff[1]-1,lk.pants,2);rc(g,p.ff[0],p.ff[1],2,1,'#2e2216');
- const tx=9+ox,ty=10+oy,ab=shade(a,-.12);
+ const R=(x,y,ww,hh,c)=>rc(g,x,y,ww,hh,c),Q=(x,y,c)=>P(g,x,y,c);
+ const B=v==='b',ox=p.l*2,oy=p.b*2,[a,b,c]=lk.pal,skin=lk.skin,sk2=shade(skin,-.14),hip=32+oy;
+ const dk=k=>shade(k,-.2),lt=k=>shade(k,.15),cl=lk.cloth;
+ const sleeve=cl==='armor'?'#8f98a6':cl==='vest'?b:a;
+ const sh=[24+ox,22+oy],hf=[p.hf[0]*2+ox,p.hf[1]*2+oy],hb=[p.hb[0]*2+ox,p.hb[1]*2+oy];
+ const armDraw=(h,col,sk)=>{const L_=pts(sh[0],sh[1],h[0],h[1]),n=L_.length;L_.forEach(([x,y],i)=>{g.fillStyle=i<n*.6?col:sk;g.fillRect(x-1,y-1,3,3)});
+  if(n>2){const[x,y]=L_[Math.floor(n*.6)];g.fillStyle=dk(col);g.fillRect(x-1,y-1,3,1)}
+  R(h[0]-2,h[1]-1,4,4,sk);R(h[0]-2,h[1]+2,4,1,shade(sk,-.18))};
+ const frontArm=()=>{armDraw(hf,B?dk(sleeve):sleeve,skin);if(!p.nw)weapon(g,w,hf[0],hf[1],p.wa??holdAng(w))};
+ if(B)frontArm();else armDraw(hb,shade(sleeve,-.3),shade(skin,-.2));
+ // 다리와 신발
+ const leg=(x0,f,col)=>{const fx=f[0]*2,fy=f[1]*2;thick(g,x0+1,hip,fx+2,fy-3,4,shade(col,-.22));thick(g,x0,hip,fx+1,fy-3,4,col);
+  R(fx-1,fy-2,6,3,'#2a1e14');R(fx-1,fy-2,6,1,'#4a3424');R(fx+4,fy-1,1,2,'#16100a')};
+ leg(20,p.fb,shade(lk.pants,-.25));leg(24,p.ff,lk.pants);
+ // 몸통과 옷
+ const tx=18+ox,ty=20+oy,ab=shade(a,-.14);
  if(!B){
-  if(lk.cloth==='tunic'){rc(g,tx,ty,6,7,a);rc(g,tx,ty+4,6,1,c);rc(g,tx+2,ty,3,1,b);P(g,tx+3,ty+1,b);rc(g,tx+5,ty,1,4,shade(a,.15))}
-  else if(lk.cloth==='robe'){rc(g,tx,ty,6,7,a);const end=Math.max(ty+7,20);rc(g,tx,ty+7,6,end-(ty+7),shade(a,-.12));rc(g,tx-1,end-1,8,1,shade(a,-.12));rc(g,tx,ty+3,6,1,b);rc(g,tx+3,ty,1,3,b);rc(g,tx+3,ty+4,1,end-ty-4,b)}
-  else if(lk.cloth==='vest'){rc(g,tx,ty,6,7,b);rc(g,tx,ty,2,6,a);rc(g,tx+4,ty,2,6,a);rc(g,tx,ty+5,6,1,c);P(g,tx+3,ty+2,c);P(g,tx+3,ty+4,c)}
-  else{rc(g,tx,ty,6,7,'#8f98a6');rc(g,tx+1,ty,1,6,'#c3cad4');rc(g,tx+2,ty+1,3,6,a);rc(g,tx+2,ty+1,3,1,b);rc(g,tx,ty+5,2,1,c);rc(g,tx+5,ty+5,1,1,c)}
+  if(cl==='tunic'){R(tx,ty,12,14,a);R(tx,ty,1,14,lt(a));R(tx+9,ty,3,14,dk(a));R(tx+4,ty,4,2,b);R(tx+5,ty+2,2,2,b);R(tx,ty+9,12,2,c);R(tx+5,ty+9,2,2,'#c9a54a');R(tx,ty+13,12,1,dk(a))}
+  else if(cl==='robe'){const end=Math.max(ty+14,42);R(tx,ty,12,14,a);R(tx-1,ty+14,14,end-ty-14,dk(a));R(tx-2,end-2,16,2,dk(a));R(tx+9,ty,3,14,dk(a));R(tx,ty,1,14,lt(a));R(tx,ty+6,12,2,b);R(tx+6,ty,1,end-ty,b);R(tx+5,ty,1,6,lt(b))}
+  else if(cl==='vest'){R(tx,ty,12,14,b);R(tx+9,ty,3,14,dk(b));R(tx,ty,4,12,a);R(tx+8,ty,4,12,dk(a));R(tx,ty,1,12,lt(a));Q(tx+6,ty+3,c);Q(tx+6,ty+6,c);Q(tx+6,ty+9,c);R(tx,ty+11,12,2,c)}
+  else{R(tx,ty,12,14,'#8f98a6');for(let y=3;y<14;y+=4)R(tx,ty+y,12,1,'#6f7886');R(tx+1,ty,1,13,'#c3cad4');R(tx+9,ty,3,14,'#76808e');
+   R(tx+4,ty+2,5,12,a);R(tx+4,ty+2,5,1,b);R(tx+8,ty+2,1,12,dk(a));R(tx,ty+10,12,2,c);R(tx+5,ty+10,2,2,'#c9a54a');R(tx+6,ty-1,6,4,'#a7b0bd');R(tx+6,ty+2,6,1,'#6f7886');R(tx+7,ty-1,3,1,'#d6dce4')}
  }else{
-  if(lk.cloth==='tunic'){rc(g,tx,ty,6,7,ab);rc(g,tx,ty+4,6,1,c);rc(g,tx+1,ty,4,1,a)}
-  else if(lk.cloth==='robe'){rc(g,tx,ty,6,7,ab);const end=Math.max(ty+7,20);rc(g,tx,ty+7,6,end-(ty+7),shade(a,-.22));rc(g,tx-1,end-1,8,1,shade(a,-.22));rc(g,tx,ty+3,6,1,b)}
-  else if(lk.cloth==='vest'){rc(g,tx,ty,6,7,b);rc(g,tx,ty,6,5,ab);rc(g,tx,ty+5,6,1,c)}
-  else{rc(g,tx,ty,6,7,'#7d8694');rc(g,tx+4,ty,1,6,'#aab3bf');rc(g,tx+1,ty+1,4,6,ab);rc(g,tx,ty+5,6,1,c)}
+  if(cl==='tunic'){R(tx,ty,12,14,ab);R(tx,ty,3,14,shade(a,-.3));R(tx+3,ty,7,1,a);R(tx,ty+9,12,2,c);R(tx,ty+13,12,1,shade(a,-.3))}
+  else if(cl==='robe'){const end=Math.max(ty+14,42);R(tx,ty,12,14,ab);R(tx-1,ty+14,14,end-ty-14,shade(a,-.28));R(tx-2,end-2,16,2,shade(a,-.28));R(tx,ty,3,14,shade(a,-.3));R(tx,ty+6,12,2,b)}
+  else if(cl==='vest'){R(tx,ty,12,12,ab);R(tx,ty,3,12,shade(a,-.3));R(tx,ty+12,12,2,b);R(tx,ty+11,12,1,c);R(tx+5,ty+1,1,10,shade(a,-.3))}
+  else{R(tx,ty,12,14,'#7d8694');for(let y=3;y<14;y+=4)R(tx,ty+y,12,1,'#5f6876');R(tx+10,ty,1,13,'#aab3bf');R(tx+3,ty+2,6,12,ab);R(tx,ty+10,12,2,c);R(tx,ty-1,6,4,'#8f98a6');R(tx,ty+2,6,1,'#5f6876')}
  }
- const hx=9+ox,hy=4+oy,h=lk.hair,hd=shade(h,-.3),hl=shade(h,.2),st=lk.hs,full=st==='short'||st==='long'||st==='tail'||st==='bun';
- rc(g,hx,hy,6,6,skin);
+ // 머리
+ const hx=18+ox,hy=8+oy,h=lk.hair,hd=shade(h,-.3),hl=shade(h,.28),st=lk.hs,full=st==='short'||st==='long'||st==='tail'||st==='bun';
+ R(hx,hy,12,12,skin);R(hx+10,hy+2,2,9,sk2);R(hx+1,hy+11,10,1,sk2);
  if(!B){
-  P(g,hx+3,hy+3,'#1a120c');P(g,hx+5,hy+3,'#1a120c');P(g,hx+4,hy+5,shade(skin,-.22));P(g,hx,hy+4,shade(skin,-.15));
-  if(full){rc(g,hx,hy-1,6,2,h);rc(g,hx,hy+1,1,3,hd);P(g,hx+1,hy+1,h);rc(g,hx+2,hy-1,3,1,hl)}
-  if(st==='long')rc(g,hx-1,hy,2,8,hd);
-  if(st==='tail'){rc(g,hx-2,hy+1,2,1,hd);rc(g,hx-3,hy+2,2,3,hd)}
-  if(st==='bun')rc(g,hx+1,hy-3,3,2,h);
-  if(st==='mohawk'){rc(g,hx+1,hy-2,4,1,h);rc(g,hx+1,hy-1,4,1,hd)}
-  if(st==='bald')rc(g,hx+2,hy,2,1,shade(skin,.25));
-  if(st==='cap'){rc(g,hx,hy-1,6,2,b);rc(g,hx+2,hy+1,5,1,c);rc(g,hx,hy+1,1,2,hd)}
+  R(hx+6,hy+5,1,2,'#1a120c');R(hx+10,hy+5,1,2,'#1a120c');Q(hx+5,hy+5,'#f4efe8');Q(hx+9,hy+5,'#f4efe8');
+  R(hx+5,hy+3,3,1,st==='bald'?sk2:hd);R(hx+9,hy+3,2,1,st==='bald'?sk2:hd);
+  Q(hx+9,hy+8,shade(skin,-.24));R(hx+7,hy+10,3,1,shade(skin,-.34));R(hx+2,hy+5,2,3,sk2);
+  if(full){R(hx-1,hy-2,14,4,h);R(hx-1,hy+2,4,6,hd);R(hx+3,hy+2,5,1,h);Q(hx+3,hy+3,h);Q(hx+5,hy+3,h);R(hx+11,hy+2,1,2,h);R(hx+2,hy-2,6,1,hl);R(hx+4,hy-1,2,1,hl)}
+  if(st==='long'){R(hx-3,hy,4,17,hd);R(hx-3,hy,1,17,shade(h,-.45))}
+  if(st==='tail'){R(hx-4,hy+3,3,2,hd);R(hx-6,hy+4,3,9,hd);R(hx-6,hy+4,1,9,shade(h,-.45))}
+  if(st==='bun'){R(hx+2,hy-6,7,4,h);R(hx+3,hy-6,3,1,hl)}
+  if(st==='mohawk'){R(hx+2,hy-5,8,3,h);R(hx+3,hy-7,2,2,h);R(hx+6,hy-7,2,2,h);R(hx+1,hy-2,10,2,hd);R(hx+3,hy-5,4,1,hl)}
+  if(st==='bald'){R(hx+3,hy,4,2,shade(skin,.28))}
+  if(st==='cap'){R(hx-1,hy-3,14,5,b);R(hx-1,hy-3,14,1,lt(b));R(hx+8,hy+2,8,2,c);R(hx-1,hy+2,3,4,hd)}
  }else{
-  if(full){rc(g,hx,hy-1,6,5,h);rc(g,hx,hy+3,6,1,hd);rc(g,hx+1,hy-1,3,1,hl)}
-  if(st==='long')rc(g,hx,hy+4,6,4,hd);
-  if(st==='tail')rc(g,hx+2,hy+4,2,4,hd);
-  if(st==='bun')rc(g,hx+2,hy-3,3,2,h);
-  if(st==='mohawk'){rc(g,hx+2,hy-2,2,6,h);P(g,hx+2,hy-2,hl)}
-  if(st==='bald'){rc(g,hx+1,hy,2,1,shade(skin,.25));rc(g,hx,hy+3,6,1,shade(skin,-.12))}
-  if(st==='cap'){rc(g,hx,hy-1,6,3,b);rc(g,hx,hy+2,6,2,hd);rc(g,hx,hy+1,6,1,c)}
+  if(full){R(hx-1,hy-2,14,11,h);R(hx-1,hy+7,14,2,hd);R(hx+2,hy-2,7,1,hl);R(hx+3,hy-1,3,1,hl);R(hx+10,hy-1,3,9,hd);R(hx+5,hy+1,1,6,hd)}
+  if(st==='long'){R(hx-1,hy+8,14,10,hd);R(hx+5,hy+8,1,10,shade(h,-.45))}
+  if(st==='tail')R(hx+4,hy+8,4,11,hd);
+  if(st==='bun'){R(hx+3,hy-6,7,4,h);R(hx+4,hy-6,3,1,hl)}
+  if(st==='mohawk'){R(hx+4,hy-6,4,14,h);R(hx+5,hy-6,1,13,hl)}
+  if(st==='bald'){R(hx+2,hy,4,2,shade(skin,.28));R(hx,hy+8,12,2,sk2)}
+  if(st==='cap'){R(hx-1,hy-3,14,6,b);R(hx-1,hy+3,14,5,hd);R(hx-1,hy+2,14,1,c)}
  }
- if(B)arm(g,sh,hb,sleeve,skin);else frontArm();
+ if(B)armDraw(hb,sleeve,skin);else frontArm();
  g.restore();
  const id=g.getImageData(0,0,CW,CW),d=id.data,o=new Uint8ClampedArray(d);
  for(let y=0;y<CW;y++)for(let x=0;x<CW;x++){const i=(y*CW+x)*4;if(d[i+3])continue;if((x>0&&d[i-1])||(x<CW-1&&d[i+7])||(y>0&&d[i-CW*4+3])||(y<CW-1&&d[i+CW*4+3])){o[i]=26;o[i+1]=18;o[i+2]=14;o[i+3]=255}}
  g.putImageData(new ImageData(o,CW,CW),0,0);
  if(p.flash){g.globalCompositeOperation='source-atop';g.fillStyle='rgba(255,255,255,.75)';g.fillRect(0,0,CW,CW);g.globalCompositeOperation='source-over'}
 }
-// 시트 행: 0 오른쪽 앞, 1 왼쪽 앞, 2 오른쪽 뒤, 3 왼쪽 뒤 (뒤 = 좌우반전)
+// 시트: 행 0 앞모습, 행 1 뒷모습(모두 오른쪽 방향). 왼쪽은 그릴 때 좌우반전.
 function makeSheet(lk,w){
- const s=document.createElement('canvas');s.width=CW*NF;s.height=CW*4;const g=s.getContext('2d');g.imageSmoothingEnabled=false;
+ const s=document.createElement('canvas');s.width=CW*NF;s.height=CW*2;const g=s.getContext('2d');g.imageSmoothingEnabled=false;
  ['f','b'].forEach((v,vi)=>POSE.forEach((p0,i)=>{
   let p=p0;
   if((w==='pistol'||w==='musket')&&i<=8)p={...p0,hf:[15,13],hb:[13,14]};
   drawFrame(tg,lk,p,w,v);
-  for(let dir=0;dir<2;dir++){g.save();g.translate(i*CW,(vi*2+dir)*CW);if(dir){g.translate(CW,0);g.scale(-1,1)}
-   if(p.rot){g.translate(12+OX,13+OY+p.sh);g.rotate(p.rot*Math.PI/180);g.drawImage(tmp,-12-OX,-13-OY)}else g.drawImage(tmp,0,0);g.restore()}
+  g.save();g.translate(i*CW,vi*CW);
+  if(p.rot){g.translate(24+OX,26+OY+p.sh*2);g.rotate(p.rot*Math.PI/180);g.drawImage(tmp,-24-OX,-26-OY)}else g.drawImage(tmp,0,0);g.restore();
  }));
  return s;
 }
+// row: (뒷모습?2:0)+(왼쪽?1:0)
+function blit(c,sh,fr,row,dx,dy){const v=row>>1;if(row&1){c.save();c.translate(dx+CW,dy);c.scale(-1,1);c.drawImage(sh,fr*CW,v*CW,CW,CW,0,0,CW,CW);c.restore()}else c.drawImage(sh,fr*CW,v*CW,CW,CW,dx,dy,CW,CW)}
 function randLook(f){return{pal:FACTIONS[f].pal,skin:pick(SKIN),hair:pick(HAIRC),hs:pick(HAIRS),cloth:pick(CLOTH),pants:pick(PANTS)}}
 
-/* ---------- 바닥 ---------- */
-const floor=document.createElement('canvas');floor.width=W;floor.height=H;
-{const g=floor.getContext('2d');const id=g.createImageData(W,H),d=id.data;const cols=[[154,123,82],[143,113,74],[165,134,91],[147,117,73],[173,143,99]];
- for(let i=0;i<W*H;i++){const c=rand()<.6?cols[0]:pick(cols);d[i*4]=c[0];d[i*4+1]=c[1];d[i*4+2]=c[2];d[i*4+3]=255}
+/* ---------- 바닥 (화면 해상도 S배) ---------- */
+const FW=W*S,FH=H*S;
+const floor=document.createElement('canvas');floor.width=FW;floor.height=FH;
+{const g=floor.getContext('2d');const id=g.createImageData(FW,FH),d=id.data;const cols=[[154,123,82],[143,113,74],[165,134,91],[147,117,73],[173,143,99],[158,127,85]];
+ for(let i=0;i<FW*FH;i++){const c=rand()<.55?cols[0]:pick(cols);d[i*4]=c[0];d[i*4+1]=c[1];d[i*4+2]=c[2];d[i*4+3]=255}
  g.putImageData(id,0,0);
- for(let i=0;i<160;i++){const x=rnd(0,W)|0,y=rnd(0,H)|0;rc(g,x,y,2,1,'#7d6343');P(g,x,y-1,'#b39a6e')}
- for(let i=0;i<9;i++){g.fillStyle='rgba(90,66,40,.18)';g.beginPath();g.ellipse(rnd(30,W-30),rnd(40,H-30),rnd(10,30),rnd(5,14),0,0,7);g.fill()}
- const stone=(x,y,w,h)=>{rc(g,x,y,w,h,pick(['#5d5650','#6a625a','#555049']));rc(g,x,y,w,1,'#7d756b');rc(g,x,y+h-1,w,1,'#3d3833')};
- for(let r=0;r<3;r++)for(let x=-(r%2)*6;x<W;x+=12)stone(x,r*5,12,5);
- rc(g,0,15,W,3,'rgba(30,22,14,.45)');
- for(let y=18;y<H;y+=6){stone(0,y,6,6);stone(W-6,y,6,6)}
- for(let x=0;x<W;x+=12)stone(x,H-5,12,5);
+ for(let i=0;i<320;i++){const x=rnd(0,FW)|0,y=rnd(0,FH)|0,w=ri(2,4);rc(g,x,y,w,2,'#7d6343');rc(g,x,y-1,w-1,1,'#b39a6e')}
+ for(let i=0;i<60;i++){const x=rnd(0,FW)|0,y=rnd(0,FH)|0;rc(g,x,y,1,1,'#6e5636')}
+ for(let i=0;i<9;i++){g.fillStyle='rgba(90,66,40,.18)';g.beginPath();g.ellipse(rnd(60,FW-60),rnd(80,FH-60),rnd(20,60),rnd(10,28),0,0,7);g.fill()}
+ const stone=(x,y,w,h)=>{const c0=pick(['#5d5650','#6a625a','#555049','#625a53']);rc(g,x,y,w,h,c0);rc(g,x,y,w,2,'#7d756b');rc(g,x,y+h-2,w,2,'#3d3833');rc(g,x+w-2,y,2,h,shade(c0,-.15));
+  for(let k=0;k<3;k++)rc(g,x+ri(2,w-4),y+ri(3,h-4),2,1,shade(c0,-.2))};
+ for(let r=0;r<3;r++)for(let x=-(r%2)*12;x<FW;x+=24)stone(x,r*10,24,10);
+ rc(g,0,30,FW,6,'rgba(30,22,14,.45)');
+ for(let y=36;y<FH;y+=12){stone(0,y,12,12);stone(FW-12,y,12,12)}
+ for(let x=0;x<FW;x+=24)stone(x,FH-10,24,10);
 }
-let ground=document.createElement('canvas');ground.width=W;ground.height=H;const gg=ground.getContext('2d');
+let ground=document.createElement('canvas');ground.width=FW;ground.height=FH;const gg=ground.getContext('2d');
 /* ---------- 시뮬레이션 ---------- */
 let units=[],projs=[],parts=[],ghosts=[],T=0,uid=0,stats={parry:0,redir:0,ff:0,guard:0,blink:0},ended=0,endT=0,sel=null,logs=[],mode='corner',speed=1,paused=false,demo=false,logDirty=0,decQ=[],logQ=[],jumpQ=[];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -616,13 +637,14 @@ function frameOf(u){
 }
 const jumpDur=j=>clamp(Math.hypot(j.x1-j.x0,j.y1-j.y0)/700+.02,.03,.1);
 function drawRec(c,r,ov){
- const x=Math.round(ov?ov.x:r.x),y=Math.round(ov?ov.y:r.y),u=r.u,fr=ov?5+Math.floor(ov.f*6)%4:r.fr;
- if(r.al){c.fillStyle='rgba(30,20,10,.3)';c.fillRect(x-4,y-1,9,2);c.fillRect(x-3,y,7,1)}
- c.drawImage(u.sheet,fr*CW,r.row*CW,CW,CW,x-12-OX,y-23-OY,CW,CW);
- if(r.al&&(r.hp<u.mhp||u===sel)&&!demo){c.fillStyle='#000';c.fillRect(x-5,y-27,10,2);c.fillStyle=r.hp/u.mhp>.5?'#6fd04a':r.hp/u.mhp>.25?'#e8b33c':'#e0452c';c.fillRect(x-5,y-27,Math.max(1,Math.round(10*r.hp/u.mhp)),2)}
- if(u===sel){c.fillStyle='#fff';const ty=y-(r.al?32:14);c.fillRect(x-2,ty,5,1);c.fillRect(x-1,ty+1,3,1);c.fillRect(x,ty+2,1,1)}
+ const x=Math.round((ov?ov.x:r.x)*S),y=Math.round((ov?ov.y:r.y)*S),u=r.u,fr=ov?5+Math.floor(ov.f*6)%4:r.fr;
+ if(r.al){c.fillStyle='rgba(30,20,10,.3)';c.fillRect(x-8,y-2,18,3);c.fillRect(x-6,y+1,14,2)}
+ blit(c,u.sheet,fr,r.row,x-24-OX,y-46-OY);
+ if(r.al&&(r.hp<u.mhp||u===sel)&&!demo){c.fillStyle='#000';c.fillRect(x-11,y-57,22,5);const q=r.hp/u.mhp;c.fillStyle=q>.5?'#6fd04a':q>.25?'#e8b33c':'#e0452c';c.fillRect(x-10,y-56,Math.max(1,Math.round(20*q)),3)}
+ if(u===sel){c.fillStyle='#fff';const ty=y-(r.al?66:30);for(let k=0;k<5;k++)c.fillRect(x-4+k,ty+k,9-2*k,1)}
 }
 let lastSegs=[];
+const PX=(c,x,y,col,s=2)=>{c.fillStyle=col;c.fillRect(Math.round(x*S-s/2),Math.round(y*S-s/2),s,s)};
 function render(c){
  if(!cur)return;
  c.imageSmoothingEnabled=false;c.drawImage(ground,0,0);
@@ -630,28 +652,32 @@ function render(c){
  const slow=cam.ts<.9,jm=new Map();
  if(slow)for(let i=1;i<frames.length&&frames[i].t<=D+.1;i++)for(const j of frames[i].j){if(jm.has(j.u))continue;const J=jumpDur(j),f=1-(j.t-D)/J;if(f>=0){const e=clamp(f,0,1);jm.set(j.u,{x:j.x0+(j.x1-j.x0)*e,y:j.y0+(j.y1-j.y0)*e,f:e})}}
  c.globalAlpha=.85;dead.forEach(r=>drawRec(c,r));
- for(const g of cur.g){if(slow&&g.jp)continue;c.globalAlpha=Math.max(0,g.l/g.m)*.45;c.drawImage(g.sh,g.fr*CW,g.row*CW,CW,CW,Math.round(g.x)-12-OX,Math.round(g.y)-23-OY,CW,CW)}
+ for(const g of cur.g){if(slow&&g.jp)continue;c.globalAlpha=Math.max(0,g.l/g.m)*.45;blit(c,g.sh,g.fr,g.row,Math.round(g.x*S)-24-OX,Math.round(g.y*S)-46-OY)}
  c.globalAlpha=1;live.forEach(r=>drawRec(c,r,jm.get(r.u)));
  // 발사체 궤적: 이번 화면 프레임에 재생된 모든 틱의 경로를 잇는다(튕긴 지점에서 꺾임)
  const segs=cons.length?cons.flatMap(f=>f.p):lastSegs;if(cons.length)lastSegs=segs;
  for(const p of segs){
   const A_=p.dead?p.tr:p.tr.concat([[p.x,p.y,p.def]]);
-  for(let i=0;i<A_.length-1;i++){const A=A_[i],B=A_[i+1],L_=pts(A[0],A[1]-9,B[0],B[1]-9);
-   if(p.kind==='knife')L_.forEach(([x,y],j)=>{c.globalAlpha=.25+.5*j/L_.length;P(c,x,y,B[2]>0?'#7fe8ff':'#c8d0da')});
-   else for(const[x,y]of L_)P(c,x,y,B[2]>0?'#7fe8ff':'#ffe9a0')}
+  for(let i=0;i<A_.length-1;i++){const A=A_[i],B=A_[i+1],L_=pts(A[0]*S,(A[1]-9)*S,B[0]*S,(B[1]-9)*S);
+   if(p.kind==='knife'){c.fillStyle=B[2]>0?'#7fe8ff':'#c8d0da';L_.forEach(([x,y],j)=>{c.globalAlpha=.2+.5*j/L_.length;c.fillRect(x,y,1,1)})}
+   else{c.fillStyle=B[2]>0?'#7fe8ff':'#ffe9a0';for(const[x,y]of L_)c.fillRect(x,y,2,2)}}
   c.globalAlpha=1;
  }
- for(const p of cur.p){if(p.dead)continue;const x=p.x,y=p.y-9;
-  if(p.kind==='knife'){const a=p.spin,co=Math.cos(a),si=Math.sin(a);P(c,x-co*1.5,y-si*1.5,'#5a3a20');P(c,x,y,'#e6ebf2');P(c,x+co*1.5,y+si*1.5,'#ffffff');if(p.def)P(c,x,y+1,'#7fe8ff')}
-  else P(c,x,y,'#ffffff')}
- for(const q of cur.q){if(q.sl){ // 베기: 앞쪽 끝이 빠르게 그어지고 뒤쪽부터 사라진다
-   const pr=1-q.l/q.m,he=Math.min(1,pr*3),ta=Math.max(0,pr*1.6-.6),n=Math.ceil(q.r*Math.abs(q.a1-q.a0)*1.2);
-   for(let i=0;i<=n;i++){const t=i/n;if(t>he||t<ta)continue;const a=q.a0+(q.a1-q.a0)*t,th=Math.sin(Math.PI*(t-ta)/Math.max(.01,he-ta)),cx=q.x,cy=q.y-q.z;
-    c.globalAlpha=.9*(1-pr*.6);P(c,cx+Math.cos(a)*q.r,cy+Math.sin(a)*q.r*.7,q.c);
-    if(th>.35){c.globalAlpha=.6*(1-pr*.6);P(c,cx+Math.cos(a)*(q.r-1),cy+Math.sin(a)*(q.r-1)*.7,q.c)}
-    if(th>.75){c.globalAlpha=.35*(1-pr*.6);P(c,cx+Math.cos(a)*(q.r-2),cy+Math.sin(a)*(q.r-2)*.7,q.c)}}
+ for(const p of cur.p){if(p.dead)continue;const x=p.x*S,y=(p.y-9)*S;
+  if(p.kind==='knife'){const a=p.spin,co=Math.cos(a),si=Math.sin(a);for(let k=-3;k<=3;k++){c.fillStyle=k<-1?'#5a3a20':k<2?'#d7dde6':'#ffffff';c.fillRect(Math.round(x+co*k),Math.round(y+si*k),2,2)}if(p.def){c.fillStyle='#7fe8ff';c.fillRect(Math.round(x)-1,Math.round(y)+2,3,1)}}
+  else{c.fillStyle='#ffffff';c.fillRect(Math.round(x)-1,Math.round(y)-1,3,3)}}
+ for(const q of cur.q){
+  if(q.sl){ // 베기: 앞쪽 끝이 빠르게 그어지고 뒤쪽부터 사라진다
+   const pr=1-q.l/q.m,he=Math.min(1,pr*3),ta=Math.max(0,pr*1.6-.6),R=q.r*S,n=Math.ceil(R*Math.abs(q.a1-q.a0)*1.3),cx=q.x*S,cy=(q.y-q.z)*S;
+   c.fillStyle=q.c;
+   for(let i=0;i<=n;i++){const t=i/n;if(t>he||t<ta)continue;const a=q.a0+(q.a1-q.a0)*t,th=Math.sin(Math.PI*(t-ta)/Math.max(.01,he-ta)),co=Math.cos(a),si=Math.sin(a)*.7,w=Math.round(1+th*4);
+    for(let k=0;k<w;k++){c.globalAlpha=(k===0?.95:.75-k*.12)*(1-pr*.6);c.fillRect(Math.round(cx+co*(R-k)),Math.round(cy+si*(R-k)),1,1)}}
    continue}
- c.globalAlpha=Math.min(1,q.l*6);if(q.ring){const r=(1-q.l/q.m)*q.ring+2;for(let i=0;i<12;i++){const a=i/12*6.283;P(c,q.x+Math.cos(a)*r,q.y-q.z+Math.sin(a)*r*.7,q.c)}}else if(q.big){c.fillStyle=q.c;c.fillRect(Math.round(q.x)-1,Math.round(q.y-q.z)-1,3,3)}else P(c,q.x,q.y-q.z,q.c)}
+  c.globalAlpha=Math.min(1,q.l*6);
+  if(q.ring){const r=((1-q.l/q.m)*q.ring+2)*S;c.fillStyle=q.c;for(let i=0;i<28;i++){const a=i/28*6.283;c.fillRect(Math.round(q.x*S+Math.cos(a)*r),Math.round((q.y-q.z)*S+Math.sin(a)*r*.7),1,1)}}
+  else if(q.big){c.fillStyle=q.c;c.fillRect(Math.round(q.x*S)-3,Math.round((q.y-q.z)*S)-3,6,6)}
+  else PX(c,q.x,q.y-q.z,q.c,2);
+ }
  c.globalAlpha=1;
 }
 /* ---------- 백과사전 ---------- */
@@ -667,7 +693,7 @@ const ACTN=[
 ];
 const sw=c=>`<i class="chip" style="background:${c}"></i>`;
 const statTable=g=>`<table class="tb stack"><thead><tr><th>스탯</th><th>보정치</th><th>스탯 0</th><th>스탯 15</th><th>스탯 30</th></tr></thead><tbody>${ST.filter(s=>s.g===g).map(s=>`<tr><td data-l="스탯"><b>${s.n}</b></td><td data-l="보정치">${s.m}</td><td data-l="스탯 0">${fmt(s,modOf(s,0))}</td><td data-l="스탯 15">${fmt(s,modOf(s,15))}</td><td data-l="스탯 30">${fmt(s,modOf(s,30))}</td></tr>`).join('')}</tbody></table>${ST.filter(s=>s.g===g).map(s=>`<h4>${s.n} · ${s.m}</h4><p>${s.d}</p>`).join('')}`;
-const wpTable=c=>Object.entries(WP).filter(([,w])=>w.c===c).map(([k,w])=>`<h4>${w.n}</h4><canvas class="spr" data-wpn="${k}" width="${4*CW}" height="${CW}" style="width:${8*CW}px;height:${2*CW}px"></canvas><p>${w.d}</p><table class="tb"><tbody>
+const wpTable=c=>Object.entries(WP).filter(([,w])=>w.c===c).map(([k,w])=>`<h4>${w.n}</h4><canvas class="spr" data-wpn="${k}" width="${4*CW}" height="${CW}" style="width:${4*CW}px;height:auto"></canvas><p>${w.d}</p><table class="tb"><tbody>
 <tr><th>근접 사거리</th><td>${w.reach} px</td></tr><tr><th>근접 기본 피해</th><td>${w.dmg} (× 휘두르기 위력)</td></tr>
 ${w.tdmg?`<tr><th>투척 피해</th><td>${w.tdmg}</td></tr><tr><th>지닌 비수</th><td>제한 없음</td></tr><tr><th>투척 편각</th><td>±${(KNIFE_SPREAD*57.3).toFixed(1)}° (고정)</td></tr>`:''}
 ${w.bdmg?`<tr><th>총탄 피해</th><td>${w.bdmg}</td></tr><tr><th>사거리</th><td>${w.range} px</td></tr><tr><th>편각 배율</th><td>×${w.spr}</td></tr><tr><th>연사 배율</th><td>×${w.iv}</td></tr><tr><th>조준 배율</th><td>×${w.aim}</td></tr>`:''}
@@ -681,21 +707,21 @@ const ENC=[
   {t:'승패',h:`<h3>승패</h3><p>살아 있는 인물이 한 진영만 남고, 날아다니는 발사체가 모두 사라지면 전투가 끝난다. 남은 진영이 승리한다. 마지막 순간 서로 쓰러뜨려 아무도 남지 않으면 <b>전멸</b>이다.</p><p>두 진영 이상이 참전해야 승부가 난다. 한 진영만 넣으면 그 진영이 곧바로 이긴다.</p>`}
  ]},
  {t:'진영',p:[
-  {t:'진영과 배색',h:()=>`<h3>진영과 배색</h3><p>진영은 옷의 배색으로 구분한다. 각 진영은 주색·밝은색·어두운색 세 가지 팔레트를 가지며, 옷의 바탕·장식·허리띠 등에 나뉘어 칠해진다. 바지와 신발은 진영과 무관하다.</p><table class="tb"><tbody>${FACTIONS.map((F,i)=>`<tr><td>${F.pal.map(sw).join(' ')}</td><td><b>${F.name}</b></td><td><canvas data-lineup="${i}" width="${4*CW}" height="${CW}" style="width:${4*CW}px;height:${CW}px"></canvas></td></tr>`).join('')}</tbody></table>`},
+  {t:'진영과 배색',h:()=>`<h3>진영과 배색</h3><p>진영은 옷의 배색으로 구분한다. 각 진영은 주색·밝은색·어두운색 세 가지 팔레트를 가지며, 옷의 바탕·장식·허리띠 등에 나뉘어 칠해진다. 바지와 신발은 진영과 무관하다.</p><table class="tb"><tbody>${FACTIONS.map((F,i)=>`<tr><td>${F.pal.map(sw).join(' ')}</td><td><b>${F.name}</b></td><td><canvas data-lineup="${i}" width="${4*CW}" height="${CW}" style="width:${4*CW}px;height:auto"></canvas></td></tr>`).join('')}</tbody></table>`},
   {t:'편성',h:`<h3>편성</h3><p>진영마다 <b>근접·투척·화기</b> 세 무기 계열과 <b>능숙·서투름</b> 두 유형을 곱한 여섯 칸에 인원을 정한다. 한 칸은 최대 20명, 전체는 최대 140명이다.</p><p>진영 목록의 네모를 눌러 참전·불참을 바꾸고, 이름을 눌러 아래 편집 칸에서 인원을 고친다. 편집 칸 오른쪽에는 그 진영 배색으로 그린 견본 인물이 보인다.</p><p>같은 칸의 인물이라도 무기 종류(근접은 검·도끼·몽둥이, 화기는 권총·장총), 생김새, 스탯은 저마다 무작위로 정해진다.</p>`},
   {t:'배치 방식',h:`<h3>배치 방식</h3><ul><li><b>진영별로 모여서</b> — 진영들이 경기장 둘레에 고르게 자리 잡고, 각자 반지름 약 30px 안에 모여 시작한다. 가까운 진영끼리 먼저 부딪힌다.</li><li><b>처음부터 뒤섞여</b> — 모든 인물이 경기장 곳곳에 무작위로 흩어져 시작한다.</li></ul>`},
   {t:'빠른 구성',h:()=>`<h3>빠른 구성</h3><p>미리 짜 둔 편성을 한 번에 불러온다. 불러온 뒤에도 자유롭게 고칠 수 있다.</p><ul>${PRESETS.map(p=>`<li><b>${p.n}</b> — ${p.d}</li>`).join('')}</ul>`}
  ]},
  {t:'인물',p:[
-  {t:'종이인형',h:`<h3>종이인형</h3><p>모든 인물은 같은 몸체 위에 부품을 정해진 자리에 붙여 그린다. 그린 뒤 바깥에 1px 검은 테두리를 두른다.</p><canvas class="spr" data-lineup="-1" width="${8*CW}" height="${CW}" style="width:${16*CW}px;height:${2*CW}px"></canvas><ul><li><b>몸체</b> — 머리, 몸통, 두 팔, 두 다리. 피부색 5가지.</li><li><b>머리 모양</b> 7가지 — 짧은 머리, 긴 머리, 꽁지머리, 닭벼슬 머리, 민머리, 모자, 상투.</li><li><b>머리색</b> 7가지.</li><li><b>옷</b> 4가지 — 튜닉, 로브, 조끼, 갑옷.</li><li><b>옷 팔레트</b> — 진영의 세 가지 색.</li><li><b>무기</b> — 앞손에 쥐고, 동작 프레임마다 정해진 각도로 붙는다.</li></ul><p>인물이 생겨날 때 모든 동작 프레임을 미리 그려 한 장의 시트로 만들어 둔다.</p>`},
-  {t:'네 방향',h:`<h3>네 방향</h3><p>모든 동작은 <b>비스듬한 앞모습</b>과 <b>비스듬한 뒷모습</b> 두 벌로 그려지고, 좌우반전을 더해 오른쪽 앞·왼쪽 앞·오른쪽 뒤·왼쪽 뒤 네 방향이 된다.</p><canvas class="spr" data-dirs="1" width="${4*CW}" height="${CW}" style="width:${8*CW}px;height:${2*CW}px"></canvas><ul><li>앞모습은 눈과 입, 옷 앞면 장식이 보인다. 무기 든 팔이 몸 앞에 온다.</li><li>뒷모습은 얼굴이 머리카락에 가리고 옷이 한 톤 어둡다. 무기 든 팔이 몸 너머로 가서 가려진다.</li><li>상대(또는 날아오는 발사체)가 아래쪽에 있으면 앞모습, 위쪽이면 뒷모습. 높이 차가 3px 이내면 직전 방향을 유지한다.</li></ul>`},
+  {t:'종이인형',h:`<h3>종이인형</h3><p>모든 인물은 같은 몸체 위에 부품을 정해진 자리에 붙여 그린다. 인물 그림은 전장 1px을 화면 2px로 나눈 2배 해상도로 그려, 스포트라이트로 확대해도 눈·눈썹·옷 주름·칼날의 반사광 같은 세부가 보인다. 그린 뒤 바깥에 1px 검은 테두리를 두른다.</p><canvas class="spr" data-lineup="-1" width="${8*CW}" height="${CW}" style="width:${8*CW}px;height:auto"></canvas><ul><li><b>몸체</b> — 머리, 몸통, 두 팔, 두 다리. 피부색 5가지.</li><li><b>머리 모양</b> 7가지 — 짧은 머리, 긴 머리, 꽁지머리, 닭벼슬 머리, 민머리, 모자, 상투.</li><li><b>머리색</b> 7가지.</li><li><b>옷</b> 4가지 — 튜닉, 로브, 조끼, 갑옷.</li><li><b>옷 팔레트</b> — 진영의 세 가지 색.</li><li><b>무기</b> — 앞손에 쥐고, 동작 프레임마다 정해진 각도로 붙는다.</li></ul><p>인물이 생겨날 때 모든 동작 프레임을 미리 그려 한 장의 시트로 만들어 둔다.</p>`},
+  {t:'네 방향',h:`<h3>네 방향</h3><p>모든 동작은 <b>비스듬한 앞모습</b>과 <b>비스듬한 뒷모습</b> 두 벌로 그려지고, 좌우반전을 더해 오른쪽 앞·왼쪽 앞·오른쪽 뒤·왼쪽 뒤 네 방향이 된다.</p><canvas class="spr" data-dirs="1" width="${4*CW}" height="${CW}" style="width:${4*CW}px;height:auto"></canvas><ul><li>앞모습은 눈과 입, 옷 앞면 장식이 보인다. 무기 든 팔이 몸 앞에 온다.</li><li>뒷모습은 얼굴이 머리카락에 가리고 옷이 한 톤 어둡다. 무기 든 팔이 몸 너머로 가서 가려진다.</li><li>상대(또는 날아오는 발사체)가 아래쪽에 있으면 앞모습, 위쪽이면 뒷모습. 높이 차가 3px 이내면 직전 방향을 유지한다.</li></ul>`},
   {t:'유형',h:()=>{const h=STK.hos,r=TYPE.raw.st,p=TYPE.pro.st;return`<h3>능숙과 서투름</h3><p>인물은 <b>능숙</b> 또는 <b>서투름</b> 유형으로 태어난다. 유형은 체력과 스탯이 뽑히는 범위를 정한다.</p><table class="tb"><thead><tr><th></th><th>체력</th><th>스탯</th></tr></thead><tbody><tr><td><b>능숙</b></td><td>${TYPE.pro.hp.join('~')}</td><td>각 ${p.join('~')}</td></tr><tr><td><b>서투름</b></td><td>${TYPE.raw.hp.join('~')}</td><td>각 ${r.join('~')}</td></tr></tbody></table><p>무기 계열에 맞는 스탯 묶음(근접은 휘두르기, 투척은 투척, 화기는 사격)에는 <b>+${FOCUS}</b>가 더해진다(최대 ${STMAX}).</p><p>서투른 인물은 쳐내기 최대 충전량이 ${fmt(h,modOf(h,r[0]))}~${fmt(h,modOf(h,r[1]))}이다. 1회에 못 미치는 인물은 아예 쳐내지 못하고, 나머지도 한 번 쳐내면 다시 차기까지 수 초가 걸린다. 쳐낼 수 있는 틈(변초·수습)도 좁고 도약도 짧아 엄호는 거의 하지 못한다. 점멸은 <b>쓸 수 없다</b>(신법 스탯이 반드시 0).</p><p>능숙한 인물은 점멸 쿨다운이 ${fmt(STK.jmy,modOf(STK.jmy,p[1]))}~${fmt(STK.jmy,modOf(STK.jmy,p[0]))}이고, 충전이 ${fmt(h,modOf(h,p[0]))}~${fmt(h,modOf(h,p[1]))}에 이르고 빨리 차며, 틈이 넓고 도약이 길어 자기 몸은 물론 곁의 아군까지 지킨다. 목표도 더 자주 다시 고른다.</p>`}},
   {t:'체력',h:`<h3>체력 (파라메터)</h3><p>인물이 가진 파라메터는 체력 하나다. 공격을 맞으면 피해만큼 줄고, 0이 되면 쓰러진다. 쓰러진 인물은 다시 일어나지 않는다.</p><p>체력은 스탯과 달리 보정치를 거치지 않는 값 그 자체다.</p>`},
   {t:'스탯과 보정치',h:`<h3>스탯과 보정치</h3><p><b>스탯</b>은 0~${STMAX}의 정수다. 스탯 자체는 속도나 시간이 아니라, 전투 행동의 한 부분에 대한 <b>보정치</b>를 만드는 값이다.</p><p>보정치는 각각 스탯 하나에 대응한다. 보정치는 스탯 0일 때의 값과 스탯 ${STMAX}일 때의 값 사이를 곧게 잇는다. 스탯이 높을수록 빨라지거나, 강해지거나, 거리가 길어지거나, 시간이 짧아진다. 상한은 현실보다 영웅적인 움직임에 맞춰 높게 잡혀 있다.</p><p>예: <b>출수</b> 스탯 15 → 휘두르기 선딜레이 ${fmt(STK.chu,modOf(STK.chu,15))}. 스탯 ${STMAX} → ${fmt(STK.chu,modOf(STK.chu,STMAX))}.</p><p>스탯 탭에서 동작별로 묶어 모든 스탯과 보정치를 볼 수 있다.</p>`}
  ]},
  {t:'스탯',p:Object.entries(GROUPS).map(([g,n])=>({t:n,h:()=>`<h3>${n} 스탯</h3>${statTable(g)}`}))},
  {t:'동작',p:[
-  ...ACTN.map(a=>({t:a.n,h:`<h3>${a.n}</h3><p>${ACT[a.k].length}프레임. 위는 앞모습, 아래는 뒷모습.</p><canvas class="spr" data-act="${a.k}" data-w="${a.w}" width="${ACT[a.k].length*CW}" height="${2*CW}" style="width:${ACT[a.k].length*CW*3}px;height:${CW*6}px"></canvas><p>${a.d}</p>`})),
+  ...ACTN.map(a=>({t:a.n,h:`<h3>${a.n}</h3><p>${ACT[a.k].length}프레임. 위는 앞모습, 아래는 뒷모습.</p><canvas class="spr" data-act="${a.k}" data-w="${a.w}" width="${ACT[a.k].length*CW}" height="${2*CW}" style="width:${ACT[a.k].length*CW*1.5}px;height:auto"></canvas><p>${a.d}</p>`})),
   {t:'선딜과 후딜',h:`<h3>선딜레이와 후딜레이</h3><p>행동 상태는 몇 부류로 나뉜다. 이 구분이 쳐내기를 할 수 있는지를 정한다.</p><table class="tb"><thead><tr><th>부류</th><th>상태</th></tr></thead><tbody><tr><td><b>자유</b></td><td>서있기·걷기·뛰기 — 언제든 쳐낼 수 있다.</td></tr><tr><td><b>선딜레이</b></td><td>휘두르기 준비, 투척 준비, 조준, 연사 간격의 뒤쪽 절반</td></tr><tr><td><b>후딜레이</b></td><td>휘두르기 후딜, 쳐내졌을 때 경직, 투척 후딜, 연사 간격의 앞쪽 절반, 재장전, 쳐내기 후딜</td></tr><tr><td><b>불가</b></td><td>맞기(${HIT_STUN}초), 쓰러짐</td></tr></tbody></table><p>연사 간격은 둘로 나뉜다. 앞쪽 절반은 방금 쏜 발의 후딜레이(뒤쪽 수습 비중만큼 쳐내기 가능), 뒤쪽 절반은 다음 발의 선딜레이(앞쪽 변초 비중만큼 쳐내기 가능)다. 그래서 연사하는 인물도 사격 중간에 쳐낼 틈이 두 번 생긴다.</p>`}
  ]},
  {t:'무기',p:[
@@ -795,7 +821,7 @@ function renderList(){
  <button class="nm" data-sel="${i}">${F.name}</button><span class="tot" id="tot${i}">${total(i)}명</span></div>`).join('');
 }
 function lineup(c,f,ws,rows){const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,c.width,c.height);
- ws.forEach((w,k)=>g.drawImage(makeSheet(randLook(f<0?k%FACTIONS.length:f),w),0,(rows?rows[k]:0)*CW,CW,CW,k*CW,0,CW,CW))}
+ ws.forEach((w,k)=>blit(g,makeSheet(randLook(f<0?k%FACTIONS.length:f),w),0,rows?rows[k]:0,k*CW,0))}
 function renderEd(){
  const i=curF,F=FACTIONS[i],ed=$('#ed');ed.style.setProperty('--c',F.pal[0]);
  ed.innerHTML=`<div class="et"><h3 style="color:${F.pal[1]}">${F.name}</h3><canvas class="pv" width="${4*CW}" height="${CW}"></canvas></div>
@@ -824,9 +850,9 @@ function renderEnc(){
  const ec=$('#ec');ec.innerHTML=typeof pg.h==='function'?pg.h():pg.h;ec.scrollTop=0;
  $('#pNum').textContent=`${tab.t} ${eP+1} / ${tab.p.length}`;
  $('#pgs .on')?.scrollIntoView({block:'nearest',inline:'nearest'});$('#tabs .on')?.scrollIntoView({block:'nearest',inline:'nearest'});
- ec.querySelectorAll('canvas[data-act]').forEach(c=>{const g=c.getContext('2d');g.imageSmoothingEnabled=false;const sh=makeSheet(randLook(ri(0,3)),c.dataset.w);ACT[c.dataset.act].forEach((fi,k)=>{g.drawImage(sh,fi*CW,0,CW,CW,k*CW,0,CW,CW);g.drawImage(sh,fi*CW,2*CW,CW,CW,k*CW,CW,CW,CW)})});
+ ec.querySelectorAll('canvas[data-act]').forEach(c=>{const g=c.getContext('2d');g.imageSmoothingEnabled=false;const sh=makeSheet(randLook(ri(0,3)),c.dataset.w);ACT[c.dataset.act].forEach((fi,k)=>{blit(g,sh,fi,0,k*CW,0);blit(g,sh,fi,2,k*CW,CW)})});
  ec.querySelectorAll('canvas[data-lineup]').forEach(c=>{const f=+c.dataset.lineup,n=c.width/CW;lineup(c,f,Array.from({length:n},(_,k)=>['sword','axe','club','knife','pistol','musket'][k%6]))});
- ec.querySelectorAll('canvas[data-dirs]').forEach(c=>{const g=c.getContext('2d');g.imageSmoothingEnabled=false;const sh=makeSheet(randLook(1),'sword');[0,1,2,3].forEach(r=>g.drawImage(sh,0,r*CW,CW,CW,r*CW,0,CW,CW))});
+ ec.querySelectorAll('canvas[data-dirs]').forEach(c=>{const g=c.getContext('2d');g.imageSmoothingEnabled=false;const sh=makeSheet(randLook(1),'sword');[0,1,2,3].forEach(r=>blit(g,sh,0,r,r*CW,0))});
  ec.querySelectorAll('canvas[data-wpn]').forEach(c=>{const w=c.dataset.wpn;lineup(c,-1,[w,w,w,w],[0,1,2,3])});
 }
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;eT=+b.dataset.t;eP=0;renderEnc()});
@@ -837,7 +863,7 @@ document.addEventListener('keydown',e=>{if(!encOpen)return;if(e.key==='ArrowLeft
 /* 루프: 시뮬레이션은 절대시간 LEAD초 앞서 진행하며 틱마다 그릴 상태를 기록하고, 화면은 그 기록을 재생한다 */
 const LEAD=1,SP_PRE=.35;
 let last=performance.now(),ui=0,frames=[],cur=null,cons=[],D=0,dispLogs=[];
-const off=document.createElement('canvas');off.width=W;off.height=H;const octx=off.getContext('2d');
+const off=document.createElement('canvas');off.width=FW;off.height=FH;const octx=off.getContext('2d');
 let view={sx:0,sy:0,z:1};
 function snap(){
  const f={t:T,
@@ -857,7 +883,7 @@ function prime(){
  snap();cur=frames[0];
  while(T<LEAD){update(1/60);snap()}
 }
-function consume(f){for(const[x,y,c]of f.dc)P(gg,x,y,c);if(f.lg.length){dispLogs=f.lg.slice().reverse().concat(dispLogs).slice(0,8);logDirty=1}}
+function consume(f){for(const[x,y,c]of f.dc){gg.fillStyle=c;gg.fillRect(Math.round(x*S),Math.round(y*S),2,2)}if(f.lg.length){dispLogs=f.lg.slice().reverse().concat(dispLogs).slice(0,8);logDirty=1}}
 function advance(rdt,spd){
  const adt=rdt*spd*cam.ts;D+=adt;
  let n=0;while(T<D+LEAD&&n<600){update(1/60);snap();n++}
@@ -886,37 +912,37 @@ function present(){
  const z=cam.z;ctx.imageSmoothingEnabled=false;
  if(z<=1.002){view={sx:0,sy:0,z:1};ctx.drawImage(off,0,0)}
  else{
- const vw=W/z,vh=H/z,sx=clamp(cam.x-vw/2,0,W-vw),sy=clamp(cam.y-vh/2,0,H-vh);view={sx,sy,z};
- ctx.drawImage(off,sx,sy,vw,vh,0,0,W,H);
+ const vw=FW/z,vh=FH/z,sx=clamp(cam.x*S-vw/2,0,FW-vw),sy=clamp(cam.y*S-vh/2,0,FH-vh);view={sx:sx/S,sy:sy/S,z};
+ ctx.drawImage(off,sx,sy,vw,vh,0,0,FW,FH);
  const k=Math.min(1,(z-1)/(SP_ZOOM-1)),r=spot&&recOf(spot);
- if(r&&D>=spotStart){const px=(r.x-sx)*z,py=(r.y-10-sy)*z,g=ctx.createRadialGradient(px,py,22*z,px,py,Math.max(W,H)*.75);
-  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${.55*k})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+ if(r&&D>=spotStart){const px=(r.x*S-sx)*z,py=((r.y-10)*S-sy)*z,g=ctx.createRadialGradient(px,py,44*z,px,py,Math.max(FW,FH)*.75);
+  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${.55*k})`);ctx.fillStyle=g;ctx.fillRect(0,0,FW,FH)}
  }
  if(fxOn)drawGauge();
 }
 /* 퍼포먼스 게이지: 주목 대상(비추는 인물, 없으면 현재 점수 1위)의 점수와 시작·종료 역치의 최근 3초(절대시간) 흐름 */
 let gHist=[],gAcc=0;
-const GW=120,GH=30,GX=6,GY=6,G_SPAN=3,G_N=90;
+const GW=240,GH=60,GX=12,GY=12,G_SPAN=3,G_N=120;
 function gaugeFocus(){const lit=spot&&D>=spotStart;let r=lit?recOf(spot):null;if(!r&&cur)for(const q of cur.u)if(q.pf>0&&(!r||q.pf>r.pf))r=q;return{r,lit}}
 function sampleGauge(adt){
  gAcc+=adt;if(gAcc<G_SPAN/G_N)return;gAcc=0;
  const{r,lit}=gaugeFocus();gHist.push({s:r?r.pf:0,st:thr,lit,c:r?FACTIONS[r.u.f].pal[1]:'#888'});if(gHist.length>G_N)gHist.shift();
 }
 function drawGauge(){
- const{r,lit}=gaugeFocus(),c=ctx;
+ const{r,lit}=gaugeFocus(),c=ctx,bw=GW/G_N;
  let mx=10;for(const h of gHist)mx=Math.max(mx,h.s,h.st);mx*=1.1;
- const Y=v=>GY+GH-Math.round(clamp(v/mx,0,1)*(GH-1))-1;
- c.globalAlpha=.75;c.fillStyle=lit?'#3a2a08':'#0b0806';c.fillRect(GX-2,GY-2,GW+4,GH+26);c.globalAlpha=1;
- const n=gHist.length,x0=GX+GW-n;
- gHist.forEach((h,i)=>{const x=x0+i;
-  const ys=Y(h.s);c.fillStyle=h.c;c.globalAlpha=h.lit?.9:.45;c.fillRect(x,ys,1,GY+GH-ys);c.globalAlpha=1; // 점수 막대
-  c.fillStyle='#f0e8d8';c.fillRect(x,Y(h.st),1,1);              // 시작 역치
-  if(i%2===0){c.fillStyle='#9a9080';c.fillRect(x,Y(h.st/2),1,1)} // 종료 역치(점선)
+ const Y=v=>GY+GH-Math.round(clamp(v/mx,0,1)*(GH-2))-2;
+ c.globalAlpha=.75;c.fillStyle=lit?'#3a2a08':'#0b0806';c.fillRect(GX-4,GY-4,GW+8,GH+52);c.globalAlpha=1;
+ const n=gHist.length,x0=GX+GW-n*bw;
+ gHist.forEach((h,i)=>{const x=Math.round(x0+i*bw);
+  const ys=Y(h.s);c.fillStyle=h.c;c.globalAlpha=h.lit?.9:.45;c.fillRect(x,ys,bw,GY+GH-ys);c.globalAlpha=1; // 점수 막대
+  c.fillStyle='#f0e8d8';c.fillRect(x,Y(h.st),bw,2);              // 시작 역치
+  if(i%2===0){c.fillStyle='#9a9080';c.fillRect(x,Y(h.st/2),bw,2)} // 종료 역치(점선)
  });
- c.font='9px Galmuri11,monospace';c.textBaseline='top';
+ c.font='18px Galmuri11,monospace';c.textBaseline='top';
  const s=r?r.pf:0,tx=`${lit?'★ '+spot.name:'최고 '+(r?r.u.name:'-')} ${s.toFixed(1)}`,tx2=`시작 ${thr.toFixed(1)} · 종료 ${(thr/2).toFixed(1)}`;
- c.fillStyle='#000';c.fillText(tx,GX+1,GY+GH+2);c.fillStyle=r?FACTIONS[r.u.f].pal[1]:'#aaa';c.fillText(tx,GX,GY+GH+1);
- c.fillStyle='#000';c.fillText(tx2,GX+1,GY+GH+12);c.fillStyle='#d8d0c0';c.fillText(tx2,GX,GY+GH+11);
+ c.fillStyle='#000';c.fillText(tx,GX+2,GY+GH+6);c.fillStyle=r?FACTIONS[r.u.f].pal[1]:'#aaa';c.fillText(tx,GX,GY+GH+4);
+ c.fillStyle='#000';c.fillText(tx2,GX+2,GY+GH+26);c.fillStyle='#d8d0c0';c.fillText(tx2,GX,GY+GH+24);
 }
 function loop(now){
  const rdt=Math.min(.05,(now-last)/1000);last=now;
