@@ -44,7 +44,7 @@ canvas{image-rendering:pixelated}
 <button class="bt red" id="toSetup">전투 편성</button>
 <button class="bt" data-enc>백과사전</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.7 초안</span>
+<span class="ver">v0.8 초안</span>
 </section>
 
 <style>
@@ -226,10 +226,10 @@ const WP={
 const FACTIONS=[
  {name:'붉은 칼단',pal:['#c8323c','#ef7a6e','#6e1820'],on:true,comp:mk([20,0],[0,0],[0,0])},
  {name:'푸른 늑대단',pal:['#2f63c8','#74a2f0','#182f6a'],on:true,comp:mk([20,0],[0,0],[0,0])},
- {name:'초록 사냥꾼',pal:['#3c9a3a','#86d26f','#1d4f1f'],on:true,comp:mk([20,0],[0,0],[0,0])},
- {name:'황금 상단',pal:['#d8a21c','#f6d965','#76550e'],on:true,comp:mk([20,0],[0,0],[0,0])},
- {name:'보라 결사',pal:['#8344c6','#bb8cf0','#3e1d66'],on:true,comp:mk([20,0],[0,0],[0,0])},
- {name:'잿빛 용병',pal:['#d6d3c9','#ffffff','#6b6860'],on:true,comp:mk([20,0],[0,0],[0,0])}
+ {name:'초록 사냥꾼',pal:['#3c9a3a','#86d26f','#1d4f1f'],on:true,comp:mk([0,0],[20,0],[0,0])},
+ {name:'황금 상단',pal:['#d8a21c','#f6d965','#76550e'],on:true,comp:mk([0,0],[20,0],[0,0])},
+ {name:'보라 결사',pal:['#8344c6','#bb8cf0','#3e1d66'],on:true,comp:mk([0,0],[0,0],[20,0])},
+ {name:'잿빛 용병',pal:['#d6d3c9','#ffffff','#6b6860'],on:true,comp:mk([0,0],[0,0],[20,0])}
 ];
 const SKIN=['#f2c9a0','#e0ac7e','#c68a5a','#8d5a3b','#f7d8bb'];
 const HAIRC=['#2a1d15','#5a3622','#a0642c','#d8b25a','#e8e0d0','#8a2e1a','#3a3a44'];
@@ -728,7 +728,7 @@ cv.addEventListener('pointerdown',e=>{
 });
 /* 편성 */
 const PRESETS=[
- {n:'기본',d:'여섯 진영 모두 능숙한 근접 무기 사용자 20명씩, 총 120명.',f:()=>FACTIONS.forEach(F=>{F.on=true;F.comp=mk([20,0],[0,0],[0,0])})},
+ {n:'기본',d:'여섯 진영이 능숙한 사용자 20명씩. 붉은 칼단·푸른 늑대단은 근접, 초록 사냥꾼·황금 상단은 투척, 보라 결사·잿빛 용병은 화기. 총 120명.',f:()=>FACTIONS.forEach((F,i)=>{F.on=true;F.comp=i<2?mk([20,0],[0,0],[0,0]):i<4?mk([0,0],[20,0],[0,0]):mk([0,0],[0,0],[20,0])})},
  {n:'혼성 편성',d:'네 진영, 진영마다 근접 6(능숙 2) · 투척 3(능숙 1) · 화기 2(능숙 1).',f:()=>FACTIONS.forEach((F,i)=>{F.on=i<4;F.comp=mk([2,4],[1,2],[1,1])})},
  {n:'고수 셋 vs 오합지졸',d:'붉은 칼단은 능숙한 근접 3명뿐, 나머지 세 진영은 서투른 12명씩.',f:()=>FACTIONS.forEach((F,i)=>{F.on=i<4;F.comp=i===0?mk([3,0],[0,0],[0,0]):mk([0,7],[0,3],[0,2])})},
  {n:'비수 소나기',d:'네 진영 모두 투척 위주. 되돌리기가 쏟아진다.',f:()=>FACTIONS.forEach((F,i)=>{F.on=i<4;F.comp=mk([2,0],[2,6],[0,0])})},
