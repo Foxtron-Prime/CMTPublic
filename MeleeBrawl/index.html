@@ -44,7 +44,7 @@ canvas{image-rendering:pixelated}
 <button class="bt red" id="toSetup">전투 편성</button>
 <button class="bt" data-enc>백과사전</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.22 초안</span>
+<span class="ver">v0.23 초안</span>
 </section>
 
 <style>
@@ -537,7 +537,7 @@ function ai(u,dt){
    if(m==='throw'&&u.cd<=0&&d<hi+35){setSt(u,'throwW',u.M.sok,'w');return}
   }
  }
- for(const o of units){if(o===u||!alive(o))continue;const ex=u.x-o.x,ey=u.y-o.y,e=ex*ex+ey*ey;if(e<100&&e>.01){const r=Math.sqrt(e),k=(10-r)/10*1.6;mx+=ex/r*k;my+=ey/r*k}}
+ for(const o of units){if(o===u||!alive(o))continue;const ex=u.x-o.x,ey=u.y-o.y,e=ex*ex+ey*ey;if(e<SEP*SEP&&e>.01){const r=Math.sqrt(e),k=(SEP-r)/SEP*1.6;mx+=ex/r*k;my+=ey/r*k}}
  if(u.x<26)mx+=.6;if(u.x>W-26)mx-=.6;if(u.y<40)my+=.6;if(u.y>H-18)my-=.6;
  const m=Math.max(1,Math.hypot(mx,my)),sp=u.M.jil*(fast?1:.45),acc=u.M.jil/u.M.sun*dt;
  let ddx=mx/m*sp-u.vx,ddy=my/m*sp-u.vy;const dl=Math.hypot(ddx,ddy);if(dl>acc){ddx*=acc/dl;ddy*=acc/dl}
@@ -580,11 +580,22 @@ function stepProj(p,dt){
   }
  }
 }
+// 겹침 방지: 살아 있는 인물끼리 중심 간 거리가 BODY보다 가까우면 매 틱 양쪽으로 떼어 놓는다(세로는 그림이 길어 조금 더 넓게 본다)
+const BODY=12,BODY_Y=1.35,SEP=16;
+function separate(){
+ const L=units.filter(alive);
+ for(let it=0;it<3;it++)for(let i=0;i<L.length;i++){const a=L[i];for(let j=i+1;j<L.length;j++){const b=L[j];
+  let dx=b.x-a.x,dy=(b.y-a.y)*BODY_Y,d=Math.hypot(dx,dy);if(d>=BODY)continue;
+  if(d<.01){dx=rand()-.5;dy=rand()-.5;d=Math.hypot(dx,dy)}
+  const p=(BODY-d)/2,nx=dx/d,ny=dy/d/BODY_Y;a.x-=nx*p;a.y-=ny*p;b.x+=nx*p;b.y+=ny*p}}
+ for(const u of L){u.x=clamp(u.x,12,W-12);u.y=clamp(u.y,30,H-8)}
+}
 function update(dt){
  T+=dt;
  const pk=Math.exp(-PF_DECAY*dt);for(const u of units)if(u.pf){u.pf*=pk;if(u.pf<.01)u.pf=0}
  for(const u of units)stepUnit(u,dt);
  for(const p of projs)stepProj(p,dt);
+ separate();
  for(const q of parts){q.l-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.vz-=q.g*dt*3;if(q.z<0){q.z=0;q.vx*=.5;q.vy*=.5;if(q.c==='#8a1620'||q.c==='#b3202c'){decal(q.x,q.y,'#6a2a1e');q.l=0}}}
  parts=parts.filter(q=>q.l>0);
  for(const g of ghosts)g.l-=dt;ghosts=ghosts.filter(g=>g.l>0);
@@ -705,7 +716,7 @@ const ENC=[
  ]},
  {t:'판단',p:[
   {t:'목표 고르기',h:`<h3>목표 고르기</h3><p>인물은 가장 가까운 적을 목표로 삼는다. 목표가 쓰러지거나, 일정 시간이 지나면 다시 고른다.</p><ul><li>능숙: 0.4~0.8초마다 다시 고르며, 거리를 정확히 잰다.</li><li>서투름: 0.8~1.7초마다 다시 고르며, 거리를 1~1.6배로 잘못 재 엉뚱한 적을 노리기도 한다.</li></ul><p>쳐낸 발사체는 목표를 고르지 않고 반사각 법칙대로 튕겨 나간다.</p>`},
-  {t:'움직임',h:`<h3>움직임</h3><ul><li><b>근접</b> — 목표에게 곧장 다가간다. 40px보다 멀면 뛰고, 가까우면 좌우로 맴돌며 걸어 들어간다.</li><li><b>투척</b> — 목표와 55~95px을 유지하려 한다. 너무 가까우면 물러난다.</li><li><b>화기</b> — 목표와 80px ~ (사거리 − 20px)을 유지하려 한다.</li><li>원거리 인물은 목표를 중심으로 옆걸음을 섞는다.</li><li>모든 인물은 서로 10px 안으로 겹치지 않으려 밀어내고, 벽을 피한다.</li><li>가속은 최대 속도 ÷ 제로백 시간. 방향을 틀 때도 이 가속으로만 속도가 바뀐다.</li></ul>`}
+  {t:'움직임',h:`<h3>움직임</h3><ul><li><b>근접</b> — 목표에게 곧장 다가간다. 40px보다 멀면 뛰고, 가까우면 좌우로 맴돌며 걸어 들어간다.</li><li><b>투척</b> — 목표와 55~95px을 유지하려 한다. 너무 가까우면 물러난다.</li><li><b>화기</b> — 목표와 80px ~ (사거리 − 20px)을 유지하려 한다.</li><li>원거리 인물은 목표를 중심으로 옆걸음을 섞는다.</li><li>살아 있는 인물끼리는 겹치지 않는다. 중심 사이가 ${BODY}px(세로로는 그림이 길어 ${(BODY/BODY_Y).toFixed(1)}px)보다 가까워지면 매 틱 양쪽으로 떼어 놓는다. 도약·점멸로 남의 자리에 내려앉아도 바로 밀려난다. 걸을 때는 ${SEP}px 안의 인물을 미리 비켜 가고, 벽을 피한다. 쓰러진 인물은 밟고 지나갈 수 있다.</li><li>가속은 최대 속도 ÷ 제로백 시간. 방향을 틀 때도 이 가속으로만 속도가 바뀐다.</li></ul>`}
  ]}
 ];
 /* ---------- 화면 ---------- */
