@@ -44,7 +44,7 @@ canvas{image-rendering:pixelated}
 <button class="bt red" id="toSetup">전투 편성</button>
 <button class="bt" data-enc>백과사전</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.12 초안</span>
+<span class="ver">v0.13 초안</span>
 </section>
 
 <style>
@@ -216,8 +216,8 @@ const CG={melee:'swing',throw:'throw',gun:'shoot'};
 const TYPE={pro:{n:'능숙',st:[16,27],hp:[10,14]},raw:{n:'서투름',st:[0,6],hp:[8,11]}};
 /* 스포트라이트: 스타일리시한 행동마다 퍼포먼스 점수가 차오르고, 가장 높은 인물을 확대하며 시간을 늦춘다 */
 const PF={mparry:{n:'근접 공격 쳐내기',v:4},pparry:{n:'발사체 쳐내기',v:3},mguard:{n:'근접 공격 쳐내주기',v:6},pguard:{n:'발사체 쳐내주기',v:5},leap:{n:'도약해서 휘두르기',v:3},blink:{n:'점멸',v:2},kill:{n:'적 쓰러뜨리기',v:3}};
-const SP_ON=13,SP_OFF=5,SP_FULL=19,SP_ZOOM=2.6,SP_SLOW=.1,PF_DECAY=2.4;
-let spot=null,cam={x:W/2,y:H/2,z:1,ts:1},fxOn=true;
+const SP_MIN=1,SP_ON=13,SP_OFF=5,SP_FULL=19,SP_ZOOM=2.6,SP_SLOW=.1,PF_DECAY=2.4;
+let spot=null,spotT=0,cam={x:W/2,y:H/2,z:1,ts:1},fxOn=true;
 const PUSH=75,GPUSH=55,BLINK_D=26,FOCUS=3,PC_RATE=.2,HIT_STUN=.25,KNIFE_SPREAD=.08,DEF_SPREAD=.2,PPUSH=45;
 /* ---------- 무기 ---------- */
 const WP={
@@ -381,7 +381,7 @@ function makeUnit(f,cls,pro,x,y){
   ph2:rnd(0,7),kills:0,parries:0,name:pick(SUR)+pick(GIV),sheet:makeSheet(lk,w),lk};
 }
 function spawn(isDemo){
- demo=!!isDemo;units=[];projs=[];parts=[];ghosts=[];T=0;ended=0;endT=0;sel=null;logs=[];uid=0;stats={parry:0,redir:0,ff:0,guard:0,blink:0};spot=null;cam={x:W/2,y:H/2,z:1,ts:1};
+ demo=!!isDemo;units=[];projs=[];parts=[];ghosts=[];T=0;ended=0;endT=0;sel=null;logs=[];uid=0;stats={parry:0,redir:0,ff:0,guard:0,blink:0};spot=null;spotT=0;cam={x:W/2,y:H/2,z:1,ts:1};
  gg.drawImage(floor,0,0);
  const plan=[];
  if(demo){for(let f=0;f<4;f++)plan.push({f,list:[['melee',1,1],['melee',0,2],['throw',1,1],['gun',0,1],['gun',1,1]]})}
@@ -645,7 +645,7 @@ const ENC=[
   {t:'난전이란',h:`<h3>난전이란</h3><p>여러 진영의 인물들이 한 경기장에 뒤섞여 싸우는 모습을 <b>내려다보며 지켜보는</b> 시뮬레이션이다. 플레이어는 싸움에 손대지 않는다. 시작 전에 진영별 인원을 정하고, 그 뒤로는 정해진 규칙대로 벌어지는 난투를 관전한다.</p><p>모든 인물은 같은 규칙을 따르지만 스탯이 저마다 달라서, 같은 검을 들어도 누구는 한 걸음에 뛰어들어 베고 누구는 쳐내기 한 번 못 하고 쓰러진다.</p><p>경기장은 가로 ${W}px, 세로 ${H}px의 흙바닥이고 돌벽으로 둘러싸여 있다.</p>`},
   {t:'화면 흐름',h:`<h3>화면 흐름</h3><ul><li><b>타이틀</b> — 뒤에서 시범 난전이 저절로 돌아간다. 전투 편성 또는 백과사전으로 간다.</li><li><b>전투 편성</b> — 빠른 구성, 배치 방식, 진영별 참전 여부와 인원을 정하고 전투를 개시한다.</li><li><b>전투</b> — 난전을 관전한다. 메뉴에서 다시 하기, 편성으로, 백과사전, 타이틀로 갈 수 있다.</li><li><b>백과사전</b> — 어느 화면에서든 열 수 있다. 탭으로 주제를 고르고, 탭 안의 페이지를 넘겨 읽는다.</li></ul>`},
   {t:'전투 화면',h:`<h3>전투 화면</h3><ul><li><b>메뉴</b> — 누르면 전투가 멈추고 메뉴가 열린다.</li><li><b>일시정지 / 재생</b> — 전투 시간을 멈추거나 다시 흐르게 한다.</li><li><b>배속</b> — ½×, 1×, 2×, 4×.</li><li><b>진영 현황</b> — 진영별 생존 인원. 전멸한 진영은 줄이 그어진다.</li><li><b>집계</b> — 쳐냄(근접 공격을 쳐낸 횟수, 엄호 포함), 되돌림(발사체를 쳐내 돌린 횟수), 아군 피격(같은 편 공격에 맞은 횟수), 엄호(도약해 아군 대신 쳐낸 횟수), 점멸(점멸로 피한 횟수), 경과 시간.</li><li><b>전투 기록</b> — 쓰러뜨림, 되돌림, 엄호가 최근 순으로 쌓인다.</li><li><b>인물 카드</b> — 경기장에서 인물을 누르면 이름·진영·유형·무기·체력·쳐내기 충전이 나오고, <b>능력치</b>로 모든 스탯과 보정치를 볼 수 있다. 고른 인물 머리 위에는 흰 표식과 체력 막대가 뜬다.</li></ul><p>체력이 깎인 인물은 머리 위에 작은 체력 막대가 보인다(초록 → 노랑 → 빨강).</p>`},
-  {t:'스포트라이트',h:()=>`<h3>스포트라이트</h3><p>인물이 스타일리시한 행동을 할 때마다 그 인물의 <b>퍼포먼스 점수</b>가 차오른다. 카메라는 점수가 가장 높은 인물을 비추며 확대하고, 인게임 시간을 느리게 한다.</p><table class="tb"><thead><tr><th>행동</th><th>점수</th></tr></thead><tbody>${Object.values(PF).map(p=>`<tr><td>${p.n}</td><td>+${p.v}</td></tr>`).join('')}</tbody></table><p>쳐내주기(엄호)는 쳐내 준 인물이, 도약해서 휘두르기와 적 쓰러뜨리기는 공격한 인물이 점수를 얻는다.</p><h4>감소</h4><p>모든 인물의 점수는 실제 시간 1초마다 약 ${Math.round((1-Math.exp(-PF_DECAY))*100)}%씩 빠르게 줄어든다(배속을 올리면 그만큼 빨리 준다). 그래서 짧은 시간에 멋진 행동을 몰아서 해야 높은 점수가 쌓인다.</p><h4>비추기와 놓기</h4><ul><li>점수가 <b>${SP_ON}</b> 이상인 인물이 하나라도 생기면, 그중 점수가 가장 높은 인물을 스포트라이트한다.</li><li>스포트라이트한 인물은 점수가 <b>${SP_OFF}</b> 이하로 떨어지거나, 다른 인물의 점수가 그보다 높아질 때까지 계속 비춘다. 더 높은 인물이 나오면 그쪽으로 옮겨 간다.</li><li>확대 배율과 느려지는 정도는 비추는 인물의 점수를 따른다. 점수 ${SP_OFF}에서 1배·원래 속도, 점수 ${SP_FULL} 이상에서 ${SP_ZOOM}배·원래 속도의 ${Math.round(SP_SLOW*100)}%다. 점수가 줄면 화면이 서서히 축소되고 시간도 제 속도로 돌아온다.</li><li>비추는 동안 주변이 어두워지고, 왼쪽 위에 인물 이름과 점수가 뜬다. 인물 카드에서도 퍼포먼스 점수를 볼 수 있다.</li></ul><p>전투 메뉴에서 스포트라이트를 끄거나 켤 수 있다. 타이틀의 시범 난전에서는 일어나지 않는다.</p>`},
+  {t:'스포트라이트',h:()=>`<h3>스포트라이트</h3><p>인물이 스타일리시한 행동을 할 때마다 그 인물의 <b>퍼포먼스 점수</b>가 차오른다. 카메라는 점수가 가장 높은 인물을 비추며 확대하고, 인게임 시간을 느리게 한다.</p><table class="tb"><thead><tr><th>행동</th><th>점수</th></tr></thead><tbody>${Object.values(PF).map(p=>`<tr><td>${p.n}</td><td>+${p.v}</td></tr>`).join('')}</tbody></table><p>쳐내주기(엄호)는 쳐내 준 인물이, 도약해서 휘두르기와 적 쓰러뜨리기는 공격한 인물이 점수를 얻는다.</p><h4>감소</h4><p>모든 인물의 점수는 1초마다 약 ${Math.round((1-Math.exp(-PF_DECAY))*100)}%씩 빠르게 줄어든다. 이때 1초는 배속을 적용한 시간이다(1×에서는 현실의 1초, 4×에서는 현실의 0.25초). 스포트라이트의 감속은 적용하지 않으므로, 시간이 느려져도 점수는 그대로 빠르게 줄어 확대가 오래 끌지 않는다. 일시정지 중에는 줄지 않는다. 그래서 짧은 시간에 멋진 행동을 몰아서 해야 높은 점수가 쌓인다.</p><h4>비추기와 놓기</h4><ul><li>점수가 <b>${SP_ON}</b> 이상인 인물이 하나라도 생기면, 그중 점수가 가장 높은 인물을 스포트라이트한다.</li><li>한번 비춘 인물은 <b>절대시간 ${SP_MIN}초</b> 동안은 반드시 계속 비춘다. 절대시간은 배속과 스포트라이트 감속을 모두 무시한, 일시정지를 뺀 현실의 경과 시간이다. 이 동안에는 점수가 떨어지거나 더 높은 인물이 나와도 바뀌지 않는다.</li><li>그 뒤로 스포트라이트한 인물은 점수가 <b>${SP_OFF}</b> 이하로 떨어지거나, 다른 인물의 점수가 그보다 높아질 때까지 계속 비춘다. 더 높은 인물이 나오면 그쪽으로 옮겨 간다.</li><li>확대 배율과 느려지는 정도는 비추는 인물의 점수를 따른다. 점수 ${SP_OFF}에서 1배·원래 속도, 점수 ${SP_FULL} 이상에서 ${SP_ZOOM}배·원래 속도의 ${Math.round(SP_SLOW*100)}%다. 점수가 줄면 화면이 서서히 축소되고 시간도 제 속도로 돌아온다.</li><li>비추는 동안 주변이 어두워지고, 왼쪽 위에 인물 이름과 점수가 뜬다. 인물 카드에서도 퍼포먼스 점수를 볼 수 있다.</li></ul><p>전투 메뉴에서 스포트라이트를 끄거나 켤 수 있다. 타이틀의 시범 난전에서는 일어나지 않는다.</p>`},
   {t:'승패',h:`<h3>승패</h3><p>살아 있는 인물이 한 진영만 남고, 날아다니는 발사체가 모두 사라지면 전투가 끝난다. 남은 진영이 승리한다. 마지막 순간 서로 쓰러뜨려 아무도 남지 않으면 <b>전멸</b>이다.</p><p>두 진영 이상이 참전해야 승부가 난다. 한 진영만 넣으면 그 진영이 곧바로 이긴다.</p>`}
  ]},
  {t:'진영',p:[
@@ -807,10 +807,12 @@ let view={sx:0,sy:0,z:1};
 function camStep(rdt){
  const f=Math.exp(-PF_DECAY*rdt*speed);let best=null;
  for(const u of units){if(u.pf){u.pf*=f;if(u.pf<.01)u.pf=0}if(u.pf&&(!best||u.pf>best.pf))best=u}
+ spotT+=rdt; // 절대시간: 배속·감속과 무관한 경과 시간(일시정지 제외)
  if(!fxOn)spot=null;
- else{if(spot&&!(spot.pf>SP_OFF))spot=null;
-  if(spot){if(best&&best!==spot&&best.pf>spot.pf)spot=best}
-  else if(best&&best.pf>=SP_ON)spot=best}
+ else{const held=spotT>=SP_MIN;
+  if(spot&&held&&!(spot.pf>SP_OFF))spot=null;
+  if(spot){if(held&&best&&best!==spot&&best.pf>spot.pf){spot=best;spotT=0}}
+  else if(best&&best.pf>=SP_ON){spot=best;spotT=0}}
  const k=spot?clamp((spot.pf-SP_OFF)/(SP_FULL-SP_OFF),0,1):0,tz=1+(SP_ZOOM-1)*k,tts=1-(1-SP_SLOW)*k;
  cam.z+=(tz-cam.z)*Math.min(1,rdt*(tz>cam.z?12:4));cam.ts+=(tts-cam.ts)*Math.min(1,rdt*(tts<cam.ts?12:4));
  if(spot){const m=Math.min(1,rdt*(cam.z<1.05?40:9));cam.x+=(spot.x-cam.x)*m;cam.y+=(spot.y-10-cam.y)*m}
