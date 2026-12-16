@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>견습 연금술사의 실험실</title>
+<meta name="claude:search" content="픽셀아트 연금술 퍼즐 게임. 정체를 알 수 없는 원소와 시약을 도가니, 화로, 서리항아리로 실험하며 반응의 숨은 원리를 스스로 깨우치고 목표 물질을 만들어 낸다. 어두운 돌벽 실험실을 배경으로 한 세로 화면 게임이며, 실험 일지와 물질 도감이 있다. 판타지 화학 반응, 발견형 퍼즐, 연금술 시뮬레이션.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.39.3/dist/galmuri.css">
+<style>
+:root{color-scheme:dark;--bg:#120c18;--panel:#1e1528;--panel2:#2a1f36;--line:#4a3a5c;--ink:#efe4d0;--dim:#9c8ca8;--gold:#f4cc3a;--acc:#5ad8a0;--red:#e8584a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 'Galmuri11','Galmuri9',ui-monospace,monospace;overflow-x:clip;word-break:keep-all;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+img,canvas{image-rendering:pixelated;image-rendering:crisp-edges}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
+header h1{font-size:15px;margin:0;flex:1;line-height:1.2;font-weight:700}
+header h1 small{display:block;color:var(--dim);font-size:11px;font-weight:400}
+.ib{background:var(--panel2);border:2px solid var(--line);border-radius:4px;min-width:44px;height:40px;padding:0 8px;font-size:12px;box-shadow:inset 0 -3px 0 #0006}
+.ib:active{transform:translateY(1px);box-shadow:none}
+#goal{margin:0 12px;display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#3a2a18,#22182c);border:2px solid #6a5030;border-radius:4px;padding:6px 10px}
+#goal img{width:40px;height:40px}
+#goal .t{font-size:11px;color:#d8b878}
+#goal .n{font-size:15px;color:var(--gold)}
+#goal .h{margin-left:auto}#bNext{display:none;background:#3a2448;border-color:#8a5ab0}#goal.won #bNext{display:block}#goal.won{border-color:var(--gold)}
+</style>
+<div id="app">
+<header>
+  <h1 id="lvTitle">견습 연금술사의 실험실<small id="lvSub"></small></h1>
+  <button class="ib" id="bLevels">단계</button>
+  <button class="ib" id="bReset">다시</button>
+</header>
+<div id="goal"><img id="goalImg" alt=""><div><div class="t" id="goalT">목표</div><div class="n" id="goalName">-</div></div><button class="ib h" id="bHint">쪽지</button><button class="ib" id="bNext">다음 ▶</button></div>
+
+<style>
+#stage{position:relative;margin:8px 12px 0;border:3px solid #0a0610;border-radius:4px;background:#000;box-shadow:0 0 0 2px var(--line)}
+#scene{display:block;width:100%;aspect-ratio:128/88;touch-action:manipulation}
+#msg{margin:6px 12px 0;min-height:44px;padding:6px 10px;background:var(--panel);border-left:3px solid var(--line);font-size:13px;color:var(--ink)}
+#msg b{color:var(--gold);font-weight:400}
+#msg .new{color:var(--acc)}
+#msg .bad{color:var(--red)}
+#acts{display:flex;gap:6px;margin:8px 12px 0}
+#acts button{flex:1;height:46px;border:2px solid var(--line);border-radius:4px;background:var(--panel2);font-size:13px;box-shadow:inset 0 -3px 0 #0007;display:flex;align-items:center;justify-content:center;gap:4px}
+#acts button:disabled{opacity:.35}
+#acts .mix{background:#3a2448;border-color:#8a5ab0}
+#acts .heat{background:#48221a;border-color:#b0502a}
+#acts .cool{background:#1a3048;border-color:#4a88b8}
+#acts small{font-size:11px;color:var(--dim)}
+</style>
+<div id="stage"><canvas id="scene" width="128" height="88"></canvas></div>
+<div id="msg"></div>
+<div id="acts">
+  <button class="mix" id="bMix">섞기</button>
+  <button class="heat" id="bHeat">화로 <small id="hc"></small></button>
+  <button class="cool" id="bCool">서리 <small id="cc"></small></button>
+  <button id="bClear">비우기</button>
+</div>
+
+<style>
+#invWrap{margin:8px 12px 0;flex:1}
+#invWrap h2{font-size:12px;color:var(--dim);margin:0 0 4px;font-weight:400}
+#inv{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
+.it{position:relative;background:var(--panel);border:2px solid var(--line);border-radius:4px;padding:4px 2px 3px;display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:1.2;min-height:72px}
+.it img{width:40px;height:40px}
+.it .c{position:absolute;top:2px;right:4px;font-size:11px;color:var(--gold)}
+.it.cat{border-color:#7a6a30;background:#241e18}
+.it:active{transform:scale(.96)}
+.it.goalhit{border-color:var(--gold)}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 12px 12px;position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%)}
+nav button{height:46px;border:2px solid var(--line);border-radius:4px;background:var(--panel2);box-shadow:inset 0 -3px 0 #0007}
+nav button:disabled{opacity:.35}
+nav .tab{background:#16302a;border-color:#3a8a6a}
+</style>
+<div id="invWrap"><h2>선반 위의 재료 · 눌러서 도가니에 넣기</h2><div id="inv"></div></div>
+<nav>
+  <button id="bLog">실험 일지</button>
+  <button id="bCodex">물질 도감</button>
+  <button id="bTab" class="tab">에메랄드 서판</button>
+</nav>
+</div>
+
+<style>
+#modal{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+#modal.on{display:flex}
+#box{background:var(--panel);border:3px solid var(--line);border-radius:6px;width:100%;max-width:440px;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 8px 0 #0008}
+#box h3{margin:0;padding:12px 14px 8px;font-size:16px;color:var(--gold);font-weight:400;border-bottom:2px solid var(--line)}
+#mb{padding:12px 14px;overflow:auto;flex:1 1 auto;min-height:0;font-size:13px}
+#mx:empty{display:none}#mx{flex:none;margin:0 14px;padding:8px 10px;min-height:64px;background:var(--panel2);border:2px solid var(--line);border-radius:4px;font-size:13px}#mx .nm{color:var(--gold)}#mx .ds{color:var(--dim)}
+#mf{padding:8px 14px 12px;display:flex;gap:8px;justify-content:flex-end}
+#mf button{height:44px;padding:0 16px;border:2px solid var(--line);border-radius:4px;background:var(--panel2)}
+#mf .pri{background:#3a2448;border-color:#8a5ab0}
+.lg{display:flex;align-items:center;gap:4px;padding:4px 0;border-bottom:1px dashed #3a2e48;flex-wrap:wrap}
+.lg img{width:24px;height:24px}
+.lg .op{color:var(--dim)}
+.lg .x{color:var(--red)}
+.cx{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px}
+.cx .it{min-height:70px}
+.cx .it.unk{opacity:.35}
+.tg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;background:#0a2018;padding:6px;border:3px solid #2a6a4a;border-radius:4px}
+.tg div[data-d]{cursor:pointer}.tg div{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#123828;border-radius:2px;position:relative}
+.tg div img{width:90%;height:90%}
+.tg div.q{color:#2a6a4a;font-size:12px}
+.tg div.ctr{box-shadow:inset 0 0 0 1px #5ad8a0}
+.tgw{display:grid;grid-template-columns:22px minmax(0,1fr) 22px;grid-template-rows:20px auto 20px;gap:2px;align-items:center;text-align:center;font-size:11px;color:#7ad8a8}
+.tgw .v{writing-mode:vertical-rl}
+.lvl{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px;margin-bottom:6px;background:var(--panel2);border:2px solid var(--line);border-radius:4px;min-height:48px}
+.lvl img{width:32px;height:32px}
+.lvl:disabled{opacity:.35}
+.lvl .s{margin-left:auto;color:var(--acc);font-size:12px}
+.lvl.cur{border-color:var(--gold)}
+.story p{margin:0 0 10px}
+.story .q{color:#d8b878}
+</style>
+<div id="modal"><div id="box"><h3 id="mt"></h3><div id="mb"></div><div id="mx"></div><div id="mf"></div></div></div>
+
+<script>
+{
+// ---------- 픽셀 스프라이트 ----------
+const O='#140c1c';
+const SH={
+flame:[
+"................",
+"........o.......",
+".......o4o......",
+".......o3o......",
+"......o332o..o..",
+"......o3222oo3o.",
+".....o332222o2o.",
+"....o23322222o..",
+"...o2334322221o.",
+"...o2344432221o.",
+"..o12344443221o.",
+"..o12234443221o.",
+"..o11223332211o.",
+"...o112222211o..",
+"....oo11111oo...",
+"......ooooo....."],
+drop:[
+"................",
+".......oo.......",
+"......o23o......",
+"......o23o......",
+".....o2233o.....",
+".....o2223o.....",
+"....o222233o....",
+"....o242223o....",
+"...o24222223o...",
+"...o24222222o...",
+"...o22222222o...",
+"...o12222221o...",
+"....o122221o....",
+".....oo111o.....",
+".......ooo......",
+"................"],
+ingot:[
+"................",
+"................",
+"................",
+"................",
+"....oooooooo....",
+"...o44443333o...",
+"..o4333333322o..",
+".o333333333222o.",
+"oooooooooooo22o.",
+"o42222222222o2o.",
+"o22222222222o1o.",
+"o22222222222o1o.",
+"o11111111111oo..",
+"ooooooooooooo...",
+"................",
+"................"],
+rock:[
+"................",
+"................",
+"................",
+"......oooo......",
+"....oo3443o.....",
+"...o333333oo....",
+"..o3332333322o..",
+"..o3322222222o..",
+".o33222222221o..",
+".o32222221111o..",
+".o222222111111o.",
+".o122221111112o.",
+"..o1111111111o..",
+"...oooooooooo...",
+"................",
+"................"],
+gem:[
+"................",
+"................",
+"................",
+"....oooooooo....",
+"...o34434432o...",
+"..o3443443322o..",
+".o333333332222o.",
+".oooooooooooooo.",
+"..o3433322221o..",
+"...o34322221o...",
+"....o342221o....",
+".....o3221o.....",
+"......o21o......",
+".......oo.......",
+"................",
+"................"],
+blob:[
+"................",
+"................",
+"................",
+"................",
+"......oooo......",
+"....oo3333oo....",
+"...o34333222o...",
+"..o3443322222o..",
+"..o3433222222o..",
+".o333222222222o.",
+".o322222222221o.",
+".o222222222211o.",
+".o122222221111o.",
+"..oo11111111oo..",
+"....oooooooo....",
+"................"],
+slime:[
+"................",
+"................",
+"................",
+"................",
+"......oooo......",
+"....oo3333oo....",
+"...o34333222o...",
+"..o3443322222o..",
+"..o343oo22oo2o..",
+".o3332oo22oo22o.",
+".o322222222221o.",
+".o2222o2222o21o.",
+".o12222oooo1111o",
+"..oo11111111oo..",
+"....oooooooo....",
+"................"],
+cloud:[
+"................",
+"................",
+"................",
+"......ooo.......",
+".....o443o......",
+"...ooo4333oo....",
+"..o4443333333o..",
+".o44333333322o..",
+"o433333333322oo.",
+"o3333333332222o.",
+"o2233333222222o.",
+".o122222222221o.",
+"..oo111111111o..",
+"....ooooooooo...",
+"................",
+"................"],
+wisp:[
+"................",
+"..........oo....",
+".........o43o...",
+".........o32o...",
+"......ooo.oo....",
+".....o4332o.....",
+".....o3222o.....",
+"......o22o..oo..",
+"..oo...oo..o32o.",
+".o43oo....o322o.",
+".o33332ooo3221o.",
+"..o3322222221o..",
+"...o122222211o..",
+"....oo111111o...",
+"......oooooo....",
+"................"],
+swirl:[
+"................",
+".....oooooo.....",
+"...oo333332oo...",
+"..o3344oooo22o..",
+".o344oo....oo2o.",
+".o34o..oooo..o1o",
+"o34o..o3332o.o1o",
+"o33o.o34oo2o.o1o",
+"o32o.o3o.o2oo1o.",
+"o32o.o32o21o.o1o",
+".o22o.o221o.o1o.",
+".o122o.ooo.o11o.",
+"..o1122222111o..",
+"...oo1111111o...",
+".....ooooooo....",
+"................"],
+flask:[
+"................",
+"......oooo......",
+"......okko......",
+"......okko......",
+"......oggo......",
+"......oggo......",
+".....og33go.....",
+"....og3333go....",
+"...og333333go...",
+"..o4g222222g1o..",
+"..o42222222211o.",
+"..o22222222211o.",
+"..o22222222111o.",
+"...o122221111o..",
+"....oooooooooo..",
+"................"],
+bolt:[
+"................",
+"........oooo....",
+".......o443o....",
+"......o443o.....",
+".....o443o......",
+"....o4433ooo....",
+"...o44333332o...",
+"...ooooo3332o...",
+".......o332o....",
+"......o332o.....",
+".....o322o......",
+"....o322o.......",
+"...o321o........",
+"...o21o.........",
+"...oo...........",
+"................"],
+rainbow:[
+"................",
+"................",
+"................",
+"....oooooooo....",
+"..oorrrrrrrroo..",
+".orryyyyyyyyrro.",
+"oryyggggggggyyro",
+"orygbbbbbbbbgyro",
+"orygbvvvvvvbgyro",
+"orygbvoooovbgyro",
+"orygbvo..ovbgyro",
+"ow44wo....ow44wo",
+"o4444o....o4444o",
+".oooo......oooo.",
+"................",
+"................"],
+flake:[
+"................",
+".......4........",
+".....3.4.3......",
+"......343.......",
+"..3....4....3...",
+"...3...4...3....",
+"....33343 33....",
+".44444434444444.",
+"....33343 33....",
+"...3...4...3....",
+"..3....4....3...",
+"......343.......",
+".....3.4.3......",
+".......4........",
+"................",
+"................"],
+cube:[
+"................",
+"................",
+"...oooooooooo...",
+"..o4444444443o..",
+".o44444444433o..",
+"oooooooooooo3o..",
+"o3334333333o32o.",
+"o3443333332o22o.",
+"o3433333322o22o.",
+"o3333333222o21o.",
+"o3333332222o21o.",
+"o2333322222o1o..",
+"o2222222222o1o..",
+"o1122222211oo...",
+"oooooooooooo....",
+"................"],
+pile:[
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+".......oo.......",
+".....oo43oo.....",
+"....o433332o....",
+"...o43342222o...",
+"..o4333222322o..",
+"..o3332223221o..",
+".o333222222211o.",
+".o222232221111o.",
+"..oooooooooooo..",
+"................"],
+bone:[
+"................",
+".oo.............",
+"o44o............",
+"o443oo..........",
+".o3443o.........",
+"..o3443o........",
+"...o3443o.......",
+"....o3443o......",
+".....o3443o.....",
+"......o3443o....",
+".......o3332o...",
+"........o3322oo.",
+".........o32221o",
+"..........o2221o",
+"...........oo11o",
+"............ooo."],
+fossil:[
+"................",
+"................",
+"...oooooooooo...",
+"..o3333333332o..",
+".o334oooooo322o.",
+".o34o222222o22o.",
+".o33o2oooo2o21o.",
+".o33o2o33o2o21o.",
+".o33o2o3oo2o21o.",
+".o33o2oo222o21o.",
+".o333o22222o21o.",
+".o3333ooooo221o.",
+".o22222222221o..",
+"..o111111111o...",
+"...ooooooooo....",
+"................"],
+bead:[
+"................",
+"................",
+"................",
+".....oooooo.....",
+"....o334322o....",
+"...o34443222o...",
+"..o3344322221o..",
+"..o3343222221o..",
+"..o3332222211o..",
+"..o2222222211o..",
+"..o1222222111o..",
+"...o12221111o...",
+"....oo1111oo....",
+"......oooo......",
+"................",
+"................"],
+salt:[
+"................",
+"................",
+"................",
+"................",
+"........oooo....",
+"........o44o....",
+"....oooo o32o...",
+"....o443oooo....",
+"....o432o.oooo..",
+"..oooooooo443o..",
+"..o44o432o432o..",
+"..o432o32oo22o..",
+"..o322ooooooo...",
+".oooooo3332221o.",
+".o22222222221o..",
+"..oooooooooooo.."],
+wheel:[
+"................",
+".....oooooo.....",
+"...oo344332oo...",
+"..o34oo33oo22o..",
+".o34o.o33o.o22o.",
+".o3oo.o33o.oo2o.",
+"o33333344333322o",
+"o34444444333322o",
+"o33333333222211o",
+".o3oo.o22o.oo1o.",
+".o32o.o22o.o21o.",
+"..o32oo22oo21o..",
+"...oo222211oo...",
+".....oooooo.....",
+"................",
+"................"]
+};
+const FIX={k:'#8a5a30',g:'#bcd8ec',r:'#e04040',y:'#f8d040',b:'#4080e0',v:'#9050d0',w:'#e8f0f8'};
+// green handled
+FIX.gg='#40c060';
+
+// ---------- 물질 (x=뜨거움, y=젖음) ----------
+const S={};
+function def(x,y,n,s,p,d){S[x+','+y]={id:x+','+y,x,y,n,s,p,d}}
+def(0,0,'재','pile',['#2a2828','#4e4a4a','#7a7676','#a8a4a4'],'모든 것이 다 타고 남은 것. 무엇과 섞여도 그 무엇을 바꾸지 못한다.');
+def(1,-1,'불','flame',['#8a1e12','#d8481c','#f6a02a','#fff0a0'],'네 뿌리 가운데 하나. 쉬지 않고 위로 오르려 한다.');
+def(1,1,'공기','cloud',['#5a7090','#9ab4d0','#d0e4f4','#ffffff'],'네 뿌리 가운데 하나. 손에 쥐면 미지근하고 눅눅하다.');
+def(-1,1,'물','drop',['#10306a','#2060c0','#50a0f0','#d0f0ff'],'네 뿌리 가운데 하나. 언제나 낮은 곳을 찾는다.');
+def(-1,-1,'흙','pile',['#3a2410','#6a4420','#9a6a38','#c8a070'],'네 뿌리 가운데 하나. 차고, 버석하다.');
+def(2,-2,'업화','flame',['#5a0a2a','#b0183a','#f0503a','#ffd0a0'],'불이 불을 삼켜 더 붉어졌다. 그릇 가장자리가 그을린다.');
+def(3,-3,'금','ingot',['#7a4a08','#c88a14','#f4cc3a','#fff8c0'],'태양의 금속. 모든 연금술사가 꿈꾸는 끝.');
+def(2,-1,'잉걸불','rock',['#3a1a10','#8a2a10','#e8601a','#ffc060'],'불꽃은 사그라들었지만 속은 아직 붉다.');
+def(1,-2,'숯','rock',['#141018','#2a2430','#463e4a','#7a6a70'],'바싹 마른 검은 덩어리. 다시 타오를 날을 기다린다.');
+def(3,-1,'용암','blob',['#5a1008','#c8300c','#f88a1a','#fff070'],'녹아 흐르는 돌. 도가니가 비명을 지른다.');
+def(3,-2,'태양석','gem',['#7a2a08','#d86a10','#f8b030','#fff4c0'],'손바닥 위에서 작은 해처럼 빛난다.');
+def(2,-3,'홍옥','gem',['#5a0818','#b0142a','#e84a4a','#ffc0c0'],'메마른 열이 굳어 생긴 붉은 보석.');
+def(1,-3,'호박','gem',['#6a3a08','#b8700e','#e8a830','#fff0a8'],'따뜻한 빛깔의 마른 돌. 안에 무언가 갇혀 있는 것 같다.');
+def(2,1,'증기','wisp',['#6a6a7a','#a8a8b8','#d8d8e8','#ffffff'],'뜨거운 물의 숨. 손등을 데게 한다.');
+def(1,2,'안개','cloud',['#5a6a70','#8a989e','#b8c4c8','#e8f0f2'],'공기가 물기를 머금고 무거워졌다.');
+def(2,2,'폭풍','cloud',['#2a3048','#4a5478','#7a88b0','#c0ccf0'],'공기가 공기를 부추겨 사나워졌다.');
+def(3,1,'간헐천','flask',['#1a5a6a','#2a9aa8','#7ad8d8','#e8ffff'],'끓어오르는 샘물. 마개가 들썩인다.');
+def(3,2,'천둥구름','cloud',['#28204a','#483a7a','#7a6ab0','#e0d8ff'],'안에서 무언가 우르릉거린다.');
+def(3,3,'번개','bolt',['#6a5a08','#d8c020','#fff060','#ffffff'],'병에 가둔 하늘의 분노. 오래 들고 있지 말 것.');
+def(1,3,'구름','cloud',['#7a8ca0','#b8c8d8','#e8f0f8','#ffffff'],'솜처럼 가볍고 이슬처럼 축축하다.');
+def(2,3,'무지개','rainbow',['#888','#aaa','#ccc','#fff'],'따스한 빛이 물방울에 걸렸다. 잡히지 않을 것 같았는데.');
+def(-2,1,'눈','pile',['#6080a8','#a0c0e0','#e0f0ff','#ffffff'],'차가움이 물을 붙잡아 하얗게 만들었다.');
+def(-2,2,'얼음','cube',['#3a7aa0','#6ab0d8','#a8e0f8','#ffffff'],'물이 물을 끌어안고 멈춰 버렸다.');
+def(-3,1,'눈보라','swirl',['#5a7898','#8ab0d0','#c8e0f0','#ffffff'],'얼어붙은 바람이 병 안에서 맴돈다.');
+def(-3,2,'빙하','rock',['#2a5a80','#4a8ab8','#8ac8e8','#e8ffff'],'천 년의 추위가 뭉친 푸른 바위.');
+def(-3,3,'은','ingot',['#4a5260','#8a94a4','#c8d0dc','#ffffff'],'달의 금속. 차갑고 맑게 빛난다.');
+def(-1,2,'심연수','drop',['#081438','#142a78','#2a50b0','#7aa8f0'],'들여다보면 바닥이 보이지 않는 물.');
+def(-1,3,'바닷물','flask',['#08405a','#10789a','#3ab0c8','#b0f0f8'],'짭조름한 냄새. 멀리서 파도 소리가 난다.');
+def(-2,3,'월광수','flask',['#2a3a6a','#5a70b0','#a0b8f0','#f8f8ff'],'달빛을 녹인 물. 어둠 속에서 은은히 빛난다.');
+def(-2,-1,'바위','rock',['#383840','#5e5e68','#8a8a94','#b8b8c0'],'흙이 차갑게 굳어 단단해졌다.');
+def(-1,-2,'뼈','bone',['#7a7060','#b8ac94','#e8dcc4','#fffaf0'],'바싹 마르고 서늘하다. 누구의 것이었을까.');
+def(-2,-2,'철','ingot',['#2a2e34','#4a5058','#7a828c','#b0b8c0'],'흙이 흙을 짓눌러 생긴 무거운 금속.');
+def(-3,-1,'흑요석','gem',['#08060e','#1e1830','#3e3460','#9a8ad0'],'빛을 삼키는 검은 유리.');
+def(-3,-2,'운철','rock',['#1a1420','#3a2e3a','#5a4a5a','#a090a0'],'하늘에서 떨어진 쇠. 별의 냉기가 남아 있다.');
+def(-3,-3,'납','ingot',['#1e2028','#3a3e4c','#5a6070','#8a90a0'],'토성의 금속. 가장 차갑고 가장 무겁고 가장 메마르다.');
+def(-1,-3,'백악','pile',['#8a8880','#b8b6ac','#e0ded4','#ffffff'],'손에 묻으면 하얗게 남는 마른 가루.');
+def(-2,-3,'화석','fossil',['#4a3e30','#7a6a52','#a89878','#d8ccb0'],'돌 속에 소용돌이 무늬가 잠들어 있다.');
+def(1,0,'온기','wisp',['#8a4a20','#d88a40','#f8c080','#fff0d8'],'젖지도 마르지도 않은, 그저 따뜻한 것.');
+def(2,0,'백열','bead',['#a06a10','#f0b030','#fff080','#ffffff'],'눈이 부셔 똑바로 볼 수 없는 빛의 알.');
+def(3,0,'용의 숨결','swirl',['#6a1008','#d8301a','#ff8a2a','#ffe080'],'순수한 뜨거움. 그릇 안에서 으르렁댄다.');
+def(-1,0,'냉기','wisp',['#3a5a8a','#6a90c0','#a8c8f0','#f0f8ff'],'젖지도 마르지도 않은, 그저 서늘한 것.');
+def(-2,0,'서리','flake',['#3a5a8a','#6a90c0','#b8d8f8','#ffffff'],'창가에 피는 얼음꽃.');
+def(-3,0,'공허의 숨','swirl',['#0a0818','#2a1a48','#5a3a8a','#c0a0f0'],'순수한 차가움. 병을 쥔 손가락이 저려 온다.');
+def(0,1,'이슬','drop',['#1a5a4a','#3a9a7a','#8ad8b8','#f0fff8'],'새벽 풀잎의 물방울.');
+def(0,2,'점액','slime',['#1a4a10','#3a8a20','#7ad040','#e0ffa0'],'미끈거린다. 가끔 꿈틀거리는 것 같다.');
+def(0,3,'원형질','blob',['#5a1a4a','#a83a8a','#e080c8','#ffe0f8'],'젖음 그 자체. 생명의 시작이 이런 모습이었을까.');
+def(0,-1,'먼지','pile',['#4a4440','#7a726a','#a89e92','#d8d0c4'],'버려진 서고 구석의 냄새.');
+def(0,-2,'모래','pile',['#7a5a28','#b88a40','#e8c070','#fff0c0'],'손가락 사이로 흘러내리는 마른 알갱이.');
+def(0,-3,'수정','gem',['#4a3a7a','#8a7ac8','#c8c0f0','#ffffff'],'메마름 그 자체. 투명하게 굳어 버렸다.');
+// 시약
+const C={
+ hg:{id:'hg',n:'수은',s:'bead',p:['#3a3e48','#7a8290','#c0c8d4','#ffffff'],d:'살아 있는 은. 손대는 것마다 낯설게 비춘다.',f:(x,y)=>[y,x]},
+ su:{id:'su',n:'황',s:'pile',p:['#7a6a08','#c8b018','#f0e040','#ffffa0'],d:'타는 돌. 고약한 냄새가 나고, 모든 것을 거꾸로 세운다.',f:(x,y)=>[-x,-y]},
+ na:{id:'na',n:'소금',s:'salt',p:['#8a9098','#c0c6cc','#eef2f4','#ffffff'],d:'굳히는 것. 닿는 것의 본성을 짙게 만든다.',f:(x,y)=>[2*x,2*y]},
+ ci:{id:'ci',n:'진사',s:'wheel',p:['#5a0a0a','#b8201a','#f05a3a','#ffd0b0'],d:'수은과 황이 맺어 태어난 붉은 바퀴. 굴리면 원소가 돈다.',f:(x,y)=>[-y,x]}
+};
+const ALL=Object.assign({},S,C);
+const isCat=id=>!!C[id];
+
+// 스프라이트 렌더
+const IMG={},CV={};
+function sprite(id){
+ if(CV[id])return CV[id];
+ const it=ALL[id],rows=SH[it.s],c=document.createElement('canvas');c.width=c.height=16;
+ const g=c.getContext('2d');
+ rows.forEach((r,y)=>{for(let x=0;x<16;x++){const ch=r[x];if(!ch||ch==='.'||ch===' ')continue;
+  let col=ch==='o'?O:'1234'.includes(ch)?it.p[+ch-1]:ch==='g'&&it.s==='rainbow'?FIX.gg:FIX[ch];
+  if(!col)continue;g.fillStyle=col;g.fillRect(x,y,1,1)}});
+ CV[id]=c;IMG[id]=c.toDataURL();return c;
+}
+const url=id=>{sprite(id);return IMG[id]};
+
+// ---------- 단계 ----------
+const F='1,-1',A='1,1',W='-1,1',E='-1,-1';
+const LV=[
+ {t:'첫 불꽃',inv:{[F]:2,[W]:2},g:'2,-2',hint:'같은 것을 겹치면 어떻게 될까.',intro:'스승의 쪽지: "아무것도 알려주지 않겠다. 섞어 보아라."'},
+ {t:'젖은 숨결',inv:{[F]:1,[A]:1,[W]:1,[E]:1},g:'0,2',hint:'하늘을 떠도는 것과 강을 흐르는 것. 둘이 나눠 가진 성질이 있다.',intro:'재료는 넷, 섞을 기회는 많지 않다.'},
+ {t:'구름 잣기',inv:{[A]:2,[W]:1,[F]:1},g:'1,3',hint:'만들어 낸 것도 다시 재료가 된다.',intro:'한 번에 닿지 않는 것도 있다.'},
+ {t:'화로의 시간',inv:{[W]:1,[E]:1},heat:3,g:'2,1',hint:'화로는 하나만 받는다. 몇 번이고.',intro:'화로에 불이 들어왔다. 도가니에 하나만 올리고 화로를 눌러 보라.'},
+ {t:'서리항아리',inv:{[F]:2},cool:2,g:'0,-2',hint:'서리가 빼앗는 것은 무엇이고, 남기는 것은 무엇인가.',intro:'선반 구석의 서리항아리를 꺼냈다.'},
+ {t:'넘치는 잔',inv:{[F]:2,[A]:2},heat:1,g:'3,0',hint:'도가니가 견딜 수 있는 데는 한계가 있다. 모자란 만큼만 화로로 채워라.',intro:'많이 넣는다고 좋은 것은 아니다.'},
+ {t:'은빛 방울',inv:{[F]:1,hg:1},g:'-1,1',hint:'수은은 혼자서는 아무것도 아니다. 무언가와 함께 도가니에.',intro:'처음 보는 시약이 도착했다. 스승의 글씨: "조심해서 다뤄라."',tab:1},
+ {t:'거울 속의 불',inv:{[F]:2,[A]:1,hg:1},g:'-2,2',hint:'수은에 비추기 전에, 비출 것을 먼저 빚어 두어라.',intro:'수은은 하나뿐이다.'},
+ {t:'노란 가루',inv:{[E]:1,su:1},g:'1,1',hint:'황은 고약하다. 흙과 함께라면?',intro:'또 다른 시약. 썩은 달걀 냄새가 난다.'},
+ {t:'뒤집힌 하늘',inv:{[W]:2,[A]:1,su:1},g:'1,-3',hint:'목표를 뒤집어 보라. 그 반대편을 먼저 빚어라.',intro:'메마른 보석을 젖은 것들로 만들어야 한다.'},
+ {t:'소금의 무게',inv:{[E]:1,[F]:1,na:1},g:'-2,-2',hint:'소금은 무게를 더한다.',intro:'하얀 결정이 담긴 상자.'},
+ {t:'하얀 분필',inv:{[F]:1,[W]:1,[E]:1,na:1},g:'-1,-3',hint:'소금을 누구에게 줄 것인가. 소금이 견디지 못하는 것도 있다.',intro:'소금은 한 줌뿐이다.'},
+ {t:'물에서 용암으로',inv:{[W]:1,hg:1},heat:2,g:'3,-1',hint:'물을 불로 돌리는 법을 이미 알고 있다.',intro:'물 한 방울로 돌을 녹여라.'},
+ {t:'붉은 바퀴',inv:{[E]:1,hg:1,su:1},g:'1,-1',hint:'수은도 황도, 홀로는 흙을 불로 돌리지 못한다. 그렇다면 둘이 만나면?',intro:'흙에서 불을. 스승의 마지막 수업이다.'},
+ {t:'납과 태양',inv:{[E]:3,hg:1,su:1,na:1},g:'3,-3',hint:'토성의 금속을 먼저 빚어라. 그리고 바퀴를 굴려라.',intro:'모든 연금술사의 꿈. 흙에서 금을.'},
+ {t:'자유 실험실',inv:{[F]:Infinity,[A]:Infinity,[W]:Infinity,[E]:Infinity,hg:Infinity,su:Infinity,na:Infinity,ci:Infinity},heat:Infinity,cool:Infinity,g:null,hint:'도감의 빈칸을 모두 채워 보라. 서판 위의 모든 자리에는 이름이 있다.',intro:'스승의 서재가 열렸다. 무엇이든 시험해 보라.',free:1}
+];
+
+// ---------- 저장 ----------
+const KEY='alchemy_apprentice_v1';
+let save={cleared:[],found:[],log:[],cur:0,seen:[]};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)save=Object.assign(save,s)}catch(e){}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}}
+const unlocked=i=>i===0||save.cleared.includes(i-1);
+const tabOpen=()=>save.cleared.includes(5);
+
+// ---------- 상태 ----------
+let L,inv,order,heat,cool,slots=[null,null],busy=false,done=false,won=false;
+function load(i){
+ L=LV[i];save.cur=i;store();
+ inv={};order=[];for(const k in L.inv){inv[k]=L.inv[k];order.push(k);discover(k,true)}
+ heat=L.heat||0;cool=L.cool||0;slots=[null,null];busy=false;done=false;won=false;anim=null;liquid=null;$('goal').classList.remove('won');$('goalT').textContent='목표';
+ $('lvTitle').firstChild.nodeValue=L.free?L.t:(i+1)+'. '+L.t;
+ $('lvSub').textContent=L.free?'제한 없는 재료':'';
+ if(L.g){$('goal').style.display='';$('goalImg').src=url(L.g);$('goalName').textContent=S[L.g].n}
+ else{$('goal').style.display='';$('goalImg').src=url('0,0');$('goalName').textContent='도감 '+foundSubs()+' / 49'}
+ say(L.intro);render();
+}
+function $(i){return document.getElementById(i)}
+function discover(id,silent){if(!save.found.includes(id)){save.found.push(id);store();return true}return false}
+const foundSubs=()=>save.found.filter(k=>S[k]).length;
+function addInv(id,n=1){if(!(id in inv)){inv[id]=0;order.push(id)}if(inv[id]!==Infinity)inv[id]+=n}
+function take(id){if(inv[id]!==Infinity)inv[id]--}
+function say(h){$('msg').innerHTML=h}
+const nm=id=>ALL[id].n;
+const ic=id=>`<img src="${url(id)}" alt="">`;
+
+// ---------- 반응 ----------
+function react(a,b){
+ if(isCat(a)&&isCat(b)){
+  if((a==='hg'&&b==='su')||(a==='su'&&b==='hg'))return{out:'ci'};
+  return{none:1};
+ }
+ let x,y;
+ if(isCat(a)||isCat(b)){const c=isCat(a)?a:b,s=isCat(a)?b:a;[x,y]=C[c].f(S[s].x,S[s].y)}
+ else{x=S[a].x+S[b].x;y=S[a].y+S[b].y}
+ x+=0;y+=0;
+ if(Math.abs(x)>3||Math.abs(y)>3)return{boom:1};
+ return{out:x+','+y};
+}
+function temper(a,d){
+ if(isCat(a))return{none:1};
+ const x=S[a].x+d,y=S[a].y;
+ if(Math.abs(x)>3)return{boom:1};
+ return{out:x+','+y};
+}
+function logIt(e){const k=e.join('|');save.log=save.log.filter(z=>z.join('|')!==k);save.log.unshift(e);if(save.log.length>200)save.log.length=200;store()}
+
+function doMix(){
+ if(busy||done||!slots[0]||!slots[1])return;
+ const [a,b]=slots,r=react(a,b);
+ start('mix',r,()=>finish(r,[a,'+',b]));
+}
+function doTemp(d){
+ if(busy||done)return;
+ const filled=slots.filter(Boolean);
+ if(filled.length!==1){say('화로와 서리항아리는 <b>한 가지</b>만 받는다. 도가니에 하나만 올려라.');return}
+ if(d>0&&heat<=0||d<0&&cool<=0)return;
+ const a=filled[0],r=temper(a,d);
+ if(d>0){if(heat!==Infinity)heat--}else{if(cool!==Infinity)cool--}
+ start(d>0?'heat':'cool',r,()=>finish(r,[a,d>0?'heat':'cool']));
+}
+function finish(r,entry){
+ const used=slots.filter(Boolean);slots=[null,null];
+ if(r.none){used.forEach(u=>addInv(u));say('아무 일도 일어나지 않았다. '+entry.filter(z=>ALL[z]).map(z=>'<b>'+nm(z)+'</b>').join(', ')+'은(는) 선반으로 돌아갔다.');logIt([...entry,'none']);render();return}
+ if(r.boom){say('<span class="bad">펑! 도가니가 견디지 못했다.</span> 재료가 모두 사라졌다.');logIt([...entry,'boom']);render();checkStuck();return}
+ addInv(r.out);const nw=discover(r.out);logIt([...entry,r.out]);
+ const lhs=entry.length===3?`<b>${nm(entry[0])}</b> + <b>${nm(entry[2])}</b>`:`<b>${nm(entry[0])}</b> ${entry[1]==='heat'?'+ 화로':'+ 서리'}`;
+ say(`${lhs} → <b>${nm(r.out)}</b>`+(nw?` <span class="new">✦ 새로운 물질!</span>`:''));
+ render();
+ if(L.g&&r.out===L.g&&!won){won=true;setTimeout(win,700)}
+ else if(L.free){$('goalName').textContent='도감 '+foundSubs()+' / 49';if(foundSubs()===49&&nw)setTimeout(allFound,800)}
+ else checkStuck();
+}
+function checkStuck(){
+ if(L.free)return;
+ const items=order.filter(k=>inv[k]>0),n=items.reduce((s,k)=>s+inv[k],0);
+ if(n<2&&!(n===1&&(heat>0||cool>0)))setTimeout(()=>{if(!done&&!busy)say($('msg').innerHTML+(won?'<br>재료를 다 썼다. <b>다음 ▶</b>으로 넘어가자.':'<br><span class="bad">더 할 수 있는 일이 없다.</span> \'다시\'를 눌러 처음부터.'))},400);
+}
+function put(id){
+ if(busy||done)return;
+ if(!(inv[id]>0))return;
+ const i=slots[0]?slots[1]?-1:1:0;
+ if(i<0){say('도가니에는 두 가지까지만 넣을 수 있다.');return}
+ take(id);slots[i]=id;sfx('put');render();
+}
+function unput(i){if(busy||done||!slots[i])return;addInv(slots[i]);slots[i]=null;render()}
+
+// ---------- UI ----------
+function render(){
+ const box=$('inv');
+ box.innerHTML=order.filter(k=>inv[k]>0).map(k=>`<button class="it${isCat(k)?' cat':''}" data-id="${k}">${ic(k)}<span>${nm(k)}</span><span class="c">${inv[k]===Infinity?'∞':'×'+inv[k]}</span></button>`).join('')||'<div style="color:var(--dim);font-size:12px;padding:8px">선반이 비었다.</div>';
+ const f=slots.filter(Boolean).length;
+ $('bMix').disabled=f!==2||busy;
+ $('bHeat').style.display=L.heat?'':'none';$('bCool').style.display=L.cool?'':'none';
+ $('hc').textContent=heat===Infinity?'∞':heat;$('cc').textContent=cool===Infinity?'∞':cool;
+ $('bHeat').disabled=f!==1||heat<=0||busy;$('bCool').disabled=f!==1||cool<=0||busy;
+ $('bClear').disabled=f===0||busy;
+ $('bTab').disabled=!tabOpen();$('bTab').textContent=tabOpen()?'에메랄드 서판':'잠긴 서판';
+}
+$('inv').addEventListener('click',e=>{const b=e.target.closest('.it');if(b)put(b.dataset.id)});
+$('bMix').onclick=doMix;$('bHeat').onclick=()=>doTemp(1);$('bCool').onclick=()=>doTemp(-1);
+$('bClear').onclick=()=>{unput(0);unput(1)};
+$('bNext').onclick=()=>{if(busy)return;const i=LV.indexOf(L);if(i+1<LV.length)load(i+1)};
+$('bReset').onclick=()=>{if(!busy)load(save.cur)};
+$('bHint').onclick=()=>modal('스승의 쪽지',`<div class="story"><p class="q">"${L.hint}"</p></div>`);
+$('scene').addEventListener('click',e=>{
+ const r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*128,y=(e.clientY-r.top)/r.height*88;
+ SLOT.forEach((s,i)=>{if(x>s[0]-4&&x<s[0]+20&&y>s[1]-4&&y<s[1]+22)unput(i)});
+});
+
+function modal(t,b,btns=[['닫기',close]],foot=''){
+ $('mt').textContent=t;$('mb').innerHTML=b;$('mx').innerHTML=foot;$('mb').onclick=null;const mf=$('mf');mf.innerHTML='';
+ btns.forEach(([l,fn,pri])=>{const x=document.createElement('button');x.textContent=l;if(pri)x.className='pri';x.onclick=fn;mf.appendChild(x)});
+ $('modal').classList.add('on');$('mb').scrollTop=0;
+}
+function showDesc(e){const b=e.target.closest('[data-d]');if(!b)return;const it=ALL[b.dataset.d];$('mx').innerHTML=`<span class="nm">${it.n}</span><br><span>${it.d}</span>`}
+function close(){$('modal').classList.remove('on')}
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')close()});
+
+$('bLog').onclick=()=>{
+ const rows=save.log.map(e=>{
+  const res=e[e.length-1],l=e.length===4?`${ic(e[0])}${nm(e[0])} <span class="op">+</span> ${ic(e[2])}${nm(e[2])}`:`${ic(e[0])}${nm(e[0])} <span class="op">+ ${e[1]==='heat'?'화로':'서리'}</span>`;
+  const rr=res==='boom'?'<span class="x">폭발</span>':res==='none'?'<span class="op">반응 없음</span>':`${ic(res)}${nm(res)}`;
+  return `<div class="lg">${l} <span class="op">→</span> ${rr}</div>`}).join('');
+ modal('실험 일지',rows||'<p style="color:var(--dim)">아직 기록된 실험이 없다.</p>');
+};
+$('bCodex').onclick=()=>{
+ const keys=Object.keys(S).sort((a,b)=>{const ia=save.found.indexOf(a),ib=save.found.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)});
+ const cats=Object.keys(C).filter(k=>save.found.includes(k));
+ const cell=k=>save.found.includes(k)?`<button class="it${isCat(k)?' cat':''}" data-d="${k}">${ic(k)}<span>${nm(k)}</span></button>`:`<div class="it unk"><div style="height:40px;line-height:40px;font-size:18px">?</div><span>???</span></div>`;
+ modal('물질 도감 · '+foundSubs()+' / 49',`<div class="cx">${keys.map(cell).join('')}</div>${cats.length?'<p style="margin:12px 0 6px;color:#d8b878">시약</p><div class="cx">'+cats.map(cell).join('')+'</div>':''}`,undefined,'<span class="ds">물질을 눌러 살펴보기</span>');
+ $('mb').onclick=showDesc;
+};
+$('bTab').onclick=()=>{
+ if(!tabOpen())return;
+ let g='';for(let y=3;y>=-3;y--)for(let x=-3;x<=3;x++){const k=x+','+y;g+=save.found.includes(k)?`<div class="${k==='0,0'?'ctr':''}" data-d="${k}">${ic(k)}</div>`:`<div class="q${k==='0,0'?' ctr':''}">·</div>`}
+ modal('에메랄드 서판',`<p style="margin:0 0 8px;color:#7ad8a8">먼지 속에서 초록빛 서판을 찾았다. 네가 알아낸 물질들이 저절로 제자리를 찾아 새겨진다.</p>
+ <div class="tgw"><div></div><div>젖음</div><div></div><div class="v">차가움</div><div class="tg">${g}</div><div class="v">뜨거움</div><div></div><div>메마름</div><div></div></div>
+ <p style="margin:10px 0 0;color:var(--dim);font-size:12px">"위에서와 같이 아래에서도." — 서판 뒷면의 글귀</p>`,undefined,'<span class="ds">새겨진 물질을 눌러 이름 보기</span>');
+ $('mb').onclick=showDesc;
+};
+$('bLevels').onclick=showLevels;
+function showLevels(){
+ const h=LV.map((l,i)=>`<button class="lvl${i===save.cur?' cur':''}" data-l="${i}" ${unlocked(i)?'':'disabled'}>${l.g&&unlocked(i)?`<img src="${url(l.g)}" alt="">`:`<img src="${url(l.free?'hg':'0,0')}" alt="" style="opacity:${unlocked(i)?1:.3}">`}<span>${l.free?'':(i+1)+'. '}${unlocked(i)?l.t:'???'}</span><span class="s">${save.cleared.includes(i)?'완료':''}</span></button>`).join('');
+ modal('실험 단계',h);
+ $('mb').onclick=e=>{const b=e.target.closest('[data-l]');if(b&&!b.disabled){close();load(+b.dataset.l)}};
+}
+function win(){
+ const i=LV.indexOf(L);const first=!save.cleared.includes(i);
+ if(first){save.cleared.push(i);store()}
+ sfx('win');
+ const nxt=i+1<LV.length;
+ $('goal').classList.toggle('won',nxt);$('goalT').textContent='목표 달성 ✓';
+ let extra='';
+ if(i===5&&first)extra='<p class="q">책상 서랍 깊은 곳에서 무언가 초록빛으로 빛난다. <b>에메랄드 서판</b>이 열렸다.</p>';
+ if(i===14)extra='<p class="q">납은 금이 되었다. 스승이 남긴 마지막 문장: "이제 너는 아무것도 배우지 않았다는 것을 안다. 그것이 시작이다."</p><p>자유 실험실이 열렸다. 49개의 자리를 모두 채워 보라.</p>';
+ modal(i===14?'대작업 완성':'실험 성공',`<div class="story"><p style="text-align:center"><img src="${url(L.g)}" style="width:64px;height:64px" alt=""></p><p style="text-align:center"><b style="color:var(--gold);font-weight:400">${S[L.g].n}</b>을(를) 만들어 냈다.</p>${extra}${nxt?'<p style="color:var(--dim);font-size:12px">남은 재료로 더 실험해 봐도 좋다. 무엇을 더 알아낼 수 있을까.</p>':''}</div>`,
+  nxt?[['더 실험하기',()=>{close();say('남은 재료로 마음껏 실험해 보라. 준비되면 <b>다음 ▶</b>을 누르면 된다.')}],['다음 실험',()=>{close();load(i+1)},1]]:[['닫기',close]]);
+ render();
+}
+function allFound(){modal('서판의 완성','<div class="story"><p class="q">마흔아홉 개의 자리가 모두 이름을 얻었다. 서판이 손안에서 따뜻해진다.</p><p>너는 이제 진정한 연금술사다.</p></div>')}
+
+// ---------- 소리 ----------
+let AC=null;
+function sfx(t){
+ try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();}catch(e){return}
+ const now=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
+ const P={put:[['square',330,440,.06,.05]],mix:[['triangle',200,500,.4,.08]],boom:[['sawtooth',120,30,.5,.15]],win:[['square',523,784,.3,.06]],heat:[['sawtooth',90,180,.4,.05]],cool:[['sine',900,500,.4,.06]],none:[['triangle',300,200,.2,.05]],ok:[['square',660,990,.15,.05]]}[t];
+ if(!P)return;const [w,f1,f2,d,v]=P[0];o.type=w;o.frequency.setValueAtTime(f1,now);o.frequency.exponentialRampToValueAtTime(f2,now+d);
+ g.gain.setValueAtTime(v,now);g.gain.exponentialRampToValueAtTime(.001,now+d);o.start(now);o.stop(now+d+.02);
+}
+
+// ---------- 장면 ----------
+const cv=$('scene'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
+const SLOT=[[38,26],[74,26]];
+const CR=[64,58];// 도가니 입구 중심
+let anim=null,liquid=null,parts=[],shake=0,flash=0,T=0;
+function rnd(s){return()=>{s=(s*16807)%2147483647;return s/2147483647}}
+// 배경 미리 그리기
+const bg=document.createElement('canvas');bg.width=128;bg.height=88;
+(function(){
+ const g=bg.getContext('2d'),r=rnd(7);
+ g.fillStyle='#1c1424';g.fillRect(0,0,128,88);
+ for(let y=0;y<64;y+=6){const off=(y/6)%2?0:7;for(let x=-off;x<128;x+=14){g.fillStyle=['#261c30','#2a1f34','#231a2c'][Math.floor(r()*3)];g.fillRect(x+1,y+1,12,4);g.fillStyle='#30243c';g.fillRect(x+1,y+1,12,1)}}
+ // 창문과 달
+ g.fillStyle='#0a0614';g.fillRect(52,3,24,16);g.fillStyle='#141a3a';g.fillRect(53,4,22,14);
+ for(let i=0;i<6;i++){g.fillStyle='#8a90c0';g.fillRect(54+Math.floor(r()*20),5+Math.floor(r()*12),1,1)}
+ g.fillStyle='#e8e4c8';g.fillRect(66,6,5,5);g.fillStyle='#141a3a';g.fillRect(68,6,3,3);
+ g.fillStyle='#3a2a20';g.fillRect(63,3,2,16);g.fillRect(52,10,24,1);
+ // 선반
+ g.fillStyle='#4a2e1a';g.fillRect(2,20,40,3);g.fillRect(86,20,40,3);g.fillStyle='#2a1a0e';g.fillRect(2,23,40,1);g.fillRect(86,23,40,1);
+ const bot=[[4,'#6a3a8a'],[10,'#3a7a5a'],[17,'#8a3a2a'],[24,'#c8a040'],[31,'#4a6aa0'],[37,'#7a7a7a'],[89,'#a04a7a'],[96,'#5a8a3a'],[103,'#3a5a9a'],[110,'#c87a30'],[117,'#6a6a9a']];
+ bot.forEach(([x,c],i)=>{const h=4+Math.floor(r()*5);g.fillStyle='#0e0a14';g.fillRect(x-1,19-h,6,h+1);g.fillStyle=c;g.fillRect(x,20-h,4,h);g.fillStyle='#ffffff40';g.fillRect(x,20-h,1,h-1);g.fillStyle='#0e0a14';g.fillRect(x+1,18-h,2,2)});
+ // 책
+ [[44,'#6a2a2a'],[47,'#2a4a6a'],[49,'#4a5a2a']].forEach(([x,c])=>{g.fillStyle=c;g.fillRect(x-36+90,13,2,7)});
+ // 탁자
+ g.fillStyle='#3a2414';g.fillRect(0,72,128,16);g.fillStyle='#5a3a20';g.fillRect(0,72,128,2);
+ for(let i=0;i<10;i++){g.fillStyle='#2e1c10';g.fillRect(Math.floor(r()*128),75+Math.floor(r()*12),6+Math.floor(r()*10),1)}
+ // 화로 (왼쪽)
+ g.fillStyle='#0e0a12';g.fillRect(4,44,28,29);
+ for(let y=45;y<72;y+=4)for(let x=5+((y/4)%2?0:3);x<31;x+=6){g.fillStyle='#6a3024';g.fillRect(x,y,5,3);g.fillStyle='#7a3a2a';g.fillRect(x,y,5,1)}
+ g.fillStyle='#0e0a12';g.fillRect(10,40,16,5);g.fillStyle='#5a2a20';g.fillRect(11,41,14,3);
+ g.fillStyle='#0a0408';g.fillRect(10,56,16,12);
+ // 서리항아리 (오른쪽)
+ g.fillStyle='#0e0a12';g.fillRect(97,46,26,27);g.fillRect(101,42,18,5);
+ g.fillStyle='#2a4a6a';g.fillRect(98,47,24,25);g.fillStyle='#3a6a90';g.fillRect(98,47,24,3);g.fillRect(99,50,3,20);
+ g.fillStyle='#1a3048';g.fillRect(118,50,3,21);g.fillStyle='#4a7aa0';g.fillRect(102,43,16,3);
+ g.fillStyle='#a8d8f8';[[110,55],[109,56],[111,56],[110,57],[108,58],[112,58],[110,59],[110,61],[107,56],[113,56]].forEach(([x,y])=>g.fillRect(x,y,1,1));
+ // 촛대
+ g.fillStyle='#c8b060';g.fillRect(40,70,6,2);g.fillStyle='#e8dcc0';g.fillRect(42,63,3,7);
+})();
+function drawSprite(id,x,y,sc=1,alpha=1){
+ const c=sprite(id);ctx.globalAlpha=alpha;
+ const s=16*sc;ctx.drawImage(c,Math.round(x+8-s/2),Math.round(y+8-s/2),Math.round(s),Math.round(s));ctx.globalAlpha=1;
+}
+function colOf(id){return ALL[id]?ALL[id].p[1]:'#3a6a3a'}
+function start(type,r,cb){
+ busy=true;anim={type,r,cb,t:0,a:slots[0],b:slots[1],src:slots.filter(Boolean)};render();
+ sfx(type==='mix'?'mix':type);
+}
+function pfx(n,x,y,col,vy=-.3,sp=.6,life=40){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*sp,vy:vy*(.5+Math.random()),c:col,l:life*(.6+Math.random()*.6)})}
+function lerp(a,b,t){return a+(b-a)*t}
+const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+function frame(){
+ T++;ctx.save();
+ if(shake>0){ctx.translate(Math.round((Math.random()-.5)*shake),Math.round((Math.random()-.5)*shake));shake*=.85;if(shake<.4)shake=0}
+ ctx.drawImage(bg,0,0);
+ // 촛불
+ const fl=Math.sin(T*.3)+Math.sin(T*.17);ctx.fillStyle='#f8c040';ctx.fillRect(43,61-(fl>0?1:0),1,2);ctx.fillStyle='#fff8c0';ctx.fillRect(43,62,1,1);
+ ctx.fillStyle='rgba(248,192,64,.06)';ctx.beginPath();ctx.arc(43,62,14+fl,0,7);ctx.fill();
+ // 화로 불
+ const hOn=L&&L.heat,ht=anim&&anim.type==='heat'?1:0;
+ if(hOn){for(let i=0;i<8;i++){const h=3+((T*0.4+i*7)%5)+ht*4;ctx.fillStyle=i%2?'#e8601a':'#f8a030';ctx.fillRect(11+i*2,67-h,2,h)}ctx.fillStyle='#fff0a0';ctx.fillRect(15,66,6,1);
+  ctx.fillStyle='rgba(248,120,40,.12)';ctx.fillRect(4,52,28,20);if(T%6===0)pfx(1,18,42,'#5a5060',-.25,.2,50)}
+ else{ctx.fillStyle='#2a1a1a';ctx.fillRect(12,65,12,2)}
+ // 서리 빛
+ const cOn=L&&L.cool;
+ if(cOn){ctx.fillStyle=`rgba(140,200,255,${.08+.04*Math.sin(T*.08)})`;ctx.fillRect(95,40,30,34);if(T%9===0)pfx(1,103+Math.random()*14,44,'#c8e8ff',-.12,.3,40)}
+ else{ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(97,42,26,31)}
+ // 도가니
+ const cx=CR[0];
+ ctx.fillStyle='#0a0810';ctx.fillRect(cx-16,56,32,3);ctx.fillRect(cx-15,59,30,10);ctx.fillRect(cx-12,69,24,3);
+ ctx.fillStyle='#2a2a34';ctx.fillRect(cx-14,59,28,9);ctx.fillStyle='#3a3a48';ctx.fillRect(cx-14,59,28,2);ctx.fillRect(cx-13,61,2,6);
+ ctx.fillStyle='#1a1a22';ctx.fillRect(cx-11,68,22,2);ctx.fillStyle='#4a4a58';ctx.fillRect(cx-16,56,32,1);
+ ctx.fillStyle='#0a0810';ctx.fillRect(cx-13,70,3,3);ctx.fillRect(cx+10,70,3,3);
+ const lq=liquid||'#2a4a2a';ctx.fillStyle=lq;ctx.fillRect(cx-14,57,28,2);
+ ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(cx-10+((T>>3)%6),57,3,1);
+ if(T%14===0)pfx(1,cx-10+Math.random()*20,56,lq,-.15,.1,20);
+ // 슬롯
+ SLOT.forEach((s,i)=>{
+  const bob=Math.round(Math.sin(T*.06+i*2)*1.2);
+  ctx.fillStyle='rgba(180,150,255,.10)';ctx.fillRect(s[0]-2,s[1]+17,20,3);
+  ctx.fillStyle='#4a3a6a';ctx.fillRect(s[0]+2,s[1]+19,12,1);
+  const id=anim?(anim.type==='mix'?(i?anim.b:anim.a):null):slots[i];
+  if(!anim&&id)drawSprite(id,s[0],s[1]+bob);
+  if(!anim&&!id){ctx.fillStyle='#3a2e4a';ctx.fillRect(s[0]+7,s[1]+7+bob,2,2)}
+ });
+ if(anim)stepAnim();
+ // 입자
+ parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.l--;ctx.fillStyle=p.c;ctx.globalAlpha=Math.min(1,p.l/15);ctx.fillRect(Math.round(p.x),Math.round(p.y),1,1);ctx.globalAlpha=1;return p.l>0});
+ if(flash>0){ctx.fillStyle=`rgba(255,250,230,${flash})`;ctx.fillRect(0,0,128,88);flash-=.05}
+ ctx.restore();requestAnimationFrame(frame);
+}
+function stepAnim(){
+ const a=anim;a.t++;const r=a.r;
+ if(a.type==='mix'){
+  const t1=Math.min(1,a.t/28);
+  if(a.t<=28){[a.a,a.b].forEach((id,i)=>{const s=SLOT[i],e=ease(t1);drawSprite(id,lerp(s[0],CR[0]-8,e),lerp(s[1],CR[1]-14,e)-Math.sin(t1*3.14)*8,1-t1*.6)})}
+  if(a.t===28){if(r.boom){}else{liquid=r.none?liquid:colOf(r.out)}pfx(10,CR[0],56,liquid||'#8a8',-.6,1.2,30)}
+  if(a.t>28&&a.t<70){if(a.t%3===0)pfx(2,CR[0]-12+Math.random()*24,56,r.boom?'#f8a030':(liquid||'#aaa'),-.5,.4,25);if(r.boom&&a.t>50)shake=Math.max(shake,2)}
+  if(a.t===70){if(r.boom)boom();else if(r.none){sfx('none');pfx(8,CR[0],50,'#888',-.3,.8,30)}else{sfx('ok');flash=.25}}
+  if(a.t>70&&!r.boom&&!r.none){const t2=Math.min(1,(a.t-70)/30);drawSprite(r.out,CR[0]-8,lerp(52,28,ease(t2)),lerp(.4,1.6,ease(t2)));if(a.t%4===0)pfx(1,CR[0]-6+Math.random()*12,30+Math.random()*12,'#fff8c0',-.1,.4,20)}
+  if(a.t>=125){anim=null;busy=false;a.cb()}
+ }else{
+  const hot=a.type==='heat',id=a.src[0],si=slots.indexOf(id),s=SLOT[si<0?0:si],tg=hot?[10,46]:[102,32];
+  if(a.t<=26){const e=ease(a.t/26);drawSprite(id,lerp(s[0],tg[0],e),lerp(s[1],tg[1],e)-Math.sin(e*3.14)*10)}
+  else if(a.t<=70){drawSprite(id,tg[0]+(Math.random()-.5)*(a.t>50?2:0),tg[1]);if(a.t%2===0)pfx(2,tg[0]+8,tg[1]+12,hot?(Math.random()<.5?'#f8a030':'#e8401a'):(Math.random()<.5?'#c8e8ff':'#ffffff'),hot?-.6:-.2,1,22)}
+  if(a.t===70){if(r.boom)boom();else if(r.none){sfx('none')}else{sfx('ok');flash=.2}}
+  if(a.t>70){if(!r.boom){const e=ease(Math.min(1,(a.t-70)/30));drawSprite(r.none?id:r.out,lerp(tg[0],CR[0]-8,e),lerp(tg[1],28,e),lerp(1,1.6,e))}}
+  if(a.t>=125){anim=null;busy=false;a.cb()}
+ }
+}
+function boom(){sfx('boom');shake=8;flash=.7;liquid='#1a1414';for(let i=0;i<40;i++)parts.push({x:CR[0],y:54,vx:(Math.random()-.5)*3,vy:-Math.random()*2.5,c:['#f8a030','#e8401a','#fff0a0','#5a5060'][i%4],l:30+Math.random()*30})}
+
+// ---------- 시작 ----------
+Object.keys(ALL).forEach(sprite);
+function intro(){
+ modal('견습 연금술사의 실험실',`<div class="story">
+ <p>스승이 사라진 지 사흘째. 실험실에는 쪽지 한 장만 남아 있었다.</p>
+ <p class="q">"책은 모두 태웠다. 이 세상의 모든 물질은 단 몇 가지 법칙을 따른다. 그 법칙을 네 손으로 찾아라."</p>
+ <p>선반의 재료를 눌러 <b style="color:var(--gold);font-weight:400">도가니</b>에 올리고, 섞거나 데우거나 식혀 보라. 목표 물질을 만들어 내면 다음 실험으로 넘어간다.</p>
+ <p style="color:var(--dim);font-size:12px">재료가 떨어지면 '다시'로 언제든 처음부터. 실험 일지는 지워지지 않는다.</p></div>`,[['실험 시작',()=>{close();save.seen.push('intro');store()},1]]);
+}
+load(Math.min(save.cur||0,LV.length-1));
+if(!unlocked(save.cur))load(0);
+requestAnimationFrame(frame);
+if(!save.seen.includes('intro'))intro();
+}
+</script>
+</body>
+</html>
