@@ -45,7 +45,7 @@ canvas{image-rendering:pixelated}
 <button class="bt" data-enc>백과사전</button>
 <button class="bt" data-opt>옵션</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.34 초안</span>
+<span class="ver">v0.35 초안</span>
 </section>
 
 <style>
@@ -193,6 +193,7 @@ canvas{image-rendering:pixelated}
 <div class="ov" id="ovOpt"><div class="op pn"><h2>옵션</h2>
 <div class="orow"><span>스포트라이트<small>연속 쳐내기를 미리 찾아 확대·감속</small></span><button class="bt on" id="oFx">켜짐</button></div>
 <div class="orow"><span>잔상 효과<small>스포트라이트가 아닐 때 도약·사이드스텝의 잔상</small></span><button class="bt on" id="oGh">켜짐</button></div>
+<div class="orow"><span>피격 점멸<small>맞거나 공격을 쳐내기당했을 때 인물이 하얗게 번쩍임</small></span><button class="bt" id="oFl">꺼짐</button></div>
 <button class="bt" id="oX" style="min-height:44px">닫기</button></div></div>
 <section class="scr" id="enc"><div class="ew">
 <div class="top"><h2>백과사전</h2><button class="bt" id="encX">닫기 ✕</button></div>
@@ -204,7 +205,7 @@ canvas{image-rendering:pixelated}
 <script>
 {
 const GS=.5; // 게임 속도: 모든 행동·발사체는 전장 시계(절대시간)의 GS배 빠르기로 흐른다. 표·설명의 값은 절대시간으로 환산해 보여 준다
-const W=320,H=400,S=2,CW=80,OX=16,OY=8,NF=32,BSPD=1400;
+const W=320,H=400,S=2,CW=80,OX=16,OY=8,NF=33,BSPD=1400;
 const $=s=>document.querySelector(s);
 const rand=Math.random,rnd=(a,b)=>a+rand()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(rand()*a.length)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -257,7 +258,7 @@ const TYPE={pro:{n:'능숙',lv:[3,4],hp:[10,14]},raw:{n:'서투름',lv:[0,1],hp:
 /* 스포트라이트: 스타일리시한 행동마다 퍼포먼스 점수가 차오르고, 가장 높은 인물을 확대하며 시간을 늦춘다 */
 const PF={mparry:{n:'근접 공격 쳐내기',v:4},pparry:{n:'발사체 쳐내기',v:3},mguard:{n:'근접 공격 쳐내주기',v:6},pguard:{n:'발사체 쳐내주기',v:5},leap:{n:'도약해서 휘두르기',v:3},blink:{n:'사이드스텝',v:2},kill:{n:'적 쓰러뜨리기',v:3}};
 const WARM=3,CH_GAP=.5,CH_BASE=1,SP_BASE=5,SP_HOLD=1,THR_DECAY=.04,SP_ZOOM=2.6,SP_SLOW=1/3,PF_DECAY=1.2;
-let spot=null,spotStart=0,spotEnd=0,spotLP=0,thr=CH_BASE,cam={x:W/2,y:H/2,z:1,ts:1},fxOn=true,ghostOn=true;
+let spot=null,spotStart=0,spotEnd=0,spotLP=0,thr=CH_BASE,cam={x:W/2,y:H/2,z:1,ts:1},fxOn=true,ghostOn=true,flashOn=false;
 const SS_RATE=.15,LOF_W=7,PUSH=75,GPUSH=55,BLINK_D=26,FOCUS=1,PC_RATE=.2,HIT_STUN=.25,KNIFE_SPREAD=.08,DEF_SPREAD=.2,PPUSH=45;
 /* ---------- 무기 ---------- */
 const WP={
@@ -343,7 +344,9 @@ const POSE=[
  // 휘두르기 C: 앞으로 높이 치켜들었다가 내리찍고 아래 뒤로 흘린다
  {b:0,l:0,ff:[14,22],fb:[9,22],hf:[15,10],hb:[12,13],wa:-95},
  {b:1,l:2,ff:[16,22],fb:[8,22],hf:[18,14],hb:[13,14],wa:35},
- {b:2,l:1,ff:[16,22],fb:[8,22],hf:[13,17],hb:[11,15],wa:125}
+ {b:2,l:1,ff:[16,22],fb:[8,22],hf:[13,17],hb:[11,15],wa:125},
+ // 맞기 첫 프레임의 하얀 점멸 없는 판 (옵션에서 점멸을 끄면 이것을 쓴다)
+ {b:1,l:-2,ff:[13,22],fb:[9,22],hf:[13,10],hb:[9,11],wa:-100}
 ];
 function holdAng(w){return w==='pistol'?20:w==='musket'?-25:w==='knife'?-20:-55}
 const tmp=document.createElement('canvas');tmp.width=tmp.height=CW;
@@ -720,7 +723,7 @@ function frameOf(u){
 }
 const jumpDur=j=>clamp(Math.hypot(j.x1-j.x0,j.y1-j.y0)/700+.02,.03,.1);
 function drawRec(c,r,ov){
- const x=Math.round((ov?ov.x:r.x)*S),y=Math.round((ov?ov.y:r.y)*S),u=r.u,fr=ov?5+Math.floor(ov.f*6)%4:r.fr;
+ const x=Math.round((ov?ov.x:r.x)*S),y=Math.round((ov?ov.y:r.y)*S),u=r.u,fr=ov?5+Math.floor(ov.f*6)%4:(r.fr===17&&!flashOn?32:r.fr);
  if(r.al){c.fillStyle='rgba(30,20,10,.3)';c.fillRect(x-8,y-2,18,3);c.fillRect(x-6,y+1,14,2)}
  blit(c,u.sheet,fr,r.row,x-24-OX,y-46-OY);
  if(r.al&&(r.hp<u.mhp||u===sel)&&!demo){c.fillStyle='#000';c.fillRect(x-11,y-57,22,5);const q=r.hp/u.mhp;c.fillStyle=q>.5?'#6fd04a':q>.25?'#e8b33c':'#e0452c';c.fillRect(x-10,y-56,Math.max(1,Math.round(20*q)),3)}
@@ -791,7 +794,7 @@ const ACTN=[
  {k:'throw',n:'던지기',w:'knife',d:'1프레임은 선딜레이, 2프레임에서 손을 떠나고, 3프레임은 후딜레이.'},
  {k:'shoot',n:'쏘기',w:'musket',d:'1프레임은 조준(선딜레이), 2프레임은 발사 반동.'},
  {k:'reload',n:'재장전',w:'pistol',d:'총을 낮춰 들고 손이 허리춤과 총 사이를 오가며 주섬주섬하는 4프레임 동작. 장총은 세워 들고 꽂을대를 넣었다 빼는 듯한 모양이다. 재장전 시간이 짧든 길든 그동안 반복 재생된다.'},
- {k:'hit',n:'맞기',w:'club',d:'피해를 입은 순간 하얗게 번쩍인다. 쳐내기당한 공격자가 휘청일 때도 이 동작을 쓴다.'},
+ {k:'hit',n:'맞기',w:'club',d:'피해를 입은 순간 몸을 젖히며 휘청인다. 쳐내기당한 공격자가 휘청일 때도 이 동작을 쓴다. 옵션에서 피격 점멸을 켜면 첫 프레임에서 하얗게 번쩍인다(기본은 꺼짐).'},
  {k:'fall',n:'쓰러지기',w:'sword',d:'무릎이 꺾이고 뒤로 넘어져 눕는다. 쓰러진 인물은 경기장에 남는다.'}
 ];
 const sw=c=>`<i class="chip" style="background:${c}"></i>`;
@@ -805,7 +808,7 @@ const ENC=[
  {t:'기본',p:[
   {t:'난전이란',h:`<h3>난전이란</h3><p>여러 진영의 인물들이 한 경기장에 뒤섞여 싸우는 모습을 <b>내려다보며 지켜보는</b> 시뮬레이션이다. 플레이어는 싸움에 손대지 않는다. 시작 전에 진영별 인원을 정하고, 그 뒤로는 정해진 규칙대로 벌어지는 난투를 관전한다.</p><p>모든 인물은 같은 규칙을 따르지만 스탯이 저마다 달라서, 같은 검을 들어도 누구는 한 걸음에 뛰어들어 베고 누구는 쳐내기 한 번 못 하고 쓰러진다.</p><p>경기장은 가로 ${W}px, 세로 ${H}px의 흙바닥이고 돌벽으로 둘러싸여 있다.</p><p>백과사전의 시간·속도 값은 모두 전장 시계(절대시간) 기준이다. 1배속에서는 현실 시간과 같다.</p>`},
   {t:'화면 흐름',h:`<h3>화면 흐름</h3><ul><li><b>타이틀</b> — 뒤에서 시범 난전이 저절로 돌아간다. 전투 편성 또는 백과사전으로 간다.</li><li><b>전투 편성</b> — 빠른 구성, 배치 방식, 진영별 참전 여부와 인원을 정하고 전투를 개시한다.</li><li><b>전투</b> — 난전을 관전한다. 메뉴에서 다시 하기, 편성으로, 백과사전, 타이틀로 갈 수 있다.</li><li><b>백과사전</b> — 어느 화면에서든 열 수 있다. 탭으로 주제를 고르고, 탭 안의 페이지를 넘겨 읽는다.</li></ul>`},
-  {t:'전투 화면',h:`<h3>전투 화면</h3><ul><li><b>메뉴</b> — 누르면 전투가 멈추고 메뉴가 열린다. 메뉴와 타이틀에서 <b>옵션</b>을 열어 스포트라이트와 잔상 효과(스포트라이트가 아닐 때 도약·사이드스텝의 잔상)를 켜고 끌 수 있다. 옵션은 이 브라우저에 기억된다.</li><li><b>일시정지 / 재생</b> — 전투 시간을 멈추거나 다시 흐르게 한다.</li><li><b>배속</b> — ½×, 1×, 2×, 4×.</li><li><b>진영 현황</b> — 진영별 생존 인원. 전멸한 진영은 줄이 그어진다.</li><li><b>집계</b> — 쳐냄(근접 공격을 쳐낸 횟수, 엄호 포함), 되돌림(발사체를 쳐내 돌린 횟수), 아군 피격(같은 편 공격에 맞은 횟수), 엄호(도약해 아군 대신 쳐낸 횟수), 스텝(사이드스텝 횟수), 경과 시간.</li><li><b>전투 기록</b> — 쓰러뜨림, 되돌림, 엄호가 최근 순으로 쌓인다.</li><li><b>인물 카드</b> — 경기장에서 인물을 누르면 이름·진영·유형·무기·체력·쳐내기 충전이 나오고, <b>능력치</b>로 모든 스탯과 보정치를 볼 수 있다. 고른 인물 머리 위에는 흰 표식과 체력 막대가 뜬다.</li></ul><p>체력이 깎인 인물은 머리 위에 작은 체력 막대가 보인다(초록 → 노랑 → 빨강).</p>`},
+  {t:'전투 화면',h:`<h3>전투 화면</h3><ul><li><b>메뉴</b> — 누르면 전투가 멈추고 메뉴가 열린다. 메뉴와 타이틀에서 <b>옵션</b>을 열어 스포트라이트, 잔상 효과(스포트라이트가 아닐 때 도약·사이드스텝의 잔상), 피격 점멸(맞거나 쳐내기당했을 때 하얗게 번쩍임, 기본 꺼짐)을 켜고 끌 수 있다. 옵션은 이 브라우저에 기억된다.</li><li><b>일시정지 / 재생</b> — 전투 시간을 멈추거나 다시 흐르게 한다.</li><li><b>배속</b> — ½×, 1×, 2×, 4×.</li><li><b>진영 현황</b> — 진영별 생존 인원. 전멸한 진영은 줄이 그어진다.</li><li><b>집계</b> — 쳐냄(근접 공격을 쳐낸 횟수, 엄호 포함), 되돌림(발사체를 쳐내 돌린 횟수), 아군 피격(같은 편 공격에 맞은 횟수), 엄호(도약해 아군 대신 쳐낸 횟수), 스텝(사이드스텝 횟수), 경과 시간.</li><li><b>전투 기록</b> — 쓰러뜨림, 되돌림, 엄호가 최근 순으로 쌓인다.</li><li><b>인물 카드</b> — 경기장에서 인물을 누르면 이름·진영·유형·무기·체력·쳐내기 충전이 나오고, <b>능력치</b>로 모든 스탯과 보정치를 볼 수 있다. 고른 인물 머리 위에는 흰 표식과 체력 막대가 뜬다.</li></ul><p>체력이 깎인 인물은 머리 위에 작은 체력 막대가 보인다(초록 → 노랑 → 빨강).</p>`},
   {t:'스포트라이트',h:()=>`<h3>스포트라이트</h3><p>느리게 볼 가치가 가장 큰 장면은 <b>연속 쳐내기</b>다. 스포트라이트는 연속 쳐내기를 하는 인물을 미리 찾아 확대하고 시간을 느리게 한다. (퍼포먼스 점수 체계는 지금 꺼 두었다.)</p><h4>절대시간</h4><p>여기서 시간은 모두 <b>절대시간</b>, 곧 전장 안의 시계로 잰다. 배속과 스포트라이트 감속을 모두 따르고, 일시정지 중에는 멈춘다.</p><table class="tb"><thead><tr><th>상황</th><th>절대시간 1초 = 현실 시간</th></tr></thead><tbody><tr><td>4×</td><td>0.25초</td></tr><tr><td>1×</td><td>1초</td></tr><tr><td>½×</td><td>2초</td></tr><tr><td>1×, 스포트라이트로 ${Math.round(SP_SLOW*100)}%까지 느려짐</td><td>${(1/SP_SLOW).toFixed(0)}초</td></tr></tbody></table><h4>연속 쳐내기</h4><p>한 인물이 쳐내기(근접 쳐내기·발사체 쳐내기·쳐내주기 모두)를 하고 ${CH_GAP}초 안에 다시 쳐내면 연속 쳐내기 횟수가 1 오른다. ${CH_GAP}초 동안 다음 쳐내기가 없으면 연속 쳐내기가 끝난다.</p><h4>미리 알고 비추기</h4><p>시뮬레이션은 화면보다 늘 <b>절대시간 ${LEAD}초 앞서</b> 계산되고, 화면은 그 기록을 재생한다. 전투 기록·집계·인물 카드·승패는 모두 재생 중인 시점을 따른다.</p><ul><li>앞서 계산된 기록에서 연속 쳐내기 횟수가 <b>쳐내기 역치</b> 이상인 인물이 나오면, 그중 횟수가 가장 많은 인물을 비춘다.</li><li>그 연속 쳐내기가 시작되기 절대시간 ${SP_PRE}초 전부터 카메라가 다가가며 확대·감속이 깊어져, 연속 쳐내기 전체를 느리게 보여 준다.</li><li>비추는 동안에는 그 인물만 본다. 연속 쳐내기가 끝나는 순간(마지막 쳐내기 뒤 ${CH_GAP}초)까지 재생하고 나면 스포트라이트가 끝난다.</li><li>비추는 동안 ${SP_ZOOM}배로 확대되고 시간은 원래 속도의 ${Math.round(SP_SLOW*100)}%로 느려지며, 주변이 어두워진다.</li><li>도약·엄호 도약·사이드스텝처럼 한 프레임 만에 일어나는 움직임은, 느려진 동안 잔상 대신 이동 과정으로 보여 준다(판정은 그대로).</li></ul><h4>쳐내기 역치</h4><ul><li>기본값은 <b>${CH_BASE}</b>회다.</li><li>전투 시작 뒤 절대시간 <b>${WARM}초</b> 동안은 아무도 비추지 않고, 그동안 나온 가장 긴 연속 쳐내기만큼 역치만 올라간다. 초반의 난잡함을 그대로 보여 주면서 이 전장에 맞는 기준점을 잡는 기간이다.</li><li>비추는 인물의 연속 쳐내기가 역치를 넘으면 역치가 그 횟수로 딸려 오른다.</li><li>아무도 비추지 않을 때는 절대시간 1초마다 1회씩 내려와, 최소 ${CH_BASE}까지 내려온다.</li></ul><h4>게이지</h4><p>전장 왼쪽 위의 게이지는 최근 절대시간 ${G_SPAN}초 동안의 흐름이다. 막대는 주목 대상(비추는 인물, 없으면 지금 연속 쳐내기가 가장 긴 인물)의 연속 쳐내기 횟수이고, 밝은 선은 쳐내기 역치다. 바탕이 금빛이면 스포트라이트 중이다. 처음 ${WARM}초 동안은 준비 시간이 표시된다. 옵션에서 스포트라이트를 끄면 게이지도 사라진다.</p>`},
   {t:'승패',h:`<h3>승패</h3><p>살아 있는 인물이 한 진영만 남고, 날아다니는 발사체가 모두 사라지면 전투가 끝난다. 남은 진영이 승리한다. 마지막 순간 서로 쓰러뜨려 아무도 남지 않으면 <b>전멸</b>이다.</p><p>두 진영 이상이 참전해야 승부가 난다. 한 진영만 넣으면 그 진영이 곧바로 이긴다.</p>`}
  ]},
@@ -890,13 +893,14 @@ $('#menuB').addEventListener('click',()=>openMenu(cur.end&&D-cur.endT>1));
 $('#resume').addEventListener('click',closeMenu);
 /* 옵션 (이 브라우저에 기억) */
 let optOpen=false;
-function syncOpt(){[['#oFx',fxOn],['#oGh',ghostOn]].forEach(([id,v])=>{$(id).textContent=v?'켜짐':'꺼짐';$(id).classList.toggle('on',v)});try{localStorage.setItem('mb-opt',JSON.stringify({fxOn,ghostOn}))}catch(e){}}
-try{const o=JSON.parse(localStorage.getItem('mb-opt')||'{}');if(typeof o.fxOn==='boolean')fxOn=o.fxOn;if(typeof o.ghostOn==='boolean')ghostOn=o.ghostOn}catch(e){}
+function syncOpt(){[['#oFx',fxOn],['#oGh',ghostOn],['#oFl',flashOn]].forEach(([id,v])=>{$(id).textContent=v?'켜짐':'꺼짐';$(id).classList.toggle('on',v)});try{localStorage.setItem('mb-opt',JSON.stringify({fxOn,ghostOn,flashOn}))}catch(e){}}
+try{const o=JSON.parse(localStorage.getItem('mb-opt')||'{}');if(typeof o.fxOn==='boolean')fxOn=o.fxOn;if(typeof o.ghostOn==='boolean')ghostOn=o.ghostOn;if(typeof o.flashOn==='boolean')flashOn=o.flashOn}catch(e){}
 syncOpt();
 document.addEventListener('click',e=>{if(e.target.closest('[data-opt]')){optOpen=true;$('#ovOpt').classList.add('on')}});
 $('#oX').addEventListener('click',()=>{optOpen=false;$('#ovOpt').classList.remove('on')});
 $('#oFx').addEventListener('click',()=>{fxOn=!fxOn;if(!fxOn)spot=null;syncOpt()});
 $('#oGh').addEventListener('click',()=>{ghostOn=!ghostOn;syncOpt()});
+$('#oFl').addEventListener('click',()=>{flashOn=!flashOn;syncOpt()});
 function setPause(p){paused=p;$('#play').textContent=p?'재생':'일시정지';$('#play').classList.toggle('on',p)}
 $('#play').addEventListener('click',()=>setPause(!paused));
 const SP=[.5,1,2,4];
