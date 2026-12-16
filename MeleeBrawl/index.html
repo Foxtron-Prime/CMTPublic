@@ -45,7 +45,7 @@ canvas{image-rendering:pixelated}
 <button class="bt" data-enc>백과사전</button>
 <button class="bt" data-opt>옵션</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.55 초안</span>
+<span class="ver">v0.56 초안</span>
 </section>
 
 <style>
@@ -1098,6 +1098,7 @@ cv.addEventListener('pointerdown',e=>{
 /* 편성 */
 const PRESETS=[
  {n:'기본',d:'여섯 진영이 능숙한 사용자 5명씩. 붉은 칼단·푸른 늑대단은 근접, 초록 사냥꾼·황금 상단은 투척, 보라 결사·잿빛 용병은 화기. 총 30명.',f:()=>FACTIONS.forEach((F,i)=>{F.on=true;F.comp=i<2?mk([5,0],[0,0],[0,0]):i<4?mk([0,0],[5,0],[0,0]):mk([0,0],[0,0],[5,0])})},
+ {n:'검객 대전',d:'여섯 진영 모두 능숙한 근접 무기 사용자 5명씩. 연속 가르기와 맞받아치기가 쏟아진다. 총 30명.',f:()=>FACTIONS.forEach(F=>{F.on=true;F.comp=mk([5,0],[0,0],[0,0])})},
  {n:'혼성 편성',d:'네 진영, 진영마다 근접 6(능숙 2) · 투척 3(능숙 1) · 화기 2(능숙 1).',f:()=>FACTIONS.forEach((F,i)=>{F.on=i<4;F.comp=mk([2,4],[1,2],[1,1])})},
  {n:'고수 셋 vs 오합지졸',d:'붉은 칼단은 능숙한 근접 3명뿐, 나머지 세 진영은 서투른 12명씩.',f:()=>FACTIONS.forEach((F,i)=>{F.on=i<4;F.comp=i===0?mk([3,0],[0,0],[0,0]):mk([0,7],[0,3],[0,2])})},
  {n:'비수 소나기',d:'네 진영 모두 투척 위주. 되돌리기가 쏟아진다.',f:()=>FACTIONS.forEach((F,i)=>{F.on=i<4;F.comp=mk([2,0],[2,6],[0,0])})},
