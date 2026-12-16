@@ -45,7 +45,7 @@ canvas{image-rendering:pixelated}
 <button class="bt" data-enc>백과사전</button>
 <button class="bt" data-opt>옵션</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.44 초안</span>
+<span class="ver">v0.45 초안</span>
 </section>
 
 <style>
@@ -277,7 +277,7 @@ const CG={melee:'swing',throw:'throw',gun:'shoot'};
 const TYPE={pro:{n:'능숙',lv:[3,4],hp:[10,14]},raw:{n:'서투름',lv:[0,1],hp:[8,11]}};
 /* 스포트라이트: 스타일리시한 행동마다 퍼포먼스 점수가 차오르고, 가장 높은 인물을 확대하며 시간을 늦춘다 */
 const PF={mparry:{n:'근접 공격 쳐내기',v:4},pparry:{n:'발사체 쳐내기',v:3},mguard:{n:'근접 공격 쳐내주기',v:6},pguard:{n:'발사체 쳐내주기',v:5},leap:{n:'도약해서 휘두르기',v:3},blink:{n:'사이드스텝',v:2},kill:{n:'적 쓰러뜨리기',v:3}};
-const THR_FALL=3,WARM=3,CH_GAP=.5,CH_BASE=2,SP_BASE=5,SP_HOLD=1,THR_DECAY=.04,SP_ZOOM=2.6,SP_SLOW=1/3,PF_DECAY=1.2;
+const THR_FALL=.4,SP_SLOW_MIN=1/1.5,SP_HOLD_MAX=2,SP_EASE=2,WARM=3,CH_GAP=.5,CH_BASE=2,SP_BASE=5,SP_HOLD=1,THR_DECAY=.04,SP_ZOOM=2.6,SP_SLOW=1/3,PF_DECAY=1.2;
 let spot=null,spotStart=0,spotEnd=0,spotLP=0,thr=CH_BASE,cam={x:W/2,y:H/2,z:1,ts:1},fxOn=true,ghostOn=true,flashOn=false;
 const SS_RATE=.075,LOF_W=7,PUSH=37.5,GPUSH=27.5,BLINK_D=26,FOCUS=1,PC_RATE=.1,HIT_STUN=.5,KNIFE_SPREAD=.08,DEF_SPREAD=.2,PPUSH=22.5;
 /* ---------- 무기 ---------- */
@@ -946,7 +946,7 @@ const ENC=[
   {t:'난전이란',h:`<h3>난전이란</h3><p>여러 진영의 인물들이 한 경기장에 뒤섞여 싸우는 모습을 <b>내려다보며 지켜보는</b> 시뮬레이션이다. 플레이어는 싸움에 손대지 않는다. 시작 전에 진영별 인원을 정하고, 그 뒤로는 정해진 규칙대로 벌어지는 난투를 관전한다.</p><p>모든 인물은 같은 규칙을 따르지만 스탯이 저마다 달라서, 같은 검을 들어도 누구는 한 걸음에 뛰어들어 베고 누구는 쳐내기 한 번 못 하고 쓰러진다.</p><p>경기장은 가로 ${W}px, 세로 ${H}px의 흙바닥이고 돌벽으로 둘러싸여 있다.</p><p>백과사전의 시간·속도 값은 모두 전장 시계(절대시간) 기준이다. 1배속에서는 현실 시간과 같다.</p>`},
   {t:'화면 흐름',h:`<h3>화면 흐름</h3><ul><li><b>타이틀</b> — 뒤에서 시범 난전이 저절로 돌아간다. 전투 편성 또는 백과사전으로 간다.</li><li><b>전투 편성</b> — 빠른 구성, 배치 방식, 진영별 참전 여부와 인원을 정하고 전투를 개시한다.</li><li><b>전투</b> — 시작 전 2초 동안 카운트다운하며 전장의 처음 모습을 보여 준 뒤, 난전을 관전한다. 메뉴에서 다시 하기, 편성으로, 백과사전, 타이틀로 갈 수 있다.</li><li><b>백과사전</b> — 어느 화면에서든 열 수 있다. 탭으로 주제를 고르고, 탭 안의 페이지를 넘겨 읽는다.</li></ul>`},
   {t:'전투 화면',h:`<h3>전투 화면</h3><ul><li><b>메뉴</b> — 누르면 전투가 멈추고 메뉴가 열린다. 메뉴와 타이틀에서 <b>옵션</b>을 열어 스포트라이트, 잔상 효과(스포트라이트가 아닐 때 도약·사이드스텝의 잔상), 피격 점멸(맞거나 쳐내기당했을 때 하얗게 번쩍임, 기본 꺼짐)을 켜고 끌 수 있다. 옵션은 이 브라우저에 기억된다.</li><li><b>일시정지 / 재생</b> — 전투 시간을 멈추거나 다시 흐르게 한다.</li><li><b>배속</b> — ½×, 1×, 2×, 4×.</li><li><b>진영 현황</b> — 진영별 생존 인원. 전멸한 진영은 줄이 그어진다.</li><li><b>집계</b> — 쳐냄(근접 공격을 쳐낸 횟수, 엄호 포함), 되돌림(발사체를 쳐내 돌린 횟수), 아군 피격(같은 편 공격에 맞은 횟수), 엄호(도약해 아군 대신 쳐낸 횟수), 스텝(사이드스텝 횟수), 경과 시간.</li><li><b>전투 기록</b> — 쓰러뜨림, 되돌림, 엄호가 최근 순으로 쌓인다.</li><li><b>인물 카드</b> — 경기장에서 인물을 누르면 이름·진영·유형·무기·체력·쳐내기 충전이 나오고, <b>능력치</b>로 모든 스탯과 보정치를 볼 수 있다. 고른 인물 머리 위에는 흰 표식과 체력 막대가 뜬다.</li></ul><p>체력이 깎인 인물은 머리 위에 작은 체력 막대가 보인다(초록 → 노랑 → 빨강).</p>`},
-  {t:'스포트라이트',h:()=>`<h3>스포트라이트</h3><p>느리게 볼 가치가 가장 큰 장면은 화려한 동작이 잇따르는 <b>연속 동작</b>이다. 스포트라이트는 연속 동작을 하는 인물을 미리 찾아 확대하고 시간을 느리게 한다. (퍼포먼스 점수 체계는 지금 꺼 두었다.)</p><h4>절대시간</h4><p>여기서 시간은 모두 <b>절대시간</b>, 곧 전장 안의 시계로 잰다. 배속과 스포트라이트 감속을 모두 따르고, 일시정지 중에는 멈춘다.</p><table class="tb"><thead><tr><th>상황</th><th>절대시간 1초 = 현실 시간</th></tr></thead><tbody><tr><td>4×</td><td>0.25초</td></tr><tr><td>1×</td><td>1초</td></tr><tr><td>½×</td><td>2초</td></tr><tr><td>1×, 스포트라이트로 ${Math.round(SP_SLOW*100)}%까지 느려짐</td><td>${(1/SP_SLOW).toFixed(0)}초</td></tr></tbody></table><h4>연속 동작</h4><p>다음 동작은 하나하나가 <b>1회</b>로 센다(점수 없이 횟수만 본다).</p><ul><li>쳐내기 — 근접 쳐내기·발사체 쳐내기·쳐내주기 모두</li><li>사이드스텝</li><li>도약 휘두르기(도약해서 휘두를 때)</li><li>일섬 — 한 번 시전의 가르기 하나하나마다</li></ul><p>한 인물이 이 동작을 하고 ${CH_GAP}초 안에 다시 하면 연속 동작 횟수가 1 오른다. ${CH_GAP}초 동안 다음 동작이 없으면 연속 동작이 끝난다.</p><h4>미리 알고 비추기</h4><p>시뮬레이션은 화면보다 늘 <b>절대시간 ${LEAD}초 앞서</b> 계산되고, 화면은 그 기록을 재생한다. 전투 기록·집계·인물 카드·승패는 모두 재생 중인 시점을 따른다.</p><ul><li>앞서 계산된 기록에서 연속 동작 횟수가 <b>연속 동작 역치</b> 이상인 인물이 나오면, 그중 횟수가 가장 많은 인물을 비춘다.</li><li>그 연속 동작가 시작되기 절대시간 ${SP_PRE}초 전부터 카메라가 다가가며 확대·감속이 깊어져, 연속 동작 전체를 느리게 보여 준다.</li><li>비추는 동안에는 그 인물만 본다. 연속 동작가 끝나는 순간(마지막 쳐내기 뒤 ${CH_GAP}초)까지 재생하고 나면 스포트라이트가 끝난다.</li><li>비추는 동안 ${SP_ZOOM}배로 확대되고 시간은 원래 속도의 ${Math.round(SP_SLOW*100)}%로 느려지며, 주변이 어두워진다.</li><li>도약·엄호 도약·사이드스텝처럼 한 프레임 만에 일어나는 움직임은, 느려진 동안 잔상 대신 이동 과정으로 보여 준다(판정은 그대로).</li></ul><h4>연속 동작 역치</h4><ul><li>기본값은 <b>${CH_BASE}</b>회다.</li><li>전투 시작 뒤 절대시간 <b>${WARM}초</b> 동안은 아무도 비추지 않고, 그동안 나온 가장 긴 연속 동작만큼 역치만 올라간다. 초반의 난잡함을 그대로 보여 주면서 이 전장에 맞는 기준점을 잡는 기간이다.</li><li>비추는 인물의 연속 동작가 역치를 넘으면 역치가 그 횟수로 딸려 오른다.</li><li>아무도 비추지 않을 때는 절대시간 1초마다 ${THR_FALL}회씩 내려와, 최소 ${CH_BASE}까지 내려온다.</li></ul><h4>게이지</h4><p>전장 왼쪽 위의 게이지는 최근 절대시간 ${G_SPAN}초 동안의 흐름이다. 막대는 주목 대상(비추는 인물, 없으면 지금 연속 동작가 가장 긴 인물)의 연속 동작 횟수이고, 밝은 선은 연속 동작 역치다. 바탕이 금빛이면 스포트라이트 중이다. 처음 ${WARM}초 동안은 준비 시간이 표시된다. 옵션에서 스포트라이트를 끄면 게이지도 사라진다.</p>`},
+  {t:'스포트라이트',h:()=>`<h3>스포트라이트</h3><p>느리게 볼 가치가 가장 큰 장면은 화려한 동작이 잇따르는 <b>연속 동작</b>이다. 스포트라이트는 연속 동작을 하는 인물을 미리 찾아 확대하고 시간을 느리게 한다. (퍼포먼스 점수 체계는 지금 꺼 두었다.)</p><h4>절대시간</h4><p>여기서 시간은 모두 <b>절대시간</b>, 곧 전장 안의 시계로 잰다. 배속과 스포트라이트 감속을 모두 따르고, 일시정지 중에는 멈춘다.</p><table class="tb"><thead><tr><th>상황</th><th>절대시간 1초 = 현실 시간</th></tr></thead><tbody><tr><td>4×</td><td>0.25초</td></tr><tr><td>1×</td><td>1초</td></tr><tr><td>½×</td><td>2초</td></tr><tr><td>1×, 스포트라이트로 ${Math.round(SP_SLOW*100)}%까지 느려짐</td><td>${(1/SP_SLOW).toFixed(0)}초</td></tr></tbody></table><h4>연속 동작</h4><p>다음 동작은 하나하나가 <b>1회</b>로 센다(점수 없이 횟수만 본다).</p><ul><li>쳐내기 — 근접 쳐내기·발사체 쳐내기·쳐내주기 모두</li><li>사이드스텝</li><li>도약 휘두르기(도약해서 휘두를 때)</li><li>일섬 — 한 번 시전의 가르기 하나하나마다</li></ul><p>한 인물이 이 동작을 하고 ${CH_GAP}초 안에 다시 하면 연속 동작 횟수가 1 오른다. ${CH_GAP}초 동안 다음 동작이 없으면 연속 동작이 끝난다.</p><h4>미리 알고 비추기</h4><p>시뮬레이션은 화면보다 늘 <b>절대시간 ${LEAD}초 앞서</b> 계산되고, 화면은 그 기록을 재생한다. 전투 기록·집계·인물 카드·승패는 모두 재생 중인 시점을 따른다.</p><ul><li>앞서 계산된 기록에서 연속 동작 횟수가 <b>연속 동작 역치</b> 이상인 인물이 나오면, 그중 횟수가 가장 많은 인물을 비춘다.</li><li>그 연속 동작가 시작되기 절대시간 ${SP_PRE}초 전부터 카메라가 다가가며 확대·감속이 깊어져, 연속 동작 전체를 느리게 보여 준다.</li><li>비추는 동안에는 그 인물만 본다. 연속 동작가 끝나는 순간(마지막 쳐내기 뒤 ${CH_GAP}초)까지 재생하고 나면 스포트라이트가 끝난다.</li><li>비추는 동안 ${SP_ZOOM}배로 확대되고 주변이 어두워진다. 시간은 처음 현실 시간 ${SP_HOLD_MAX}초 동안 가장 느리게(원래 속도의 ${Math.round(SP_SLOW*100)}%, ${(1/SP_SLOW).toFixed(0)}배 감속) 흐르다가, 이어지는 ${SP_EASE}초에 걸쳐 차츰 풀려 최소 감속(${Math.round(SP_SLOW_MIN*100)}%, ${(1/SP_SLOW_MIN).toFixed(1)}배 감속)이 되고, 스포트라이트가 끝날 때까지 그대로 유지된다.</li><li>도약·엄호 도약·사이드스텝처럼 한 프레임 만에 일어나는 움직임은, 느려진 동안 잔상 대신 이동 과정으로 보여 준다(판정은 그대로).</li></ul><h4>연속 동작 역치</h4><ul><li>기본값은 <b>${CH_BASE}</b>회다.</li><li>전투 시작 뒤 절대시간 <b>${WARM}초</b> 동안은 아무도 비추지 않고, 그동안 나온 가장 긴 연속 동작만큼 역치만 올라간다. 초반의 난잡함을 그대로 보여 주면서 이 전장에 맞는 기준점을 잡는 기간이다.</li><li>비추는 인물의 연속 동작가 역치를 넘으면 역치가 그 횟수로 딸려 오른다.</li><li>아무도 비추지 않을 때는 <b>역치에 비례해</b> 내려온다. 절대시간 1초마다 그때 역치의 ${Math.round(THR_FALL*100)}%씩 줄어드는 빠르기라, 높을수록 빨리 내려온다(예: 역치 15면 초당 약 ${(15*THR_FALL).toFixed(0)}회, 5면 약 ${(5*THR_FALL).toFixed(0)}회). 최소 ${CH_BASE}까지 내려온다.</li></ul><h4>게이지</h4><p>전장 왼쪽 위의 게이지는 최근 절대시간 ${G_SPAN}초 동안의 흐름이다. 막대는 주목 대상(비추는 인물, 없으면 지금 연속 동작가 가장 긴 인물)의 연속 동작 횟수이고, 밝은 선은 연속 동작 역치다. 바탕이 금빛이면 스포트라이트 중이다. 처음 ${WARM}초 동안은 준비 시간이 표시된다. 옵션에서 스포트라이트를 끄면 게이지도 사라진다.</p>`},
   {t:'승패',h:`<h3>승패</h3><p>살아 있는 인물이 한 진영만 남고, 날아다니는 발사체가 모두 사라지면 전투가 끝난다. 남은 진영이 승리한다. 마지막 순간 서로 쓰러뜨려 아무도 남지 않으면 <b>전멸</b>이다.</p><p>두 진영 이상이 참전해야 승부가 난다. 한 진영만 넣으면 그 진영이 곧바로 이긴다.</p>`}
  ]},
  {t:'진영',p:[
@@ -1115,7 +1115,7 @@ function encStep(d){const n=ENC[eT].p.length;eP+=d;if(eP<0){eT=(eT+ENC.length-1)
 $('#pPrev').addEventListener('click',()=>encStep(-1));$('#pNext').addEventListener('click',()=>encStep(1));
 document.addEventListener('keydown',e=>{if(!encOpen)return;if(e.key==='ArrowLeft')encStep(-1);if(e.key==='ArrowRight')encStep(1);if(e.key==='Escape')$('#encX').click()});
 /* 루프: 시뮬레이션은 절대시간 LEAD초 앞서 진행하며 틱마다 그릴 상태를 기록하고, 화면은 그 기록을 재생한다 */
-const LEAD=1,SP_PRE=.35;
+const LEAD=1,SP_PRE=.35;let spRU=null,spRT=0;
 let last=performance.now(),ui=0,frames=[],cur=null,cons=[],D=0,dispLogs=[];
 const off=document.createElement('canvas');off.width=FW;off.height=FH;const octx=off.getContext('2d');
 let view={sx:0,sy:0,z:1};
@@ -1158,8 +1158,12 @@ function camStep(rdt,adt){
  if(spot&&D>=spotEnd){spot=null;/* 연속 쳐내기가 끝까지 재생되면 끝. 이미 계산된 앞 1초를 다시 훑는다 */for(let i=1;i<frames.length;i++)checkSpot(frames[i])}
  let k=0;
  if(spot)k=clamp((D-spotStart)/SP_PRE,0,1);
- else if(D>=WARM)thr=Math.max(CH_BASE,thr-adt*THR_FALL); // 비추지 않을 때 절대시간 1초마다 THR_FALL회씩 내려온다
- const tz=1+(SP_ZOOM-1)*k,tts=1-(1-SP_SLOW)*k;
+ else if(D>=WARM)thr=Math.max(CH_BASE,thr-thr*THR_FALL*adt); // 비추지 않을 때 역치에 비례해 내려온다(초당 역치의 THR_FALL배)
+ // 감속: 다 다가간 뒤 현실 시간 SP_HOLD_MAX초 동안 최대(SP_SLOW), 이후 SP_EASE초에 걸쳐 최소 감속(SP_SLOW_MIN)으로 풀려 끝까지 유지
+ if(spot!==spRU){spRU=spot;spRT=0}
+ if(spot&&k>=1)spRT+=rdt;
+ const sl=SP_SLOW+(SP_SLOW_MIN-SP_SLOW)*clamp((spRT-SP_HOLD_MAX)/SP_EASE,0,1);
+ const tz=1+(SP_ZOOM-1)*k,tts=1-(1-sl)*k;
  cam.z+=(tz-cam.z)*Math.min(1,rdt*(tz>cam.z?14:4));cam.ts+=(tts-cam.ts)*Math.min(1,rdt*(tts<cam.ts?14:4));
  const r=spot&&D>=spotStart&&recOf(spot);
  if(r){const m=Math.min(1,rdt*(cam.z<1.05?40:9));cam.x+=(r.x-cam.x)*m;cam.y+=(r.y-10-cam.y)*m}
