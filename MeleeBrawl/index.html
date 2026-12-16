@@ -45,7 +45,7 @@ canvas{image-rendering:pixelated}
 <button class="bt" data-enc>백과사전</button>
 <button class="bt" data-opt>옵션</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.54 초안</span>
+<span class="ver">v0.55 초안</span>
 </section>
 
 <style>
@@ -642,7 +642,14 @@ function ilsPick(u,excl){
  return null}
 function startIls(u){const c=ilsPick(u,null);if(!c){u.icd=.3;return false}
  u.ilf=null;u.tgt=c.e;u.vx=u.vy=0;lookAt(u,c.e.x,c.e.y);setSt(u,'ilsW',ILS_WIND);return true}
-const IC_RATE=.3;
+const IC_RATE=.3,ILS_CSPREAD=.85; // 맞받아치기로 튕겨 나갈 때의 편각 오차(쳐내기보다 넓다)
+// 순간 이동 경로(꺾인 선)를 따라 잔상을 남기고, 슬로모션에서 중간 과정을 보여 주도록 기록한다
+function ilsMove(u,pl){let L=0;for(let i=1;i<pl.length;i++)L+=Math.hypot(pl[i][0]-pl[i-1][0],pl[i][1]-pl[i-1][1]);if(L<1)return;
+ const row=(u.fy<0?2:0)+(u.face>0?0:1),n=Math.max(3,Math.min(9,Math.round(L/14)));
+ for(let k=0;k<n;k++){const[x,y]=plAt(pl,k/n);ghosts.push({x,y,fr:5+k%4,row,sh:u.sheet,l:.16+k*.025,m:.2+k*.025,jp:1})}
+ jumpQ.push({u,x0:pl[0][0],y0:pl[0][1],x1:pl[pl.length-1][0],y1:pl[pl.length-1][1],pl,t:T})}
+function plAt(pl,e){let L=0;const sl=[];for(let i=1;i<pl.length;i++){const l=Math.hypot(pl[i][0]-pl[i-1][0],pl[i][1]-pl[i-1][1]);sl.push(l);L+=l}
+ let d=e*L;for(let i=0;i<sl.length;i++){if(d<=sl[i]||i===sl.length-1){const t=sl[i]?clamp(d/sl[i],0,1):1;return[pl[i][0]+(pl[i+1][0]-pl[i][0])*t,pl[i][1]+(pl[i+1][1]-pl[i][1])*t]}d-=sl[i]}return pl[pl.length-1]}
 const canClash=e=>e.A.ils&&e.ic>=1&&alive(e)&&e.st!=='hit'&&e.st!=='down'&&e.st!=='stagger';
 function ilsBounce(x,y,ang){return[clamp(x+Math.cos(ang)*ILS_BOUNCE,12,W-12),clamp(y+Math.sin(ang)*ILS_BOUNCE,30,H-8)]}
 function ilsStrike(u){
@@ -659,10 +666,10 @@ function ilsStrike(u){
   if(canClash(e)){
    const px=prev?prev.x:x0,py=prev?prev.y:y0,qx=(px+e.x)/2,qy=(py+e.y)/2,ex0=e.x,ey0=e.y;
    e.ic-=1;chainUp(e);
-   const[ax,ay]=ilsBounce(qx,qy,Math.atan2(-dy,-dx)+(rand()*2-1)*ILS_SPREAD),[bx,by]=ilsBounce(qx,qy,Math.atan2(dy,dx)+(rand()*2-1)*ILS_SPREAD);
+   const[ax,ay]=ilsBounce(qx,qy,Math.atan2(-dy,-dx)+(rand()*2-1)*ILS_CSPREAD),[bx,by]=ilsBounce(qx,qy,Math.atan2(dy,dx)+(rand()*2-1)*ILS_CSPREAD);
    pl.push([qx,qy],[ax,ay]);u.x=ax;u.y=ay;
    parts.push({x:ex0,y:ey0,z:0,vx:0,vy:0,vz:0,g:0,c:fT(SL_HIT,e.f,FT_SL),l:ILS_FX,m:ILS_FX,pl:[[ex0,ey0],[qx,qy],[bx,by]],bi:1});
-   e.x=bx;e.y=by;e.vx=e.vy=e.kx=e.ky=0;interrupt(e);lookAt(e,u.x,u.y);
+   lookAt(e,qx,qy);ilsMove(e,[[ex0,ey0],[qx,qy],[bx,by]]);e.x=bx;e.y=by;e.vx=e.vy=e.kx=e.ky=0;interrupt(e);lookAt(e,u.x,u.y);
    parryFx(qx,qy);parryFx(qx,qy,1);sparks(qx,qy,12,10,['#ffffff','#ffd34a']);stats.clash=(stats.clash||0)+1;
    addLog(`${fname(e)}, ${fname(u)}의 연속 가르기를 맞받아침`);cl=e;break}
   if(canBlink(e)){const sd=Math.sign(h.p)||(rand()<.5?1:-1),nx=clamp(e.x+dy*sd*BLINK_D,12,W-12),ny=clamp(e.y-dx*sd*BLINK_D,30,H-8);
@@ -678,7 +685,8 @@ function ilsStrike(u){
    addLog(`${fname(pr)}, ${fname(u)}의 연속 가르기를 쳐냄`);par=pr;break}
   damage(e,u.W.dmg*u.M.wan,u,'연속 가르기',dx,dy);prev=e;
  }
- if(!par&&!cl){const ex=x0+dx*D,ey=y0+dy*D;pl.push([ex,ey]);jumpQ.push({u,x0,y0,x1:ex,y1:ey,t:T});u.x=ex;u.y=ey}
+ if(!par&&!cl){const ex=x0+dx*D,ey=y0+dy*D;pl.push([ex,ey]);u.x=ex;u.y=ey}
+ ilsMove(u,pl);
  u.vx=u.vy=0;u.kx=u.ky=0;
  parts.push({x:x0,y:y0,z:0,vx:0,vy:0,vz:0,g:0,c:fT(SL_HIT,u.f,FT_SL),l:ILS_FX,m:ILS_FX,pl,bi:par||cl?pl.length-2:-1});
  sparks(x0,y0,1,4,['#b99a6a','#8f7450']);
@@ -828,7 +836,8 @@ function frameOf(u){
  }
  return 0;
 }
-const jumpDur=j=>clamp(Math.hypot(j.x1-j.x0,j.y1-j.y0)/700+.02,.03,.1);
+const jumpLen=j=>{if(!j.pl)return Math.hypot(j.x1-j.x0,j.y1-j.y0);let L=0;for(let i=1;i<j.pl.length;i++)L+=Math.hypot(j.pl[i][0]-j.pl[i-1][0],j.pl[i][1]-j.pl[i-1][1]);return L};
+const jumpDur=j=>clamp(jumpLen(j)/700+.02,.03,j.pl?.16:.1);
 function drawRec(c,r,ov){
  const x=Math.round((ov?ov.x:r.x)*S),y=Math.round((ov?ov.y:r.y)*S),u=r.u,fr=ov?5+Math.floor(ov.f*6)%4:(r.fr===17&&!flashOn?32:r.fr);
  if(r.al){c.fillStyle='rgba(30,20,10,.3)';c.fillRect(x-8,y-2,18,3);c.fillRect(x-6,y+1,14,2)}
@@ -843,7 +852,7 @@ function render(c){
  c.imageSmoothingEnabled=false;c.drawImage(ground,0,0);
  const dead=cur.u.filter(r=>!r.al),live=cur.u.filter(r=>r.al).sort((a,b)=>a.y-b.y);
  const slow=cam.ts<.9,jm=new Map();
- if(slow)for(let i=1;i<frames.length&&frames[i].t<=D+.1;i++)for(const j of frames[i].j){if(jm.has(j.u))continue;const J=jumpDur(j),f=1-(j.t-D)/J;if(f>=0){const e=clamp(f,0,1);jm.set(j.u,{x:j.x0+(j.x1-j.x0)*e,y:j.y0+(j.y1-j.y0)*e,f:e})}}
+ if(slow)for(let i=1;i<frames.length&&frames[i].t<=D+.1;i++)for(const j of frames[i].j){if(jm.has(j.u))continue;const J=jumpDur(j),f=1-(j.t-D)/J;if(f>=0){const e=clamp(f,0,1),P=j.pl?plAt(j.pl,e):[j.x0+(j.x1-j.x0)*e,j.y0+(j.y1-j.y0)*e];jm.set(j.u,{x:P[0],y:P[1],f:e})}}
  c.globalAlpha=.85;dead.forEach(r=>drawRec(c,r));
  for(const g of cur.g){if((slow&&g.jp)||(!slow&&!ghostOn))continue;c.globalAlpha=Math.max(0,g.l/g.m)*.45;blit(c,g.sh,g.fr,g.row,Math.round(g.x*S)-24-OX,Math.round(g.y*S)-46-OY)}
  c.globalAlpha=1;live.forEach(r=>drawRec(c,r,jm.get(r.u)));
@@ -1000,7 +1009,7 @@ const ENC=[
  ]},
  {t:'전투 규칙',p:[
   {t:'휘두르기',h:`<h3>휘두르기</h3><ul><li><b>판정 사거리</b> = 무기 사거리 + 도약 거리. 적이 이 안에 들면 휘두르기를 시작한다.</li><li>적이 무기 사거리보다 멀면, 현재 속도와 무관하게 <b>한 프레임 만에</b> 적 앞(무기 사거리 − 3px)까지 도약한다. 지나온 길에 잔상이 남는다(스포트라이트로 시간이 느려진 동안에는 잔상 대신 다가서는 과정을 보여 준다). 도약 거리가 0이면 도약하지 않으므로 무기 사거리까지 걸어 들어가야 한다.</li><li>선딜레이가 끝나는 순간 타격을 판정한다. 대상이 무기 사거리 + 6px 안에 있어야 맞는다. 피해 = 무기 기본 피해 × 휘두르기 위력.</li><li>타격 뒤 후딜레이가 이어진다. 쳐내기당했다면(엄호당한 경우 포함) 공격자와 쳐낸 쪽이 서로 뒤로 밀려나고, 후딜레이 대신 <b>쳐내졌을 때 경직</b>이 이어지며, 이 경직도 후딜레이로 본다.</li><li>근접 공격은 노린 대상에게만 들어간다.</li><li>타격 순간 인물 앞으로 <b>흰</b> 베기 궤적이 <b>한순간에</b> 그어지고, 꼬리(시작점)부터 사라진다. 궤적 모양은 휘두르기 바리에이션을 따른다: A는 타원 호, B는 안에서 밖으로 벌어지는 나선, C는 곧게 그은 베기선. 쳐내기를 할 때는 쳐낸 쪽으로 짧은 베기 궤적이 그어진다. 베기 궤적은 모두 흰색 바탕에 그은 사람의 진영 색을 섞어 그린다(쳐내진 휘두르기는 휘두른 사람, 쳐내기는 쳐낸 사람의 진영).</li></ul>`},
-  {t:'연속 가르기',h:()=>`<h3>연속 가르기</h3><p>능숙한 근접 무기 인물의 필살 돌진이다. 한 번 시전하면 순식간에 내달리는 <b>가르기</b>를 충전이 남는 한 이어서 한다. 가지고 있으면 도약 휘두르기보다 먼저 쓴다.</p><h4>충전</h4><ul><li>가르기 1번에 충전 1을 쓴다. 최대 충전량은 기본 2회이고 연섬 패시브로 늘어난다.</li><li>충전은 최대 충전량에 비례해 초당 최대치의 ${Math.round(IC_RATE*100)}%씩 찬다(바닥에서 가득 차기까지 약 ${(1/IC_RATE).toFixed(1)}초). 가르는 중(선딜레이·중간 딜레이)과 맞받아친 뒤 버티는 동안에는 차지 않는다.</li><li><b>충전이 가득 차 있어야</b> 연속 가르기를 시작한다. 도중에 멈추면(노릴 적이 없음, 중간 딜레이 중 맞거나 쳐내기를 함) 쓰지 않은 충전은 그대로 남는다.</li><li>전투가 시작될 때는 충전이 거의 비어 있는 상태(0~20%)로 시작해, 정신없는 극초반에 써 버리지 않는다.</li></ul><h4>가르기</h4><ul><li><b>대상</b> — 매 가르기는 <b>가르기 최대 거리의 1/4~3/4 거리</b>에 있는 적을 노린다. 그 적을 지나쳐 갈 길(최대 거리)에 <b>아군이 없어야</b> 한다. 다음 가르기는 직전에 가른 적을 다시 노려도 된다.</li><li><b>선딜레이</b> ${secA(ILS_WIND)}초 뒤, 한 프레임 만에 최대 거리만큼 곧게 내달린다(벽에 막히면 짧아진다). 선딜레이 중에 맞거나 쳐내기로 바꾸면 취소되고 충전은 쓰지 않는다. 이펙트는 <b>시작점과 도착점을 잇는 베기선</b>으로, 그어진 순간 새하얗게 번뜩이다가 진영 색으로 바뀌며 꼬리부터 지워진다.</li><li>경로 폭 ±${ILS_HW}px 안의 적을 <b>가까운 순서</b>로 하나씩 판정한다: <b>맞받아치기</b>(아래) → 사이드스텝 → 쳐내기(엄호 포함) → 맞으면 휘두르기 피해. 그래서 첫 적은 베이고 둘째 적이 쳐내는 일도 생긴다.</li><li><b>쳐내지면</b> 그 지점에서 반사 방향(±${(ILS_SPREAD*57.3).toFixed(0)}° 오차)으로 ${ILS_BOUNCE}px 튕겨 나간다. 튕긴 뒤의 선분은 피해를 주지 않는 단순 궤적이다(가늘게 그린다). 충전이 남았으면 중간 딜레이 뒤 다음 가르기로 잇고, 없으면 휘청이며 끝난다.</li><li>가르기 사이에는 중간 딜레이(이음)가 있다. 이때도 쳐낼 수 있지만, 쳐내면 남은 가르기는 취소된다(충전은 남는다). 노릴 적이 없거나 충전을 다 쓰면 ${secA(ILS_REC)}초 후딜레이로 마무리한다.</li><li>선딜레이·후딜레이 중 쳐낼 수 있는 틈은 다른 행동과 같이 <b>변초</b>·<b>수습</b>이 정한다.</li></ul><h4>맞받아치기</h4><ul><li>연속 가르기에 걸린 인물이 <b>연속 가르기 충전을 1회 이상</b> 가지고 있으면, 사이드스텝·쳐내기보다 먼저 충전 1을 써서 맞받아친다(맞기·휘청임·쓰러짐 중에는 못 한다).</li><li>두 사람은 <b>중간 지점</b>에서 맞부딪쳐 서로 튕겨 나간다. 맞받아친 이가 그 가르기의 첫 대상이면 공격자의 출발점과 자기 자리의 한가운데, n번째 대상이면 (n−1)번째 대상의 자리와 자기 자리의 한가운데가 부딪치는 곳이다. 두 사람 모두 그곳까지 베기선이 그어지고 꺾여 튕겨 나간다.</li><li>공격자에게 충전이 남아 있으면, 공격자는 대상을 <b>맞받아친 인물로 고정</b>한 채 남은 충전을 계속 쓴다. 맞받아친 인물은 충전이 있는 한 매번 다시 맞받아치며 서로 충전을 깎는다.</li><li>공격자의 충전이 먼저 바닥나면 공격자는 휘청이고, 맞받아친 인물이 <b>공격자를 대상으로 고정한 채</b> 남은 충전으로 연속 가르기를 마저 가한다.</li><li>맞받아친 인물의 충전이 먼저 바닥나면, 다음 가르기는 보통처럼 사이드스텝·쳐내기로 막아야 한다.</li></ul>`},
+  {t:'연속 가르기',h:()=>`<h3>연속 가르기</h3><p>능숙한 근접 무기 인물의 필살 돌진이다. 한 번 시전하면 순식간에 내달리는 <b>가르기</b>를 충전이 남는 한 이어서 한다. 가지고 있으면 도약 휘두르기보다 먼저 쓴다.</p><h4>충전</h4><ul><li>가르기 1번에 충전 1을 쓴다. 최대 충전량은 기본 2회이고 연섬 패시브로 늘어난다.</li><li>충전은 최대 충전량에 비례해 초당 최대치의 ${Math.round(IC_RATE*100)}%씩 찬다(바닥에서 가득 차기까지 약 ${(1/IC_RATE).toFixed(1)}초). 가르는 중(선딜레이·중간 딜레이)과 맞받아친 뒤 버티는 동안에는 차지 않는다.</li><li><b>충전이 가득 차 있어야</b> 연속 가르기를 시작한다. 도중에 멈추면(노릴 적이 없음, 중간 딜레이 중 맞거나 쳐내기를 함) 쓰지 않은 충전은 그대로 남는다.</li><li>전투가 시작될 때는 충전이 거의 비어 있는 상태(0~20%)로 시작해, 정신없는 극초반에 써 버리지 않는다.</li></ul><h4>가르기</h4><ul><li><b>대상</b> — 매 가르기는 <b>가르기 최대 거리의 1/4~3/4 거리</b>에 있는 적을 노린다. 그 적을 지나쳐 갈 길(최대 거리)에 <b>아군이 없어야</b> 한다. 다음 가르기는 직전에 가른 적을 다시 노려도 된다.</li><li><b>선딜레이</b> ${secA(ILS_WIND)}초 뒤, 한 프레임 만에 최대 거리만큼 곧게 내달린다(벽에 막히면 짧아진다). 지나온 길에는 잔상이 남고, 스포트라이트로 느려진 동안에는 잔상 대신 내달리는 과정을 보여 준다. 선딜레이 중에 맞거나 쳐내기로 바꾸면 취소되고 충전은 쓰지 않는다. 이펙트는 <b>시작점과 도착점을 잇는 베기선</b>으로, 그어진 순간 새하얗게 번뜩이다가 진영 색으로 바뀌며 꼬리부터 지워진다.</li><li>경로 폭 ±${ILS_HW}px 안의 적을 <b>가까운 순서</b>로 하나씩 판정한다: <b>맞받아치기</b>(아래) → 사이드스텝 → 쳐내기(엄호 포함) → 맞으면 휘두르기 피해. 그래서 첫 적은 베이고 둘째 적이 쳐내는 일도 생긴다.</li><li><b>쳐내지면</b> 그 지점에서 반사 방향(±${(ILS_SPREAD*57.3).toFixed(0)}° 오차)으로 ${ILS_BOUNCE}px 튕겨 나간다. 튕긴 뒤의 선분은 피해를 주지 않는 단순 궤적이다(가늘게 그린다). 충전이 남았으면 중간 딜레이 뒤 다음 가르기로 잇고, 없으면 휘청이며 끝난다.</li><li>가르기 사이에는 중간 딜레이(이음)가 있다. 이때도 쳐낼 수 있지만, 쳐내면 남은 가르기는 취소된다(충전은 남는다). 노릴 적이 없거나 충전을 다 쓰면 ${secA(ILS_REC)}초 후딜레이로 마무리한다.</li><li>선딜레이·후딜레이 중 쳐낼 수 있는 틈은 다른 행동과 같이 <b>변초</b>·<b>수습</b>이 정한다.</li></ul><h4>맞받아치기</h4><ul><li>연속 가르기에 걸린 인물이 <b>연속 가르기 충전을 1회 이상</b> 가지고 있으면, 사이드스텝·쳐내기보다 먼저 충전 1을 써서 맞받아친다(맞기·휘청임·쓰러짐 중에는 못 한다).</li><li>두 사람은 <b>중간 지점</b>에서 맞부딪쳐 서로 튕겨 나간다. 맞받아친 이가 그 가르기의 첫 대상이면 공격자의 출발점과 자기 자리의 한가운데, n번째 대상이면 (n−1)번째 대상의 자리와 자기 자리의 한가운데가 부딪치는 곳이다. 두 사람 모두 그곳까지 베기선이 그어지고 꺾여 튕겨 나간다. 맞부딪친 충격이 커서 튕겨 나가는 방향의 오차는 ±${(ILS_CSPREAD*57.3).toFixed(0)}°로 쳐내기보다 넓다.</li><li>공격자에게 충전이 남아 있으면, 공격자는 대상을 <b>맞받아친 인물로 고정</b>한 채 남은 충전을 계속 쓴다. 맞받아친 인물은 충전이 있는 한 매번 다시 맞받아치며 서로 충전을 깎는다.</li><li>공격자의 충전이 먼저 바닥나면 공격자는 휘청이고, 맞받아친 인물이 <b>공격자를 대상으로 고정한 채</b> 남은 충전으로 연속 가르기를 마저 가한다.</li><li>맞받아친 인물의 충전이 먼저 바닥나면, 다음 가르기는 보통처럼 사이드스텝·쳐내기로 막아야 한다.</li></ul>`},
   {t:'엄호 도약',h:`<h3>엄호 도약</h3><p>인물이 근접 공격이나 발사체에 <b>맞으려는 순간</b>, 그 인물이 스스로 쳐낼 수 없는 상태라면 같은 진영의 아군이 대신 막으러 뛰어든다.</p><ul><li>엄호하는 아군은 액티브 스킬 <b>엄호</b>가 있어야 하고, 맞을 인물이 그 아군의 <b>엄호 도약</b>(엄호의 패시브) 거리 안에 있어야 하며, 그 아군이 쳐내기 가능한 상태(충전 1 이상, 자유 상태이거나 변초·수습 범위 안)여야 한다.</li><li>조건을 만족하는 아군이 여럿이면 가장 가까운 아군이 나선다.</li><li>나선 아군은 하던 동작을 즉시 버리고(재장전이면 남은 시간을 기억한다), 한 프레임 만에 잔상을 남기며 맞을 인물 앞(공격이 오는 쪽으로 6px)에 도약해 쳐낸다. 충전 1을 쓰고 쳐내기 후딜레이에 들어간다.</li><li>근접 공격이면 공격자가 쳐내졌을 때 경직에 빠지고, 공격자와 엄호한 아군 모두 뒤로 밀려난다. 발사체면 엄호한 아군에게서 반사각 법칙에 따라 튕겨 나간다.</li><li>맞을 인물은 피해를 입지 않는 대신, 순간적으로 뒤로 조금 밀려난다.</li></ul><p>도약 거리가 긴 능숙한 인물이 무리 속에 있으면, 주변 아군을 향한 공격이 번번이 튕겨 나간다.</p>`},
   {t:'쳐내기',h:`<h3>쳐내기</h3><p>근접 무기는 물론 비수, 총 개머리판으로도 쳐낸다. 공격이 들어오면 먼저 <b>사이드스텝</b>으로 피할 수 있는지 보고, 피할 수 없으면 쳐내기를, 그것도 안 되면 아군의 <b>엄호 도약</b>을 기다린다. 쳐낼 때는 불꽃과 고리 모양 섬광이 인다(발사체를 쳐내면 푸른 섬광). 근접 공격이 들어오는 순간, 또는 발사체가 12px 안으로 다가오는 순간 다음을 모두 만족하면 반드시 쳐낸다.</p><ul><li>쳐내기 충전이 1 이상 있다(쳐내면 1을 쓴다).</li><li>자유 상태이거나,</li><li>선딜레이 중이면 경과 시간이 선딜레이 × <b>변초</b> 보정치 이내이거나,</li><li>후딜레이 중이면 남은 시간이 후딜레이 × <b>수습</b> 보정치 이내다.</li></ul><p>쳐내면 하던 동작(선딜·후딜 모두)을 버리고 휘두르기 모양의 쳐내기 동작을 한 뒤 <b>쳐내기 후딜레이</b>에 들어간다. 이것도 후딜레이이므로 수습 범위 안이면 연이어 다시 쳐낼 수 있다.</p><p>충전은 초당 최대 충전량의 ${Math.round(PC_RATE*GS*100)}%씩 찬다. 최대 충전량이 클수록 빨리 찬다. 발사체 하나에는 인물마다 한 번만 판정하며, 한 번 놓치면 그 발사체는 다시 쳐낼 수 없다.</p><p>쳐내기가 일어난 지점에는 불꽃과 함께 <b>작은 섬광</b>이 순간적으로 번뜩인다.</p><p>쳐내기 후딜레이 동안에는 공격·재장전·사이드스텝을 시작하지 못하지만, 평소처럼 <b>이동</b>은 한다. 연달아 쳐내는 인물이 제자리에 묶여 둘러싸이지 않게 하기 위해서다.</p>`},
   {t:'발사체 되돌리기',h:`<h3>발사체 되돌리기</h3><p>비수와 총탄은 <b>피아를 가리지 않는다</b>. 던진 사람(잠깐 동안)만 빼고, 경로에 있는 누구든 맞힌다. 같은 편 사이로 쏘면 같은 편이 맞을 수 있다.</p><p>발사체를 쳐내면 발사체는 쳐낸 인물의 자리를 지나 <b>반사각 법칙</b>에 따라 꺾인다. 쳐낸 순간 쳐낸 인물에서 발사체로 향하는 방향을 법선으로 삼아, 입사각과 같은 각도로 반대편으로 튕겨 나가는 방향이 원래 날아가야 할 방향이다. 여기에 ±${(DEF_SPREAD*57.3).toFixed(1)}° 안의 무작위 오차가 더해진다. 정면으로 날아온 발사체는 거의 왔던 길로 되돌아가고, 비스듬히 스친 발사체는 비스듬히 빗나간다. 속도는 그대로다. 되돌린 발사체의 주인은 쳐낸 인물이 되어, 그 발사체로 쓰러뜨리면 쳐낸 인물의 처치가 된다. 되돌린 발사체는 푸르게 빛난다.</p><p>튕긴 발사체는 누구를 노리지 않으므로 적에게 갈 수도, 아군에게 갈 수도, 허공으로 갈 수도 있다. 정면으로 쏜 사람에게는 되돌아가기 쉽다. 그 사람이 또 쳐낼 수 있으면 다시 튕겨, 능숙한 인물끼리는 발사체가 여러 번 오가기도 한다.</p>`},
