@@ -44,7 +44,7 @@ canvas{image-rendering:pixelated}
 <button class="bt red" id="toSetup">전투 편성</button>
 <button class="bt" data-enc>백과사전</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.27 초안</span>
+<span class="ver">v0.28 초안</span>
 </section>
 
 <style>
@@ -177,7 +177,7 @@ canvas{image-rendering:pixelated}
 
 <script>
 {
-const W=320,H=400,S=2,CW=64,OX=8,OY=12,NF=22,BSPD=1400;
+const W=320,H=400,S=2,CW=64,OX=8,OY=12,NF=26,BSPD=1400;
 const $=s=>document.querySelector(s);
 const rand=Math.random,rnd=(a,b)=>a+rand()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(rand()*a.length)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -265,7 +265,7 @@ function weapon(g,w,hx,hy,ang){
  else if(w==='musket'){seg(-13,-1,0,3,'#7a5230');seg(-13,-1,0,0,'#9a6a3e');seg(-14,-11,-.5,4,'#5a3a20');seg(0,24,-1.5,.5,'#45454f');seg(0,24,-1.5,-1.5,'#80808e');seg(4,5,-1.5,2,'#c9a54a');seg(15,16,-1.5,1,'#c9a54a');seg(24,25,-1.5,.5,'#22222a')}
 }
 // 동작별 프레임: [시작 인덱스들]
-const ACT={stand:[0],walk:[1,2,3,4],run:[5,6,7,8],swing:[9,10,11],throw:[12,13,14],shoot:[15,16],hit:[17,18],fall:[19,20,21]};
+const ACT={stand:[0],walk:[1,2,3,4],run:[5,6,7,8],swing:[9,10,11],throw:[12,13,14],shoot:[15,16],hit:[17,18],fall:[19,20,21],reload:[22,23,24,25]};
 // b:상체 들썩임, l:기울기, ff/fb:앞/뒷발, hf/hb:앞/뒷손, wa:무기 각도, nw:무기 없음, rot/sh:쓰러짐 회전
 const POSE=[
  {b:0,l:0,ff:[13,22],fb:[10,22],hf:[15,15],hb:[10,15]},
@@ -289,7 +289,12 @@ const POSE=[
  {b:1,l:-1,ff:[13,22],fb:[9,22],hf:[14,13],hb:[9,13],wa:-60},
  {b:3,l:-1,ff:[14,22],fb:[9,22],hf:[14,17],hb:[9,17],wa:60},
  {b:2,l:-1,ff:[13,22],fb:[10,22],hf:[13,12],hb:[9,13],wa:-90,rot:-50,sh:3},
- {b:0,l:0,ff:[13,22],fb:[10,22],hf:[15,15],hb:[10,15],wa:30,rot:-90,sh:7}
+ {b:0,l:0,ff:[13,22],fb:[10,22],hf:[15,15],hb:[10,15],wa:30,rot:-90,sh:7},
+ // 재장전: 총을 낮춰 들고 뒷손이 허리춤과 총 사이를 오가며 주섬주섬 (장총은 makeSheet에서 세워 든 자세로 바꿈)
+ {b:1,l:0,ff:[13,22],fb:[10,22],hf:[14,15],hb:[10,16],wa:40},
+ {b:1,l:1,ff:[13,22],fb:[10,22],hf:[14,15],hb:[13,14],wa:44},
+ {b:2,l:1,ff:[13,22],fb:[10,22],hf:[14,16],hb:[14,15],wa:36},
+ {b:1,l:0,ff:[13,22],fb:[10,22],hf:[14,15],hb:[12,13],wa:42}
 ];
 function holdAng(w){return w==='pistol'?20:w==='musket'?-25:w==='knife'?-20:-55}
 const tmp=document.createElement('canvas');tmp.width=tmp.height=CW;
@@ -362,6 +367,7 @@ function makeSheet(lk,w){
  ['f','b'].forEach((v,vi)=>POSE.forEach((p0,i)=>{
   let p=p0;
   if((w==='pistol'||w==='musket')&&i<=8)p={...p0,hf:[15,13],hb:[13,14]};
+  if(w==='musket'&&i>=22){const hb=[[14,9],[14,12],[14,7],[14,11]][i-22];p={...p0,hf:[14,16],hb,wa:-78}}
   drawFrame(tg,lk,p,w,v);
   g.save();g.translate(i*CW,vi*CW);
   if(p.rot){g.translate(24+OX,26+OY+p.sh*2);g.rotate(p.rot*Math.PI/180);g.drawImage(tmp,-24-OX,-26-OY)}else g.drawImage(tmp,0,0);g.restore();
@@ -651,7 +657,7 @@ function frameOf(u){
   case'swingW':return 9;case'swingR':return t<.1?10:11;
   case'parry':return t<u.dur*.5?10:11;
   case'throwW':return 12;case'throwR':return t<.12?13:14;
-  case'aim':return 15;case'fire':return t<.08?16:15;case'reload':return 0;
+  case'aim':return 15;case'fire':return t<.08?16:15;case'reload':return 22+Math.floor(t*7)%4;
   case'hit':case'stagger':return t<.12?17:18;
   case'down':return t<.12?19:t<.26?20:21;
  }
@@ -704,12 +710,13 @@ function render(c){
 }
 /* ---------- 백과사전 ---------- */
 const ACTN=[
- {k:'stand',n:'서있기',w:'sword',d:'멈춰 선 모습. 재장전 중에도 이 모습이다. 난전 중에는 거의 보이지 않는다.'},
+ {k:'stand',n:'서있기',w:'sword',d:'멈춰 선 모습. 난전 중에는 거의 보이지 않는다.'},
  {k:'walk',n:'걷기',w:'sword',d:'최대 속도의 60% 이하로 움직일 때. 적과 가까워 간격을 재거나 거리를 조절할 때 주로 보인다.'},
  {k:'run',n:'뛰기',w:'sword',d:'최대 속도의 60%를 넘으면 뛰는 모습이 된다. 도약의 잔상도 이 프레임으로 남는다.'},
  {k:'swing',n:'휘두르기',w:'axe',d:'1프레임은 선딜레이(치켜듦), 2·3프레임은 타격과 후딜레이. 쳐내기도 이 동작의 2·3프레임을 쓴다.'},
  {k:'throw',n:'던지기',w:'knife',d:'1프레임은 선딜레이, 2프레임에서 손을 떠나고, 3프레임은 후딜레이.'},
  {k:'shoot',n:'쏘기',w:'musket',d:'1프레임은 조준(선딜레이), 2프레임은 발사 반동.'},
+ {k:'reload',n:'재장전',w:'pistol',d:'총을 낮춰 들고 손이 허리춤과 총 사이를 오가며 주섬주섬하는 4프레임 동작. 장총은 세워 들고 꽂을대를 넣었다 빼는 듯한 모양이다. 재장전 시간이 짧든 길든 그동안 반복 재생된다.'},
  {k:'hit',n:'맞기',w:'club',d:'피해를 입은 순간 하얗게 번쩍인다. 쳐내기당한 공격자가 휘청일 때도 이 동작을 쓴다.'},
  {k:'fall',n:'쓰러지기',w:'sword',d:'무릎이 꺾이고 뒤로 넘어져 눕는다. 쓰러진 인물은 경기장에 남는다.'}
 ];
