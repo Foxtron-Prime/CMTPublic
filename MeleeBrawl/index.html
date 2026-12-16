@@ -45,7 +45,7 @@ canvas{image-rendering:pixelated}
 <button class="bt" data-enc>백과사전</button>
 <button class="bt" data-opt>옵션</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.42 초안</span>
+<span class="ver">v0.43 초안</span>
 </section>
 
 <style>
@@ -830,7 +830,9 @@ function render(c){
    c.fillStyle=fT('#ffffff',A[3],FT_PJ);for(const[x,y]of L_)c.fillRect(x,y,2,2)}
  }
  const knife=(x,y,a,f,al)=>{const co=Math.cos(a),si=Math.sin(a);c.globalAlpha=al;
-  for(let k=-3;k<=3;k++){const b=k<-1?'#5a3a20':k<2?'#d7dde6':'#ffffff';c.fillStyle=f==null?b:fT(b,f,.72);c.fillRect(Math.round(x+co*k),Math.round(y+si*k),2,2)}};
+  // 들고 있는 비수 그림과 같은 크기·구성: 자루머리, 자루, 코등이, 날(밝은 날등), 날끝. 길이 약 17px, 가운데를 기준으로 돈다
+  const px=(t,w,b)=>{c.fillStyle=f==null?b:fT(b,f,.72);for(let v=-w;v<=w;v+=.5){c.fillRect(Math.round(x+co*(t-5)-si*v),Math.round(y+si*(t-5)+co*v),1,1)}};
+  for(let t=-3;t<=13;t+=.5){if(t<-2)px(t,.5,'#c9a54a');else if(t<3)px(t,.5,'#5a3a20');else if(t<4)px(t,2.5,'#c9a54a');else if(t<12){px(t,1,'#c3cbd6');px(t,0,'#ffffff')}else px(t,.5,'#eef2f6')}};
  for(const p of cur.p){if(p.dead||p.kind!=='knife')continue;const g0=kg.get(p.id);
   if(g0&&(g0[0]!==p.x||g0[1]!==p.y))knife(g0[0]*S,(g0[1]-9)*S,p.spin-.5,g0[3],.5)}
  c.globalAlpha=1;
