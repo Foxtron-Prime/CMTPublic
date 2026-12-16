@@ -44,7 +44,7 @@ canvas{image-rendering:pixelated}
 <button class="bt red" id="toSetup">전투 편성</button>
 <button class="bt" data-enc>백과사전</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.28 초안</span>
+<span class="ver">v0.29 초안</span>
 </section>
 
 <style>
@@ -123,6 +123,17 @@ canvas{image-rendering:pixelated}
 .sm .sh h3{font-size:18px;margin-right:auto}
 .sm .bd{overflow-y:auto;min-height:0}
 .sg{margin:8px 0 2px;color:var(--ac);font-size:13px}
+.tn{margin:6px 0}
+.ta{display:flex;align-items:center;gap:8px;padding:4px 8px;background:#4b3826;border:2px solid var(--ln);box-shadow:inset 2px 2px 0 #7a5c40;font-size:13px}
+.ta .tg{margin-left:auto;font-size:11px;color:var(--ac)}
+.ta.off{opacity:.4}
+.tc{margin-left:12px;padding-left:10px;border-left:2px solid #5b4330}
+.tp{display:grid;grid-template-columns:5em auto minmax(0,1fr);gap:0 8px;align-items:center;font-size:12px;padding:3px 0;position:relative}
+.tp::before{content:'';position:absolute;left:-10px;top:12px;width:8px;border-top:2px solid #5b4330}
+.tp .pp{display:flex;gap:2px}.tp .pp i{width:8px;height:8px;background:#000;border:1px solid #5b4330}.tp .pp i.f{background:var(--ac)}
+.tp .pval{text-align:end}
+.tp .pm{grid-column:1/4;color:var(--mu);font-size:11px}
+.lv{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 10px}.lv span{padding:1px 6px;border:1px solid #4a3a2c;font-size:12px}.lv b{color:var(--ac);font-weight:400}
 .sr{display:grid;grid-template-columns:2.6em 1.6em minmax(0,1fr) 5.6em;gap:6px;align-items:center;font-size:12px;padding:1px 0}
 .sr .br{height:6px;background:#000;border:1px solid var(--ln)}
 .sr .br i{display:block;height:100%;background:var(--ac)}
@@ -183,42 +194,54 @@ const rand=Math.random,rnd=(a,b)=>a+rand()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const CLS=[{k:'melee',n:'근접'},{k:'throw',n:'투척'},{k:'gun',n:'화기'}];
 const mk=(m,t,g)=>({melee:m,throw:t,gun:g});
-/* ---------- 스탯 → 보정치 (스탯 0~STMAX 사이를 선형으로 잇는다) ---------- */
-const GROUPS={run:'달리기',swing:'휘두르기',parry:'쳐내기',blink:'사이드스텝',throw:'투척',shoot:'사격'};
-const STMAX=30;
-const ST=[
- {k:'jil',n:'질주',g:'run',m:'최대 속도',a:18,b:90,u:'px/초',d:'달릴 때 낼 수 있는 가장 빠른 속도.'},
- {k:'sun',n:'순발',g:'run',m:'제로백 시간',a:1,b:.06,u:'초',d:'멈춘 상태에서 최대 속도까지 붙는 데 걸리는 시간. 방향을 틀 때의 민첩함도 이것으로 정해진다.'},
- {k:'dor',n:'도약',g:'swing',m:'도약 거리',a:0,b:64,u:'px',d:'현재 속도와 무관하게 한 프레임 만에, 잔상을 남기며 건너뛸 수 있는 거리. 휘두르기 전에 적에게 다가설 때(무기 사거리에 더해져 휘두르기 판정 사거리가 된다)와, 이 거리 안의 아군을 엄호하러 뛰어들 때 쓴다. 0이면 도약하지 않는다.'},
- {k:'chu',n:'출수',g:'swing',m:'휘두르기 선딜레이',a:.65,b:.05,u:'초',d:'휘두르기를 시작해 타격이 들어가기까지의 시간.'},
- {k:'wan',n:'완력',g:'swing',m:'휘두르기 위력',a:.6,b:2.6,u:'배',d:'휘두르기 피해에 곱해지는 배율. 무기 기본 피해 × 위력이 실제 피해.'},
- {k:'hoe',n:'회수',g:'swing',m:'휘두르기 후딜레이',a:.8,b:.06,u:'초',d:'타격 뒤 무기를 거두어 다음 행동을 할 수 있을 때까지의 시간.'},
- {k:'gyu',n:'균형',g:'swing',m:'쳐내졌을 때 경직',a:1.1,b:.1,u:'초',d:'자신의 휘두르기가 쳐내기당했을 때 휘청이는 시간. 이 경직은 후딜레이로 본다.'},
- {k:'byn',n:'변초',g:'parry',m:'선딜레이 중 쳐내기 가능 비중',a:0,b:1,u:'%',d:'선딜레이 시간 가운데 앞쪽 이 비율 동안은 하던 동작을 버리고 쳐내기할 수 있다.'},
- {k:'sus',n:'수습',g:'parry',m:'후딜레이 중 쳐내기 가능 비중',a:0,b:1,u:'%',d:'후딜레이 시간 가운데 뒤쪽 이 비율 동안은 하던 동작을 버리고 쳐내기할 수 있다.'},
- {k:'yeo',n:'연환',g:'parry',m:'쳐내기 후딜레이',a:.7,b:.04,u:'초',d:'쳐내기 뒤의 후딜레이. 후딜레이이므로 수습 비중 안에 들면 쳐내기 후딜레이 중에도 다시 쳐낼 수 있다.'},
- {k:'hos',n:'호신',g:'parry',m:'쳐내기 최대 충전량',a:0,b:8,u:'회',d:'쳐내기 1회에 충전 1을 쓴다. 충전 속도는 최대 충전량에 비례해 초당 최대치의 20%씩 찬다.'},
- {k:'ytu',n:'연투',g:'throw',m:'투척 쿨다운',a:3.2,b:.2,u:'초',d:'한 번 던진 뒤 다음 투척을 시작할 수 있을 때까지의 시간.'},
- {k:'sok',n:'속투',g:'throw',m:'투척 선딜레이',a:.6,b:.05,u:'초',d:'투척 자세를 잡고 손을 떠나기까지의 시간.'},
- {k:'eok',n:'어깨',g:'throw',m:'투척물 속도',a:280,b:900,u:'px/초',d:'던진 비수가 날아가는 속도.'},
- {k:'jan',n:'잔심',g:'throw',m:'투척 후딜레이',a:.6,b:.05,u:'초',d:'던진 뒤 자세를 되찾기까지의 시간.'},
- {k:'anr',n:'안력',g:'shoot',m:'조준 속도',a:80,b:1600,u:'px/초',d:'조준 시간 = 0.1초 + 대상까지 거리 ÷ 조준 속도 × 무기 조준 배율. 조준은 선딜레이로 본다.'},
- {k:'tan',n:'탄대',g:'shoot',m:'장탄수',a:1,b:12,u:'발',int:1,d:'한 번 조준한 대상에게 탄을 다 쓰거나 대상이 쓰러질 때까지 연달아 쏜다. 도중에 멈추면 남은 탄이 절반 이하일 때만 재장전한다.'},
- {k:'yns',n:'연사',g:'shoot',m:'연사 시간',a:1,b:.06,u:'초',d:'한 발을 쏘고 다음 발을 쏘기까지의 시간(무기 연사 배율이 곱해짐). 앞쪽 절반은 후딜레이, 뒤쪽 절반은 다음 발의 선딜레이로 본다.'},
- {k:'jjo',n:'정조',g:'shoot',m:'정확도(편각)',a:.4,b:.005,u:'rad',d:'대상을 향해 쏠 때 벗어날 수 있는 최대 각도(무기 편각 배율이 곱해짐). 좁을수록 정확하다.'},
- {k:'jnj',n:'장전',g:'shoot',m:'재장전 시간',a:6,b:.4,u:'초',d:'재장전 시간. 후딜레이로 보며, 쳐내기나 피격으로 끊기면 남은 시간을 기억했다가 이어서 한다.'},
- {k:'jmy',n:'신법',g:'blink',m:'사이드스텝 최대 충전 횟수',a:1,b:5,u:'회',d:'사이드스텝 1회에 충전 1을 쓴다. 충전 속도는 최대 충전 횟수에 비례해 초당 최대치의 15%씩 찬다. 스탯이 0이어도 최대 1회라 누구나 사이드스텝을 쓸 수 있다.'}
+/* ---------- 스킬트리 ----------
+ 액티브 스킬(0·1단계)은 그 행동을 할 수 있는지만 정한다. 패시브 스킬은 선행 액티브에 붙어 그 행동을
+ 빠르게·멀리·많이·유연하게 강화하며, 단계마다 정해진 값을 쓴다(한 단계가 체감되도록 표로 정함). */
+const ACTIVES=[
+ {k:'run',n:'달리기',d:'걷기보다 빠르게 내달린다. 없으면 걷기 속도로만 움직인다.'},
+ {k:'swing',n:'휘두르기',d:'근접 무기(총이면 개머리)를 휘둘러 친다.'},
+ {k:'parry',n:'쳐내기',d:'근접 공격과 날아오는 발사체를 쳐낸다.'},
+ {k:'guard',n:'엄호',req:'parry',d:'맞으려는 아군에게 뛰어들어 대신 쳐낸다. 쳐내기가 있어야 배울 수 있다.'},
+ {k:'step',n:'사이드스텝',d:'한 프레임 만에 옆이나 뒤로 비켜난다.'},
+ {k:'throw',n:'투척',d:'비수를 던진다. 없으면 비수로 베기만 한다.'},
+ {k:'shoot',n:'사격',d:'총을 쏜다. 없으면 개머리로 치기만 한다.'}
 ];
-const STK=Object.fromEntries(ST.map(s=>[s.k,s]));
-function modOf(s,v){if(s.z){if(v<=0)return 0;return s.a+(s.b-s.a)*(clamp(v,1,STMAX)-1)/(STMAX-1)}const m=s.a+(s.b-s.a)*clamp(v,0,STMAX)/STMAX;return s.int?Math.round(m):m}
-function fmt(s,m){if(s.z&&m===0)return'사용 불가';switch(s.u){case'%':return Math.round(m*100)+'%';case'배':return'×'+m.toFixed(2);case'초':return m.toFixed(2)+'초';case'rad':return'±'+(m*57.3).toFixed(1)+'°';case'회':return m.toFixed(1)+'회';case'발':return m+'발';default:return Math.round(m)+' '+s.u}}
+const AK=Object.fromEntries(ACTIVES.map(a=>[a.k,a]));
+const PS=[
+ {k:'jil',n:'질주',a:'run',m:'최대 속도',u:'px/초',v:[18,32,46,60,74,90],d:'달릴 때 낼 수 있는 가장 빠른 속도.'},
+ {k:'sun',n:'순발',a:'run',m:'제로백 시간',u:'초',v:[1,.6,.4,.25,.15,.06],d:'멈춘 상태에서 최대 속도까지 붙는 데 걸리는 시간. 방향을 틀 때의 민첩함도 이것으로 정해진다.'},
+ {k:'dor',n:'도약',a:'swing',m:'휘두르기 도약 거리',u:'px',v:[0,12,24,36,50,64],d:'휘두르기 직전, 현재 속도와 무관하게 한 프레임 만에 적에게 다가설 수 있는 거리. 무기 사거리에 더해져 휘두르기 판정 사거리가 된다. 0단계면 도약하지 않는다.'},
+ {k:'chu',n:'출수',a:'swing',m:'휘두르기 선딜레이',u:'초',v:[.65,.45,.32,.22,.13,.05],d:'휘두르기를 시작해 타격이 들어가기까지의 시간.'},
+ {k:'wan',n:'완력',a:'swing',m:'휘두르기 위력',u:'배',v:[.6,1,1.4,1.8,2.2,2.6],d:'휘두르기 피해에 곱해지는 배율. 무기 기본 피해 × 위력이 실제 피해.'},
+ {k:'hoe',n:'회수',a:'swing',m:'휘두르기 후딜레이',u:'초',v:[.8,.55,.38,.24,.14,.06],d:'타격 뒤 무기를 거두어 다음 행동을 할 수 있을 때까지의 시간.'},
+ {k:'gyu',n:'균형',a:'swing',m:'쳐내졌을 때 경직',u:'초',v:[1.1,.75,.5,.32,.18,.1],d:'자신의 휘두르기가 쳐내기당했을 때 휘청이는 시간. 이 경직은 후딜레이로 본다.'},
+ {k:'byn',n:'변초',a:'parry',m:'선딜레이 중 쳐내기 가능 비중',u:'%',v:[0,.2,.4,.6,.8,1],d:'선딜레이 시간 가운데 앞쪽 이 비율 동안은 하던 동작을 버리고 쳐내기할 수 있다.'},
+ {k:'sus',n:'수습',a:'parry',m:'후딜레이 중 쳐내기 가능 비중',u:'%',v:[0,.2,.4,.6,.8,1],d:'후딜레이 시간 가운데 뒤쪽 이 비율 동안은 하던 동작을 버리고 쳐내기할 수 있다.'},
+ {k:'yeo',n:'연환',a:'parry',m:'쳐내기 후딜레이',u:'초',v:[.7,.45,.3,.18,.1,.04],d:'쳐내기 뒤의 후딜레이. 후딜레이이므로 수습 비중 안에 들면 쳐내기 후딜레이 중에도 다시 쳐낼 수 있다.'},
+ {k:'hos',n:'호신',a:'parry',m:'쳐내기 최대 충전량',u:'회',v:[1,2,3.5,5,6.5,8],d:'쳐내기 1회에 충전 1을 쓴다. 충전 속도는 최대 충전량에 비례해 초당 최대치의 20%씩 찬다.'},
+ {k:'gdr',n:'엄호 도약',a:'guard',m:'엄호 도약 거리',u:'px',v:[12,22,32,42,52,64],d:'맞으려는 아군이 이 거리 안에 있으면 뛰어들어 대신 쳐낸다.'},
+ {k:'jmy',n:'신법',a:'step',m:'사이드스텝 최대 충전 횟수',u:'회',v:[1,2,3,4,5],d:'사이드스텝 1회에 충전 1을 쓴다. 충전 속도는 최대 충전 횟수에 비례해 초당 최대치의 15%씩 찬다. 0단계여도 1회라 사이드스텝이 있으면 누구나 쓸 수 있다.'},
+ {k:'ytu',n:'연투',a:'throw',m:'투척 쿨다운',u:'초',v:[3.2,1.8,1.1,.7,.4,.2],d:'한 번 던진 뒤 다음 투척을 시작할 수 있을 때까지의 시간.'},
+ {k:'sok',n:'속투',a:'throw',m:'투척 선딜레이',u:'초',v:[.6,.4,.28,.18,.1,.05],d:'투척 자세를 잡고 손을 떠나기까지의 시간.'},
+ {k:'eok',n:'어깨',a:'throw',m:'투척물 속도',u:'px/초',v:[280,400,520,640,760,900],d:'던진 비수가 날아가는 속도.'},
+ {k:'jan',n:'잔심',a:'throw',m:'투척 후딜레이',u:'초',v:[.6,.4,.28,.18,.1,.05],d:'던진 뒤 자세를 되찾기까지의 시간.'},
+ {k:'anr',n:'안력',a:'shoot',m:'조준 속도',u:'px/초',v:[80,250,450,700,1100,1600],d:'조준 시간 = 0.1초 + 대상까지 거리 ÷ 조준 속도 × 무기 조준 배율. 조준은 선딜레이로 본다.'},
+ {k:'tan',n:'탄대',a:'shoot',m:'장탄수',u:'발',v:[1,2,4,6,9,12],d:'한 번 조준한 대상에게 탄을 다 쓰거나 대상이 쓰러질 때까지 연달아 쏜다. 도중에 멈추면 남은 탄이 절반 이하일 때만 재장전한다.'},
+ {k:'yns',n:'연사',a:'shoot',m:'연사 시간',u:'초',v:[1,.6,.35,.2,.11,.06],d:'한 발을 쏘고 다음 발을 쏘기까지의 시간(무기 연사 배율이 곱해짐). 앞쪽 절반은 후딜레이, 뒤쪽 절반은 다음 발의 선딜레이로 본다.'},
+ {k:'jjo',n:'정조',a:'shoot',m:'정확도(편각)',u:'rad',v:[.4,.2,.1,.05,.02,.005],d:'대상을 향해 쏠 때 벗어날 수 있는 최대 각도(무기 편각 배율이 곱해짐). 좁을수록 정확하다.'},
+ {k:'jnj',n:'장전',a:'shoot',m:'재장전 시간',u:'초',v:[6,3.8,2.4,1.5,.8,.4],d:'재장전 시간. 후딜레이로 보며, 쳐내기나 피격으로 끊기면 남은 시간을 기억했다가 이어서 한다.'}
+];
+const ST=PS,STK=Object.fromEntries(PS.map(s=>[s.k,s]));
+const lvMax=s=>s.v.length-1;
+function modOf(s,lv){return s.v[clamp(lv,0,lvMax(s))]}
+function fmt(s,m){switch(s.u){case'%':return Math.round(m*100)+'%';case'배':return'×'+m.toFixed(2);case'초':return m.toFixed(2)+'초';case'rad':return'±'+(m*57.3).toFixed(1)+'°';case'회':return m.toFixed(1)+'회';case'발':return m+'발';default:return Math.round(m)+' '+s.u}}
 const CG={melee:'swing',throw:'throw',gun:'shoot'};
-const TYPE={pro:{n:'능숙',st:[16,27],hp:[10,14]},raw:{n:'서투름',st:[0,6],hp:[8,11]}};
+const TYPE={pro:{n:'능숙',lv:[3,4],hp:[10,14]},raw:{n:'서투름',lv:[0,1],hp:[8,11]}};
 /* 스포트라이트: 스타일리시한 행동마다 퍼포먼스 점수가 차오르고, 가장 높은 인물을 확대하며 시간을 늦춘다 */
 const PF={mparry:{n:'근접 공격 쳐내기',v:4},pparry:{n:'발사체 쳐내기',v:3},mguard:{n:'근접 공격 쳐내주기',v:6},pguard:{n:'발사체 쳐내주기',v:5},leap:{n:'도약해서 휘두르기',v:3},blink:{n:'사이드스텝',v:2},kill:{n:'적 쓰러뜨리기',v:3}};
 const WARM=3,CH_GAP=.5,CH_BASE=1,SP_BASE=5,SP_HOLD=1,THR_DECAY=.04,SP_ZOOM=2.6,SP_SLOW=1/3,PF_DECAY=1.2;
 let spot=null,spotStart=0,spotEnd=0,spotLP=0,thr=CH_BASE,cam={x:W/2,y:H/2,z:1,ts:1},fxOn=true;
-const SS_RATE=.15,LOF_W=7,PUSH=75,GPUSH=55,BLINK_D=26,FOCUS=3,PC_RATE=.2,HIT_STUN=.25,KNIFE_SPREAD=.08,DEF_SPREAD=.2,PPUSH=45;
+const SS_RATE=.15,LOF_W=7,PUSH=75,GPUSH=55,BLINK_D=26,FOCUS=1,PC_RATE=.2,HIT_STUN=.25,KNIFE_SPREAD=.08,DEF_SPREAD=.2,PPUSH=45;
 /* ---------- 무기 ---------- */
 const WP={
  sword:{n:'검',c:'melee',reach:20,dmg:3,d:'길이와 무게가 고른 근접 무기.'},
@@ -399,11 +422,11 @@ let ground=document.createElement('canvas');ground.width=FW;ground.height=FH;con
 let units=[],projs=[],parts=[],ghosts=[],T=0,uid=0,stats={parry:0,redir:0,ff:0,guard:0,blink:0},ended=0,endT=0,sel=null,logs=[],mode='corner',speed=1,paused=false,demo=false,logDirty=0,decQ=[],logQ=[],jumpQ=[];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const alive=u=>u.st!=='down';
-function genStats(cls,pro){const S={},r=TYPE[pro?'pro':'raw'].st;for(const s of ST){let v=ri(r[0],r[1]);if(s.g===CG[cls])v+=FOCUS;S[s.k]=clamp(v,0,STMAX)}return S}
+function genSkills(cls,pro){const A={},L={},r=TYPE[pro?'pro':'raw'].lv;for(const a of ACTIVES)A[a.k]=1;for(const s of PS){let v=ri(r[0],r[1]);if(s.a===CG[cls])v+=FOCUS;L[s.k]=clamp(v,0,lvMax(s))}return{A,L}}
 function makeUnit(f,cls,pro,x,y){
- const w=pick(WPN[cls]),S=genStats(cls,pro),M={};for(const s of ST)M[s.k]=modOf(s,S[s.k]);
+ const w=pick(WPN[cls]),{A,L}=genSkills(cls,pro),M={};for(const s of PS)M[s.k]=modOf(s,A[s.a]?L[s.k]:0);
  const hr=TYPE[pro?'pro':'raw'].hp,hp=ri(hr[0],hr[1]),lk=randLook(f);
- return{id:uid++,f,cls,pro,wpn:w,W:WP[w],S,M,x,y,vx:0,vy:0,kx:0,ky:0,face:x<W/2?1:-1,fy:y<H/2?1:-1,hp,mhp:hp,
+ return{id:uid++,f,cls,pro,wpn:w,W:WP[w],A,L,M,x,y,vx:0,vy:0,kx:0,ky:0,face:x<W/2?1:-1,fy:y<H/2?1:-1,hp,mhp:hp,
   st:'move',t:0,dur:0,ph:null,at:rnd(0,1),cd:rnd(.2,1.2),rt:0,tgt:null,pc:M.hos,
   sc:M.jmy,lfb:0,mag:cls==='gun'?M.tan:0,rl:0,
   ph2:rnd(0,7),kills:0,parries:0,ch:0,lp:-9,cs:0,mch:0,name:pick(SUR)+pick(GIV),sheet:makeSheet(lk,w),lk};
@@ -429,7 +452,7 @@ function spawn(isDemo){
 function setSt(u,st,dur=0,ph=null){u.st=st;u.t=0;u.dur=dur;u.ph=ph}
 function interrupt(u){if(u.st==='reload')u.rl=Math.max(0,u.dur-u.t)}
 function canParry(u){
- if(!alive(u)||u.pc<1)return false;
+ if(!u.A.parry||!alive(u)||u.pc<1)return false;
  if(u.st==='move')return true;
  if(u.st==='fire'){const h=u.dur/2;return u.t<h?h-u.t<=h*u.M.sus:u.t-h<h*u.M.byn}
  if(u.ph==='w')return u.t<u.dur*u.M.byn;
@@ -475,7 +498,7 @@ function resolveMelee(a){
 }
 // 사이드스텝: 한 프레임에 옮겨 가는 재빠른 스텝. 충전 1을 쓴다.
 // 피격 위기에는 쳐내기보다 먼저 쓴다: 가까운 발사체(근접이면 공격자 포함)에서 가장 멀어지는 쪽으로 비켜나며, 그 자리에서도 못 피하면 쓰지 않는다.
-function canBlink(u){return alive(u)&&u.sc>=1&&u.st!=='hit'}
+function canBlink(u){return u.A.step&&alive(u)&&u.sc>=1&&u.st!=='hit'}
 function stepTo(u,nx,ny){
  const row=(u.fy<0?2:0)+(u.face>0?0:1),fr=frameOf(u),ox=u.x,oy=u.y;
  for(let k=0;k<4;k++)ghosts.push({x:ox+(nx-ox)*k/4,y:oy+(ny-oy)*k/4,fr,row,sh:u.sheet,l:.2+k*.05,m:.24+k*.05,jp:1});jumpQ.push({u,x0:ox,y0:oy,x1:nx,y1:ny,t:T});
@@ -515,7 +538,7 @@ function leap(u,tx,ty){const ox=u.x,oy=u.y,row=(u.fy<0?2:0)+(u.face>0?0:1),n=Mat
 // 엄호: 맞으려는 아군 v를, 도약 거리 안에서 쳐낼 수 있는 가장 가까운 아군이 뛰어들어 막는다
 function guard(v,sx,sy){
  let g=null,gd=1e9;
- for(const o of units){if(o===v||o.f!==v.f||!canParry(o))continue;const d=dist(o,v);if(d<=o.M.dor&&d<gd){gd=d;g=o}}
+ for(const o of units){if(o===v||o.f!==v.f||!o.A.guard||!canParry(o))continue;const d=dist(o,v);if(d<=o.M.gdr&&d<gd){gd=d;g=o}}
  if(!g)return null;
  const dx=sx-v.x,dy=sy-v.y,dl=Math.hypot(dx,dy)||1;
  leap(g,clamp(v.x+dx/dl*6,12,W-12),clamp(v.y+dy/dl*6,30,H-8));
@@ -569,10 +592,10 @@ function ai(u,dt){
  const t=u.tgt;let mx=0,my=0,fast=false;
  if(t){
   const dx=t.x-u.x,dy=t.y-u.y,d=Math.hypot(dx,dy)||1,nx=dx/d,ny=dy/d;
-  let m=u.cls;if(m!=='melee'&&d<16)m='melee';
+  let m=u.cls;if(m!=='melee'&&d<16)m='melee';if((m==='throw'&&!u.A.throw)||(m==='gun'&&!u.A.shoot))m='melee';
   lookAt(u,t.x,t.y);
   if(m==='melee'){
-   if(d<=u.W.reach+u.M.dor){startSwing(u,t,d);return}
+   if(u.A.swing&&d<=u.W.reach+u.M.dor){startSwing(u,t,d);return}
    mx=nx;my=ny;fast=d>40;
    const s=Math.sin(T*1.7+u.ph2)*(d<30?.8:.25);mx+=-ny*s;my+=nx*s;
   }else{
@@ -588,7 +611,7 @@ function ai(u,dt){
  }
  for(const o of units){if(o===u||!alive(o))continue;const ex=u.x-o.x,ey=u.y-o.y,e=ex*ex+ey*ey;if(e<SEP*SEP&&e>.01){const r=Math.sqrt(e),k=(SEP-r)/SEP*1.6;mx+=ex/r*k;my+=ey/r*k}}
  if(u.x<26)mx+=.6;if(u.x>W-26)mx-=.6;if(u.y<40)my+=.6;if(u.y>H-18)my-=.6;
- const m=Math.max(1,Math.hypot(mx,my)),sp=u.M.jil*(fast?1:.45),acc=u.M.jil/u.M.sun*dt;
+ const m=Math.max(1,Math.hypot(mx,my)),sp=u.M.jil*(fast&&u.A.run?1:.45),acc=u.M.jil/u.M.sun*dt;
  let ddx=mx/m*sp-u.vx,ddy=my/m*sp-u.vy;const dl=Math.hypot(ddx,ddy);if(dl>acc){ddx*=acc/dl;ddy*=acc/dl}
  u.vx+=ddx;u.vy+=ddy;
 }
@@ -708,6 +731,15 @@ function render(c){
  }
  c.globalAlpha=1;
 }
+/* ---------- 스킬트리 표시 ---------- */
+function skillTree(u){
+ const node=a=>{const has=u?u.A[a.k]:1,kids=PS.filter(s=>s.a===a.k),subs=ACTIVES.filter(b=>b.req===a.k);
+  return`<div class="tn"><div class="ta ${has?'':'off'}"><b>${a.n}</b><span class="tg">액티브 · ${u?(has?'1단계':'0단계'):'0~1단계'}</span></div><div class="tc">${
+   kids.map(s=>{const mx=lvMax(s),lv=u?u.L[s.k]:0;return`<div class="tp"><span>${s.n}</span><span class="pp">${Array.from({length:mx},(_,i)=>`<i class="${u&&i<lv?'f':''}"></i>`).join('')}</span><span class="pval">${u?`${lv}단계 · ${fmt(s,u.M[s.k])}`:`0~${mx}단계`}</span><span class="pm">${s.m}</span></div>`}).join('')
+  }${subs.map(node).join('')}</div></div>`};
+ return ACTIVES.filter(a=>!a.req).map(node).join('');
+}
+const lvList=s=>`<div class="lv">${s.v.map((v,i)=>`<span><b>${i}</b> ${fmt(s,v)}</span>`).join('')}</div>`;
 /* ---------- 백과사전 ---------- */
 const ACTN=[
  {k:'stand',n:'서있기',w:'sword',d:'멈춰 선 모습. 난전 중에는 거의 보이지 않는다.'},
@@ -721,7 +753,7 @@ const ACTN=[
  {k:'fall',n:'쓰러지기',w:'sword',d:'무릎이 꺾이고 뒤로 넘어져 눕는다. 쓰러진 인물은 경기장에 남는다.'}
 ];
 const sw=c=>`<i class="chip" style="background:${c}"></i>`;
-const statTable=g=>`<table class="tb stack"><thead><tr><th>스탯</th><th>보정치</th><th>스탯 0</th><th>스탯 15</th><th>스탯 30</th></tr></thead><tbody>${ST.filter(s=>s.g===g).map(s=>`<tr><td data-l="스탯"><b>${s.n}</b></td><td data-l="보정치">${s.m}</td><td data-l="스탯 0">${fmt(s,modOf(s,0))}</td><td data-l="스탯 15">${fmt(s,modOf(s,15))}</td><td data-l="스탯 30">${fmt(s,modOf(s,30))}</td></tr>`).join('')}</tbody></table>${ST.filter(s=>s.g===g).map(s=>`<h4>${s.n} · ${s.m}</h4><p>${s.d}</p>`).join('')}`;
+const skillPage=a=>`<h3>${a.n}</h3><p><b>액티브 스킬</b>(0·1단계). ${a.d}${a.req?` 선행 스킬: <b>${AK[a.req].n}</b>.`:''}</p>${PS.filter(s=>s.a===a.k).map(s=>`<h4>${s.n} · ${s.m}</h4><p>${s.d}</p>${lvList(s)}`).join('')||'<p>붙는 패시브 스킬이 없다.</p>'}${ACTIVES.filter(b=>b.req===a.k).map(b=>`<p>이 스킬을 선행으로 삼는 액티브: <b>${b.n}</b></p>`).join('')}`;
 const wpTable=c=>Object.entries(WP).filter(([,w])=>w.c===c).map(([k,w])=>`<h4>${w.n}</h4><canvas class="spr" data-wpn="${k}" width="${4*CW}" height="${CW}" style="width:${4*CW}px;height:auto"></canvas><p>${w.d}</p><table class="tb"><tbody>
 <tr><th>근접 사거리</th><td>${w.reach} px</td></tr><tr><th>근접 기본 피해</th><td>${w.dmg} (× 휘두르기 위력)</td></tr>
 ${w.tdmg?`<tr><th>투척 피해</th><td>${w.tdmg}</td></tr><tr><th>지닌 비수</th><td>제한 없음</td></tr><tr><th>투척 편각</th><td>±${(KNIFE_SPREAD*57.3).toFixed(1)}° (고정)</td></tr>`:''}
@@ -744,11 +776,11 @@ const ENC=[
  {t:'인물',p:[
   {t:'종이인형',h:`<h3>종이인형</h3><p>모든 인물은 같은 몸체 위에 부품을 정해진 자리에 붙여 그린다. 인물 그림은 전장 1px을 화면 2px로 나눈 2배 해상도로 그려, 스포트라이트로 확대해도 눈·눈썹·옷 주름·칼날의 반사광 같은 세부가 보인다. 그린 뒤 바깥에 1px 검은 테두리를 두른다.</p><canvas class="spr" data-lineup="-1" width="${8*CW}" height="${CW}" style="width:${8*CW}px;height:auto"></canvas><ul><li><b>몸체</b> — 머리, 몸통, 두 팔, 두 다리. 피부색 5가지.</li><li><b>머리 모양</b> 7가지 — 짧은 머리, 긴 머리, 꽁지머리, 닭벼슬 머리, 민머리, 모자, 상투.</li><li><b>머리색</b> 7가지.</li><li><b>옷</b> 4가지 — 튜닉, 로브, 조끼, 갑옷.</li><li><b>옷 팔레트</b> — 진영의 세 가지 색.</li><li><b>무기</b> — 앞손에 쥐고, 동작 프레임마다 정해진 각도로 붙는다.</li></ul><p>인물이 생겨날 때 모든 동작 프레임을 미리 그려 한 장의 시트로 만들어 둔다.</p>`},
   {t:'네 방향',h:`<h3>네 방향</h3><p>모든 동작은 <b>비스듬한 앞모습</b>과 <b>비스듬한 뒷모습</b> 두 벌로 그려지고, 좌우반전을 더해 오른쪽 앞·왼쪽 앞·오른쪽 뒤·왼쪽 뒤 네 방향이 된다.</p><canvas class="spr" data-dirs="1" width="${4*CW}" height="${CW}" style="width:${4*CW}px;height:auto"></canvas><ul><li>앞모습은 눈과 입, 옷 앞면 장식이 보인다. 무기 든 팔이 몸 앞에 온다.</li><li>뒷모습은 얼굴이 머리카락에 가리고 옷이 한 톤 어둡다. 무기 든 팔이 몸 너머로 가서 가려진다.</li><li>상대(또는 날아오는 발사체)가 아래쪽에 있으면 앞모습, 위쪽이면 뒷모습. 높이 차가 3px 이내면 직전 방향을 유지한다.</li></ul>`},
-  {t:'유형',h:()=>{const h=STK.hos,r=TYPE.raw.st,p=TYPE.pro.st;return`<h3>능숙과 서투름</h3><p>인물은 <b>능숙</b> 또는 <b>서투름</b> 유형으로 태어난다. 유형은 체력과 스탯이 뽑히는 범위를 정한다.</p><table class="tb"><thead><tr><th></th><th>체력</th><th>스탯</th></tr></thead><tbody><tr><td><b>능숙</b></td><td>${TYPE.pro.hp.join('~')}</td><td>각 ${p.join('~')}</td></tr><tr><td><b>서투름</b></td><td>${TYPE.raw.hp.join('~')}</td><td>각 ${r.join('~')}</td></tr></tbody></table><p>무기 계열에 맞는 스탯 묶음(근접은 휘두르기, 투척은 투척, 화기는 사격)에는 <b>+${FOCUS}</b>가 더해진다(최대 ${STMAX}).</p><p>서투른 인물은 쳐내기 최대 충전량이 ${fmt(h,modOf(h,r[0]))}~${fmt(h,modOf(h,r[1]))}이다. 1회에 못 미치는 인물은 아예 쳐내지 못하고, 나머지도 한 번 쳐내면 다시 차기까지 수 초가 걸린다. 쳐낼 수 있는 틈(변초·수습)도 좁고 도약도 짧아 엄호는 거의 하지 못한다. 사이드스텝은 신법이 낮아 1~2회 충전이 느리게 찬다.</p><p>능숙한 인물은 사이드스텝을 ${fmt(STK.jmy,modOf(STK.jmy,p[0]))}~${fmt(STK.jmy,modOf(STK.jmy,p[1]))}까지 충전해 두고, 쳐내기 충전이 ${fmt(h,modOf(h,p[0]))}~${fmt(h,modOf(h,p[1]))}에 이르고 빨리 차며, 틈이 넓고 도약이 길어 자기 몸은 물론 곁의 아군까지 지킨다. 목표도 더 자주 다시 고른다.</p>`}},
+  {t:'유형',h:()=>{const h=STK.hos,r=TYPE.raw.lv,p=TYPE.pro.lv;return`<h3>능숙과 서투름</h3><p>인물은 <b>능숙</b> 또는 <b>서투름</b> 유형으로 태어난다. 두 유형 모두 모든 액티브 스킬을 가지며, 유형은 체력과 패시브 스킬 단계가 뽑히는 범위를 정한다.</p><table class="tb"><thead><tr><th></th><th>체력</th><th>패시브 단계</th></tr></thead><tbody><tr><td><b>능숙</b></td><td>${TYPE.pro.hp.join('~')}</td><td>각 ${p.join('~')}</td></tr><tr><td><b>서투름</b></td><td>${TYPE.raw.hp.join('~')}</td><td>각 ${r.join('~')}</td></tr></tbody></table><p>무기 계열에 맞는 액티브(근접은 휘두르기, 투척은 투척, 화기는 사격)에 붙은 패시브에는 <b>+${FOCUS}</b>단계가 더해진다(최고 단계까지).</p><p>서투른 인물은 쳐내기 충전이 ${fmt(h,modOf(h,r[0]))}~${fmt(h,modOf(h,r[1]))}이고 변초·수습이 0~1단계라, 한 번 쳐내면 다시 차기까지 오래 걸리고 쳐낼 틈도 좁다. 엄호 도약도 짧아 곁의 아군만 겨우 지킨다.</p><p>능숙한 인물은 쳐내기 충전이 ${fmt(h,modOf(h,p[0]))}~${fmt(h,modOf(h,p[1]))}에 이르고 빨리 차며, 틈이 넓고 도약이 길어 자기 몸은 물론 곁의 아군까지 지킨다. 목표도 더 자주 다시 고른다.</p>`}},
   {t:'체력',h:`<h3>체력 (파라메터)</h3><p>인물이 가진 파라메터는 체력 하나다. 공격을 맞으면 피해만큼 줄고, 0이 되면 쓰러진다. 쓰러진 인물은 다시 일어나지 않는다.</p><p>체력은 스탯과 달리 보정치를 거치지 않는 값 그 자체다.</p>`},
-  {t:'스탯과 보정치',h:`<h3>스탯과 보정치</h3><p><b>스탯</b>은 0~${STMAX}의 정수다. 스탯 자체는 속도나 시간이 아니라, 전투 행동의 한 부분에 대한 <b>보정치</b>를 만드는 값이다.</p><p>보정치는 각각 스탯 하나에 대응한다. 보정치는 스탯 0일 때의 값과 스탯 ${STMAX}일 때의 값 사이를 곧게 잇는다. 스탯이 높을수록 빨라지거나, 강해지거나, 거리가 길어지거나, 시간이 짧아진다. 상한은 현실보다 영웅적인 움직임에 맞춰 높게 잡혀 있다.</p><p>예: <b>출수</b> 스탯 15 → 휘두르기 선딜레이 ${fmt(STK.chu,modOf(STK.chu,15))}. 스탯 ${STMAX} → ${fmt(STK.chu,modOf(STK.chu,STMAX))}.</p><p>스탯 탭에서 동작별로 묶어 모든 스탯과 보정치를 볼 수 있다.</p>`}
+  {t:'스킬',h:()=>`<h3>스킬</h3><p>인물의 전투 능력은 <b>스킬트리</b>로 나타난다.</p><ul><li><b>액티브 스킬</b>은 어떤 행동을 할 수 있는지 없는지만 정한다(0단계 또는 1단계). 달리기, 휘두르기, 쳐내기, 엄호, 사이드스텝, 투척, 사격의 ${ACTIVES.length}가지가 있다.</li><li><b>패시브 스킬</b>은 선행 액티브 스킬에 붙어, 그 행동을 빠르게·멀리·많이·유연하게 강화한다. 예를 들어 <b>도약</b>(휘두르기 도약)은 휘두르기에 붙는다. 패시브는 ${PS.length}가지이고, 대부분 0~5단계, 사이드스텝 충전(신법)은 0~4단계다.</li><li>패시브의 단계마다 값이 표로 정해져 있어, 한 단계 차이가 눈에 띄게 난다. 선행 액티브가 0단계면 그 밑의 패시브는 쓰이지 않는다.</li><li>지금은 모든 인물이 모든 액티브 스킬을 1단계로 가지고, 숙련도에 따라 패시브 단계만 다르다.</li></ul><p>전투 중 인물 카드의 <b>스킬트리</b> 버튼으로 그 인물의 스킬트리를 볼 수 있다. 전체 구조와 단계별 값은 스킬 탭에 있다.</p>`},
  ]},
- {t:'스탯',p:Object.entries(GROUPS).map(([g,n])=>({t:n,h:()=>`<h3>${n} 스탯</h3>${statTable(g)}`}))},
+ {t:'스킬',p:[{t:'스킬트리',h:()=>`<h3>스킬트리</h3><p>위에 놓인 것이 <b>액티브 스킬</b>, 그 밑에 이어진 것이 거기에 붙는 <b>패시브 스킬</b>이다. 엄호는 쳐내기를 선행으로 요구하는 액티브라 쳐내기 밑에 이어진다. 칸 수는 패시브의 최고 단계다.</p>${skillTree(null)}`},...ACTIVES.map(a=>({t:a.n,h:()=>skillPage(a)}))]},
  {t:'동작',p:[
   ...ACTN.map(a=>({t:a.n,h:`<h3>${a.n}</h3><p>${ACT[a.k].length}프레임. 위는 앞모습, 아래는 뒷모습.</p><canvas class="spr" data-act="${a.k}" data-w="${a.w}" width="${ACT[a.k].length*CW}" height="${2*CW}" style="width:${ACT[a.k].length*CW*1.5}px;height:auto"></canvas><p>${a.d}</p>`})),
   {t:'선딜과 후딜',h:`<h3>선딜레이와 후딜레이</h3><p>행동 상태는 몇 부류로 나뉜다. 이 구분이 쳐내기를 할 수 있는지를 정한다.</p><table class="tb"><thead><tr><th>부류</th><th>상태</th></tr></thead><tbody><tr><td><b>자유</b></td><td>서있기·걷기·뛰기 — 언제든 쳐낼 수 있다.</td></tr><tr><td><b>선딜레이</b></td><td>휘두르기 준비, 투척 준비, 조준, 연사 간격의 뒤쪽 절반</td></tr><tr><td><b>후딜레이</b></td><td>휘두르기 후딜, 쳐내졌을 때 경직, 투척 후딜, 연사 간격의 앞쪽 절반, 재장전, 쳐내기 후딜</td></tr><tr><td><b>불가</b></td><td>맞기(${HIT_STUN}초), 쓰러짐</td></tr></tbody></table><p>연사 간격은 둘로 나뉜다. 앞쪽 절반은 방금 쏜 발의 후딜레이(뒤쪽 수습 비중만큼 쳐내기 가능), 뒤쪽 절반은 다음 발의 선딜레이(앞쪽 변초 비중만큼 쳐내기 가능)다. 그래서 연사하는 인물도 사격 중간에 쳐낼 틈이 두 번 생긴다.</p>`}
@@ -760,11 +792,11 @@ const ENC=[
  ]},
  {t:'전투 규칙',p:[
   {t:'휘두르기',h:`<h3>휘두르기</h3><ul><li><b>판정 사거리</b> = 무기 사거리 + 도약 거리. 적이 이 안에 들면 휘두르기를 시작한다.</li><li>적이 무기 사거리보다 멀면, 현재 속도와 무관하게 <b>한 프레임 만에</b> 적 앞(무기 사거리 − 3px)까지 도약한다. 지나온 길에 잔상이 남는다(스포트라이트로 시간이 느려진 동안에는 잔상 대신 다가서는 과정을 보여 준다). 도약 거리가 0이면 도약하지 않으므로 무기 사거리까지 걸어 들어가야 한다.</li><li>선딜레이가 끝나는 순간 타격을 판정한다. 대상이 무기 사거리 + 6px 안에 있어야 맞는다. 피해 = 무기 기본 피해 × 휘두르기 위력.</li><li>타격 뒤 후딜레이가 이어진다. 쳐내기당했다면(엄호당한 경우 포함) 공격자와 쳐낸 쪽이 서로 뒤로 밀려나고, 후딜레이 대신 <b>쳐내졌을 때 경직</b>이 이어지며, 이 경직도 후딜레이로 본다.</li><li>근접 공격은 노린 대상에게만 들어간다.</li><li>타격 순간 인물 앞으로 흰 베기 궤적이 그어진다. 쳐내기를 할 때도 쳐낸 쪽으로 짧은 금빛 베기 궤적이 그어진다.</li></ul>`},
-  {t:'엄호 도약',h:`<h3>엄호 도약</h3><p>인물이 근접 공격이나 발사체에 <b>맞으려는 순간</b>, 그 인물이 스스로 쳐낼 수 없는 상태라면 같은 진영의 아군이 대신 막으러 뛰어든다.</p><ul><li>맞을 인물이 아군의 <b>도약 거리</b> 안에 있고, 그 아군이 쳐내기 가능한 상태(충전 1 이상, 자유 상태이거나 변초·수습 범위 안)여야 한다.</li><li>조건을 만족하는 아군이 여럿이면 가장 가까운 아군이 나선다.</li><li>나선 아군은 하던 동작을 즉시 버리고(재장전이면 남은 시간을 기억한다), 한 프레임 만에 잔상을 남기며 맞을 인물 앞(공격이 오는 쪽으로 6px)에 도약해 쳐낸다. 충전 1을 쓰고 쳐내기 후딜레이에 들어간다.</li><li>근접 공격이면 공격자가 쳐내졌을 때 경직에 빠지고, 공격자와 엄호한 아군 모두 뒤로 밀려난다. 발사체면 엄호한 아군에게서 반사각 법칙에 따라 튕겨 나간다.</li><li>맞을 인물은 피해를 입지 않는 대신, 순간적으로 뒤로 조금 밀려난다.</li></ul><p>도약 거리가 긴 능숙한 인물이 무리 속에 있으면, 주변 아군을 향한 공격이 번번이 튕겨 나간다.</p>`},
+  {t:'엄호 도약',h:`<h3>엄호 도약</h3><p>인물이 근접 공격이나 발사체에 <b>맞으려는 순간</b>, 그 인물이 스스로 쳐낼 수 없는 상태라면 같은 진영의 아군이 대신 막으러 뛰어든다.</p><ul><li>엄호하는 아군은 액티브 스킬 <b>엄호</b>가 있어야 하고, 맞을 인물이 그 아군의 <b>엄호 도약</b>(엄호의 패시브) 거리 안에 있어야 하며, 그 아군이 쳐내기 가능한 상태(충전 1 이상, 자유 상태이거나 변초·수습 범위 안)여야 한다.</li><li>조건을 만족하는 아군이 여럿이면 가장 가까운 아군이 나선다.</li><li>나선 아군은 하던 동작을 즉시 버리고(재장전이면 남은 시간을 기억한다), 한 프레임 만에 잔상을 남기며 맞을 인물 앞(공격이 오는 쪽으로 6px)에 도약해 쳐낸다. 충전 1을 쓰고 쳐내기 후딜레이에 들어간다.</li><li>근접 공격이면 공격자가 쳐내졌을 때 경직에 빠지고, 공격자와 엄호한 아군 모두 뒤로 밀려난다. 발사체면 엄호한 아군에게서 반사각 법칙에 따라 튕겨 나간다.</li><li>맞을 인물은 피해를 입지 않는 대신, 순간적으로 뒤로 조금 밀려난다.</li></ul><p>도약 거리가 긴 능숙한 인물이 무리 속에 있으면, 주변 아군을 향한 공격이 번번이 튕겨 나간다.</p>`},
   {t:'쳐내기',h:`<h3>쳐내기</h3><p>근접 무기는 물론 비수, 총 개머리판으로도 쳐낸다. 공격이 들어오면 먼저 <b>사이드스텝</b>으로 피할 수 있는지 보고, 피할 수 없으면 쳐내기를, 그것도 안 되면 아군의 <b>엄호 도약</b>을 기다린다. 쳐낼 때는 불꽃과 고리 모양 섬광이 인다(발사체를 쳐내면 푸른 섬광). 근접 공격이 들어오는 순간, 또는 발사체가 12px 안으로 다가오는 순간 다음을 모두 만족하면 반드시 쳐낸다.</p><ul><li>쳐내기 충전이 1 이상 있다(쳐내면 1을 쓴다).</li><li>자유 상태이거나,</li><li>선딜레이 중이면 경과 시간이 선딜레이 × <b>변초</b> 보정치 이내이거나,</li><li>후딜레이 중이면 남은 시간이 후딜레이 × <b>수습</b> 보정치 이내다.</li></ul><p>쳐내면 하던 동작(선딜·후딜 모두)을 버리고 휘두르기 모양의 쳐내기 동작을 한 뒤 <b>쳐내기 후딜레이</b>에 들어간다. 이것도 후딜레이이므로 수습 범위 안이면 연이어 다시 쳐낼 수 있다.</p><p>충전은 초당 최대 충전량의 ${PC_RATE*100}%씩 찬다. 최대 충전량이 클수록 빨리 찬다. 발사체 하나에는 인물마다 한 번만 판정하며, 한 번 놓치면 그 발사체는 다시 쳐낼 수 없다.</p>`},
   {t:'발사체 되돌리기',h:`<h3>발사체 되돌리기</h3><p>비수와 총탄은 <b>피아를 가리지 않는다</b>. 던진 사람(잠깐 동안)만 빼고, 경로에 있는 누구든 맞힌다. 같은 편 사이로 쏘면 같은 편이 맞을 수 있다.</p><p>발사체를 쳐내면 발사체는 쳐낸 인물의 자리를 지나 <b>반사각 법칙</b>에 따라 꺾인다. 쳐낸 순간 쳐낸 인물에서 발사체로 향하는 방향을 법선으로 삼아, 입사각과 같은 각도로 반대편으로 튕겨 나가는 방향이 원래 날아가야 할 방향이다. 여기에 ±${(DEF_SPREAD*57.3).toFixed(1)}° 안의 무작위 오차가 더해진다. 정면으로 날아온 발사체는 거의 왔던 길로 되돌아가고, 비스듬히 스친 발사체는 비스듬히 빗나간다. 속도는 그대로다. 되돌린 발사체의 주인은 쳐낸 인물이 되어, 그 발사체로 쓰러뜨리면 쳐낸 인물의 처치가 된다. 되돌린 발사체는 푸르게 빛난다.</p><p>튕긴 발사체는 누구를 노리지 않으므로 적에게 갈 수도, 아군에게 갈 수도, 허공으로 갈 수도 있다. 정면으로 쏜 사람에게는 되돌아가기 쉽다. 그 사람이 또 쳐낼 수 있으면 다시 튕겨, 능숙한 인물끼리는 발사체가 여러 번 오가기도 한다.</p>`},
-  {t:'투척',h:`<h3>투척</h3><ul><li>투척 쿨다운이 끝났고 적이 130px 안이면, 그 안의 적 가운데 <b>사선이 아군에게 막히지 않은</b> 가장 가까운 적을 골라 투척 선딜레이에 들어간다(판단 › 사선).</li><li>선딜레이가 끝나면 비수가 손을 떠난다. 대상의 움직임을 내다보고 조금 앞을 겨눈다. 편각은 ±${(KNIFE_SPREAD*57.3).toFixed(1)}°로 고정.</li><li>이어 투척 후딜레이, 그리고 다음 투척까지 쿨다운이 돈다.</li><li>비수는 <b>수에 제한이 없고 재장전도 없다</b>. 총탄(${BSPD} px/초)보다는 느리지만 초당 ${STK.eok.a}~${STK.eok.b}px로 충분히 빠르다. 비수도 이번 프레임에 지나간 길을 옅은 선으로 그린다.</li><li>벽에 닿은 비수는 바닥에 떨어져 남는다.</li><li>적이 16px 안으로 붙으면 던지지 않고 비수로 벤다(휘두르기 규칙).</li></ul>`},
-  {t:'사이드스텝',h:()=>`<h3>사이드스텝</h3><p>몸을 날려 옆이나 뒤로 비켜나는 재빠른 스텝이다. 워낙 빨라서 한 프레임 만에 ${BLINK_D}px을 옮겨 간다(벽에 막히면 짧아진다). 쓸 때마다 충전 1을 쓴다.</p><h4>충전</h4><p>신법 스탯의 보정치가 <b>최대 충전 횟수</b>다. 충전은 최대 충전 횟수에 비례해 초당 최대치의 ${Math.round(SS_RATE*100)}%씩 찬다. 신법이 0이어도 최대 1회라 <b>누구나</b> 쓸 수 있다.</p><table class="tb"><tbody><tr><th>신법 0</th><td>${fmt(STK.jmy,modOf(STK.jmy,0))}</td></tr><tr><th>신법 15</th><td>${fmt(STK.jmy,modOf(STK.jmy,15))}</td></tr><tr><th>신법 ${STMAX}</th><td>${fmt(STK.jmy,modOf(STK.jmy,STMAX))}</td></tr></tbody></table><h4>피격 위기</h4><ul><li>근접 공격이 들어오는 순간, 또는 발사체가 12px 안으로 다가오는 순간 <b>쳐내기보다 먼저</b> 판단한다. 맞기·쓰러짐 상태가 아니고 충전이 1 이상이어야 한다. 하던 동작은 끊기지 않고 이어진다.</li><li>방향은 <b>자기에게 가까운 발사체들로부터 가장 멀어지는 쪽</b>이다. 90px 안의 발사체마다 가까울수록 크게 밀어내는 힘을 더해 정하며, 근접 공격이면 공격자도 넣는다.</li><li>옮겨 간 자리에서도 이번 공격을 피할 수 없다면(근접 사거리 안이거나 발사체 경로 위라면) 쓰지 않고 쳐내기로 넘어간다.</li></ul><h4>사선 확보</h4><p>투척수와 총잡이는 사거리 안의 모든 적으로 가는 사선이 아군에게 막혀 있으면, 무작위 방향으로 사이드스텝해 자리를 바꾼다(연달아 쓸 때는 절대시간 0.4초 간격).</p><h4>모습</h4><p>지나온 길에는 잔상이 남고, 발밑에서 흙먼지가 튄다. 스포트라이트로 시간이 느려진 동안에는 잔상 대신 비켜나는 과정을 보여 준다.</p>`},
+  {t:'투척',h:`<h3>투척</h3><ul><li>투척 쿨다운이 끝났고 적이 130px 안이면, 그 안의 적 가운데 <b>사선이 아군에게 막히지 않은</b> 가장 가까운 적을 골라 투척 선딜레이에 들어간다(판단 › 사선).</li><li>선딜레이가 끝나면 비수가 손을 떠난다. 대상의 움직임을 내다보고 조금 앞을 겨눈다. 편각은 ±${(KNIFE_SPREAD*57.3).toFixed(1)}°로 고정.</li><li>이어 투척 후딜레이, 그리고 다음 투척까지 쿨다운이 돈다.</li><li>비수는 <b>수에 제한이 없고 재장전도 없다</b>. 총탄(${BSPD} px/초)보다는 느리지만 초당 ${STK.eok.v[0]}~${STK.eok.v[lvMax(STK.eok)]}px로 충분히 빠르다. 비수도 이번 프레임에 지나간 길을 옅은 선으로 그린다.</li><li>벽에 닿은 비수는 바닥에 떨어져 남는다.</li><li>적이 16px 안으로 붙으면 던지지 않고 비수로 벤다(휘두르기 규칙).</li></ul>`},
+  {t:'사이드스텝',h:()=>`<h3>사이드스텝</h3><p>몸을 날려 옆이나 뒤로 비켜나는 재빠른 스텝이다. 워낙 빨라서 한 프레임 만에 ${BLINK_D}px을 옮겨 간다(벽에 막히면 짧아진다). 쓸 때마다 충전 1을 쓴다.</p><h4>충전</h4><p>액티브 스킬 <b>사이드스텝</b>이 있어야 쓸 수 있다. 패시브 <b>신법</b>의 단계가 <b>최대 충전 횟수</b>를 정하고, 충전은 최대 충전 횟수에 비례해 초당 최대치의 ${Math.round(SS_RATE*100)}%씩 찬다. 신법이 0단계여도 1회라 사이드스텝이 있으면 <b>누구나</b> 쓸 수 있다.</p>${lvList(STK.jmy)}<h4>피격 위기</h4><ul><li>근접 공격이 들어오는 순간, 또는 발사체가 12px 안으로 다가오는 순간 <b>쳐내기보다 먼저</b> 판단한다. 맞기·쓰러짐 상태가 아니고 충전이 1 이상이어야 한다. 하던 동작은 끊기지 않고 이어진다.</li><li>방향은 <b>자기에게 가까운 발사체들로부터 가장 멀어지는 쪽</b>이다. 90px 안의 발사체마다 가까울수록 크게 밀어내는 힘을 더해 정하며, 근접 공격이면 공격자도 넣는다.</li><li>옮겨 간 자리에서도 이번 공격을 피할 수 없다면(근접 사거리 안이거나 발사체 경로 위라면) 쓰지 않고 쳐내기로 넘어간다.</li></ul><h4>사선 확보</h4><p>투척수와 총잡이는 사거리 안의 모든 적으로 가는 사선이 아군에게 막혀 있으면, 무작위 방향으로 사이드스텝해 자리를 바꾼다(연달아 쓸 때는 절대시간 0.4초 간격).</p><h4>모습</h4><p>지나온 길에는 잔상이 남고, 발밑에서 흙먼지가 튄다. 스포트라이트로 시간이 느려진 동안에는 잔상 대신 비켜나는 과정을 보여 준다.</p>`},
   {t:'사격',h:`<h3>사격</h3><ul><li>화기 사거리 안에 적이 들면, 그 안의 적 가운데 <b>사선이 아군에게 막히지 않은</b> 가장 가까운 적을 골라 조준한다(판단 › 사선). 조준 시간 = 0.1초 + 거리 ÷ 조준 속도 × 무기 조준 배율. 조준은 선딜레이다.</li><li>조준이 끝나면 쏜다. 연사 시간마다 한 발씩, <b>탄을 다 쓰거나 대상이 쓰러질 때까지</b> 같은 대상을 쏜다.</li><li>연사 간격의 앞쪽 절반은 후딜레이, 뒤쪽 절반은 다음 발의 선딜레이다. 이 틈에 쳐내기를 하면 사격이 끊긴다.</li><li>탄을 다 쓰면 재장전한다(후딜레이). 쳐내기를 해서, 또는 대상이 쓰러져서 사격을 그만두었을 때는 남은 탄이 장탄수의 <b>절반 이하면 재장전</b>하고, 절반보다 많으면 재장전하지 않는다.</li><li>재장전은 늘 장탄수를 가득 채운다. 쳐내기나 피격으로 끊기면 남은 시간을 기억했다가 나중에 이어서 한다.</li><li>사격이 끊기면 조준이 풀려, 다음에는 다시 조준한다.</li><li>적이 16px 안으로 붙으면 쏘지 않고 개머리로 친다(휘두르기 규칙).</li></ul>`},
   {t:'총탄 궤적',h:`<h3>총탄 궤적</h3><p>총탄은 초당 ${BSPD}px로 날아, 한 화면 프레임에 수십 px를 지나간다. 그래서 총탄은 점이 아니라 <b>이번 프레임 동안 지나간 시작점과 도착점을 잇는 선분</b>으로 그린다.</p><ul><li>도중에 인물에게 맞으면 선분은 그 인물의 자리에서 끝난다.</li><li>도중에 쳐내기로 튕기면 선분은 그 인물의 자리를 지나 꺾여서, 튕겨 나간 방향으로 이어진다. 튕긴 뒤 구간은 푸르게 그린다.</li><li>배속을 올리면 한 화면 프레임에 여러 번 계산되므로 선분이 길어진다.</li></ul>`},
   {t:'피해와 쓰러짐',h:`<h3>피해와 쓰러짐</h3><ul><li>맞으면 피해만큼 체력이 줄고, 맞은 방향으로 밀려나며(총탄은 더 세게) ${HIT_STUN}초 동안 맞기 상태가 된다. 맞기 중에는 쳐낼 수 없다.</li><li>재장전 중에 맞으면 재장전이 끊기고 남은 시간을 기억한다.</li><li>체력이 0이 되면 쓰러진다. 쓰러뜨린 이가 적이면 처치로 기록되고, 같은 편이면 <b>아군 오사</b>로 기록된다.</li><li>같은 편 발사체에 맞은 횟수는 아군 피격으로 집계한다.</li></ul>`}
@@ -799,13 +831,12 @@ function refresh(){
  uc.innerHTML=`<div>${sw(FACTIONS[u.f].pal[0])} <b>${u.name}</b> · ${TYPE[u.pro?'pro':'raw'].n} · ${u.W.n}${u.cls==='gun'?` ${r.mag}/${u.M.tan}발`:''} · ${r.al?`체력 ${r.hp.toFixed(1)}/${u.mhp}`:'쓰러짐'} · 처치 ${r.k} · 최고 연속 쳐내기 ${r.mch}${u===spot&&D>=spotStart?' ★':''}</div>
  <div class="hp"><i style="width:${r.hp/u.mhp*100}%"></i></div>
  <div class="pips" title="쳐내기 충전">${Array.from({length:Math.ceil(u.M.hos)},(_,i)=>`<i class="${r.pc>=i+1?'f':''}"></i>`).join('')}<span style="font-size:11px;color:var(--mu);margin-left:4px">쳐내기 ${r.pa} · 스텝 ${Math.floor(r.sc)}/${Math.floor(u.M.jmy)}</span></div>
- <button class="bt" id="statB">능력치</button>`;
+ <button class="bt" id="statB">스킬트리</button>`;
 }
 $('#uc').addEventListener('click',e=>{if(e.target.id==='statB')openStat()});
 function openStat(){if(!sel)return;const u=sel,r=recOf(u)||{hp:u.hp};statOpen=true;
  $('#smT').innerHTML=`${sw(FACTIONS[u.f].pal[0])} ${u.name} · ${TYPE[u.pro?'pro':'raw'].n} ${CLS.find(c=>c.k===u.cls).n}(${u.W.n})`;
- $('#smB').innerHTML=`<div class="sr"><span>체력</span><span>${u.mhp}</span><span class="br"><i style="width:${r.hp/u.mhp*100}%"></i></span><span class="md">현재 ${r.hp.toFixed(1)}</span></div>`+
-  Object.entries(GROUPS).map(([g,n])=>`<div class="sg">${n}${g===CG[u.cls]?' · 주력 +'+FOCUS:''}</div>`+ST.filter(s=>s.g===g).map(s=>`<div class="sr"><span>${s.n}</span><span>${u.S[s.k]}</span><span class="br"><i style="width:${u.S[s.k]/STMAX*100}%"></i></span><span class="md">${fmt(s,u.M[s.k])}</span><span class="ml">${s.m}</span></div>`).join('')).join('');
+ $('#smB').innerHTML=`<div class="sr"><span>체력</span><span>${u.mhp}</span><span class="br"><i style="width:${r.hp/u.mhp*100}%"></i></span><span class="md">현재 ${r.hp.toFixed(1)}</span></div><p style="font-size:12px;color:var(--mu);margin:6px 0 0">주력: ${AK[CG[u.cls]].n} 패시브 +${FOCUS}단계</p>`+skillTree(u);
  $('#ovStat').classList.add('on')}
 $('#smX').addEventListener('click',()=>{statOpen=false;$('#ovStat').classList.remove('on')});
 function openMenu(end){menuOpen=true;
