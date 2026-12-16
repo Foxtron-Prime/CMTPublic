@@ -44,7 +44,7 @@ canvas{image-rendering:pixelated}
 <button class="bt red" id="toSetup">전투 편성</button>
 <button class="bt" data-enc>백과사전</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.29 초안</span>
+<span class="ver">v0.30 초안</span>
 </section>
 
 <style>
@@ -118,13 +118,14 @@ canvas{image-rendering:pixelated}
 .mn h2{font-size:26px;color:var(--ac);margin-bottom:6px;text-shadow:2px 2px 0 #000}
 .mn p{margin:-4px 0 6px;color:var(--mu)}
 .mn .bt{min-height:46px}
-.sm{padding:12px;width:min(440px,100%);max-height:100%;display:flex;flex-direction:column}
+.sm{padding:12px;width:min(440px,100%);max-height:calc(100svh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column}
 .sm .sh{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .sm .sh h3{font-size:18px;margin-right:auto}
-.sm .bd{overflow-y:auto;min-height:0}
+.sm .bd{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y}
 .sg{margin:8px 0 2px;color:var(--ac);font-size:13px}
 .tn{margin:6px 0}
 .ta{display:flex;align-items:center;gap:8px;padding:4px 8px;background:#4b3826;border:2px solid var(--ln);box-shadow:inset 2px 2px 0 #7a5c40;font-size:13px}
+.ta{cursor:pointer}.ta .car{width:1em;color:var(--mu);transition:transform .15s}.tn.cl>.ta .car{transform:rotate(-90deg)}.tn.cl>.tc{display:none}
 .ta .tg{margin-left:auto;font-size:11px;color:var(--ac)}
 .ta.off{opacity:.4}
 .tc{margin-left:12px;padding-left:10px;border-left:2px solid #5b4330}
@@ -188,7 +189,7 @@ canvas{image-rendering:pixelated}
 
 <script>
 {
-const W=320,H=400,S=2,CW=64,OX=8,OY=12,NF=26,BSPD=1400;
+const W=320,H=400,S=2,CW=80,OX=16,OY=8,NF=26,BSPD=1400;
 const $=s=>document.querySelector(s);
 const rand=Math.random,rnd=(a,b)=>a+rand()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(rand()*a.length)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -732,13 +733,15 @@ function render(c){
  c.globalAlpha=1;
 }
 /* ---------- 스킬트리 표시 ---------- */
-function skillTree(u){
- const node=a=>{const has=u?u.A[a.k]:1,kids=PS.filter(s=>s.a===a.k),subs=ACTIVES.filter(b=>b.req===a.k);
-  return`<div class="tn"><div class="ta ${has?'':'off'}"><b>${a.n}</b><span class="tg">액티브 · ${u?(has?'1단계':'0단계'):'0~1단계'}</span></div><div class="tc">${
+function skillTree(u,open){
+ const node=a=>{const has=u?u.A[a.k]:1,kids=PS.filter(s=>s.a===a.k),subs=ACTIVES.filter(b=>b.req===a.k),cl=open&&!open.includes(a.k);
+  return`<div class="tn${cl?' cl':''}"><div class="ta ${has?'':'off'}" role="button" tabindex="0" aria-expanded="${!cl}"><span class="car">▾</span><b>${a.n}</b><span class="tg">액티브 · ${u?(has?'1단계':'0단계'):'0~1단계'}</span></div><div class="tc">${
    kids.map(s=>{const mx=lvMax(s),lv=u?u.L[s.k]:0;return`<div class="tp"><span>${s.n}</span><span class="pp">${Array.from({length:mx},(_,i)=>`<i class="${u&&i<lv?'f':''}"></i>`).join('')}</span><span class="pval">${u?`${lv}단계 · ${fmt(s,u.M[s.k])}`:`0~${mx}단계`}</span><span class="pm">${s.m}</span></div>`}).join('')
   }${subs.map(node).join('')}</div></div>`};
  return ACTIVES.filter(a=>!a.req).map(node).join('');
 }
+document.addEventListener('click',e=>{const ta=e.target.closest('.ta');if(!ta)return;const n=ta.parentElement;n.classList.toggle('cl');ta.setAttribute('aria-expanded',!n.classList.contains('cl'))});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('ta')){e.preventDefault();e.target.click()}});
 const lvList=s=>`<div class="lv">${s.v.map((v,i)=>`<span><b>${i}</b> ${fmt(s,v)}</span>`).join('')}</div>`;
 /* ---------- 백과사전 ---------- */
 const ACTN=[
@@ -780,7 +783,7 @@ const ENC=[
   {t:'체력',h:`<h3>체력 (파라메터)</h3><p>인물이 가진 파라메터는 체력 하나다. 공격을 맞으면 피해만큼 줄고, 0이 되면 쓰러진다. 쓰러진 인물은 다시 일어나지 않는다.</p><p>체력은 스탯과 달리 보정치를 거치지 않는 값 그 자체다.</p>`},
   {t:'스킬',h:()=>`<h3>스킬</h3><p>인물의 전투 능력은 <b>스킬트리</b>로 나타난다.</p><ul><li><b>액티브 스킬</b>은 어떤 행동을 할 수 있는지 없는지만 정한다(0단계 또는 1단계). 달리기, 휘두르기, 쳐내기, 엄호, 사이드스텝, 투척, 사격의 ${ACTIVES.length}가지가 있다.</li><li><b>패시브 스킬</b>은 선행 액티브 스킬에 붙어, 그 행동을 빠르게·멀리·많이·유연하게 강화한다. 예를 들어 <b>도약</b>(휘두르기 도약)은 휘두르기에 붙는다. 패시브는 ${PS.length}가지이고, 대부분 0~5단계, 사이드스텝 충전(신법)은 0~4단계다.</li><li>패시브의 단계마다 값이 표로 정해져 있어, 한 단계 차이가 눈에 띄게 난다. 선행 액티브가 0단계면 그 밑의 패시브는 쓰이지 않는다.</li><li>지금은 모든 인물이 모든 액티브 스킬을 1단계로 가지고, 숙련도에 따라 패시브 단계만 다르다.</li></ul><p>전투 중 인물 카드의 <b>스킬트리</b> 버튼으로 그 인물의 스킬트리를 볼 수 있다. 전체 구조와 단계별 값은 스킬 탭에 있다.</p>`},
  ]},
- {t:'스킬',p:[{t:'스킬트리',h:()=>`<h3>스킬트리</h3><p>위에 놓인 것이 <b>액티브 스킬</b>, 그 밑에 이어진 것이 거기에 붙는 <b>패시브 스킬</b>이다. 엄호는 쳐내기를 선행으로 요구하는 액티브라 쳐내기 밑에 이어진다. 칸 수는 패시브의 최고 단계다.</p>${skillTree(null)}`},...ACTIVES.map(a=>({t:a.n,h:()=>skillPage(a)}))]},
+ {t:'스킬',p:[{t:'스킬트리',h:()=>`<h3>스킬트리</h3><p>위에 놓인 것이 <b>액티브 스킬</b>, 그 밑에 이어진 것이 거기에 붙는 <b>패시브 스킬</b>이다. 엄호는 쳐내기를 선행으로 요구하는 액티브라 쳐내기 밑에 이어진다. 칸 수는 패시브의 최고 단계다. 액티브 스킬 줄을 누르면 그 가지를 접고 펼 수 있다.</p>${skillTree(null)}`},...ACTIVES.map(a=>({t:a.n,h:()=>skillPage(a)}))]},
  {t:'동작',p:[
   ...ACTN.map(a=>({t:a.n,h:`<h3>${a.n}</h3><p>${ACT[a.k].length}프레임. 위는 앞모습, 아래는 뒷모습.</p><canvas class="spr" data-act="${a.k}" data-w="${a.w}" width="${ACT[a.k].length*CW}" height="${2*CW}" style="width:${ACT[a.k].length*CW*1.5}px;height:auto"></canvas><p>${a.d}</p>`})),
   {t:'선딜과 후딜',h:`<h3>선딜레이와 후딜레이</h3><p>행동 상태는 몇 부류로 나뉜다. 이 구분이 쳐내기를 할 수 있는지를 정한다.</p><table class="tb"><thead><tr><th>부류</th><th>상태</th></tr></thead><tbody><tr><td><b>자유</b></td><td>서있기·걷기·뛰기 — 언제든 쳐낼 수 있다.</td></tr><tr><td><b>선딜레이</b></td><td>휘두르기 준비, 투척 준비, 조준, 연사 간격의 뒤쪽 절반</td></tr><tr><td><b>후딜레이</b></td><td>휘두르기 후딜, 쳐내졌을 때 경직, 투척 후딜, 연사 간격의 앞쪽 절반, 재장전, 쳐내기 후딜</td></tr><tr><td><b>불가</b></td><td>맞기(${HIT_STUN}초), 쓰러짐</td></tr></tbody></table><p>연사 간격은 둘로 나뉜다. 앞쪽 절반은 방금 쏜 발의 후딜레이(뒤쪽 수습 비중만큼 쳐내기 가능), 뒤쪽 절반은 다음 발의 선딜레이(앞쪽 변초 비중만큼 쳐내기 가능)다. 그래서 연사하는 인물도 사격 중간에 쳐낼 틈이 두 번 생긴다.</p>`}
@@ -836,7 +839,7 @@ function refresh(){
 $('#uc').addEventListener('click',e=>{if(e.target.id==='statB')openStat()});
 function openStat(){if(!sel)return;const u=sel,r=recOf(u)||{hp:u.hp};statOpen=true;
  $('#smT').innerHTML=`${sw(FACTIONS[u.f].pal[0])} ${u.name} · ${TYPE[u.pro?'pro':'raw'].n} ${CLS.find(c=>c.k===u.cls).n}(${u.W.n})`;
- $('#smB').innerHTML=`<div class="sr"><span>체력</span><span>${u.mhp}</span><span class="br"><i style="width:${r.hp/u.mhp*100}%"></i></span><span class="md">현재 ${r.hp.toFixed(1)}</span></div><p style="font-size:12px;color:var(--mu);margin:6px 0 0">주력: ${AK[CG[u.cls]].n} 패시브 +${FOCUS}단계</p>`+skillTree(u);
+ $('#smB').innerHTML=`<div class="sr"><span>체력</span><span>${u.mhp}</span><span class="br"><i style="width:${r.hp/u.mhp*100}%"></i></span><span class="md">현재 ${r.hp.toFixed(1)}</span></div><p style="font-size:12px;color:var(--mu);margin:6px 0 0">주력: ${AK[CG[u.cls]].n} 패시브 +${FOCUS}단계</p>`+`<p style="font-size:11px;color:var(--mu);margin:4px 0 0">액티브 스킬 줄을 누르면 접고 펼칠 수 있다.</p>`+skillTree(u,[CG[u.cls]]);
  $('#ovStat').classList.add('on')}
 $('#smX').addEventListener('click',()=>{statOpen=false;$('#ovStat').classList.remove('on')});
 function openMenu(end){menuOpen=true;
