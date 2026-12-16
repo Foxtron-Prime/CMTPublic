@@ -45,7 +45,7 @@ canvas{image-rendering:pixelated}
 <button class="bt" data-enc>백과사전</button>
 <button class="bt" data-opt>옵션</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.50 초안</span>
+<span class="ver">v0.51 초안</span>
 </section>
 
 <style>
@@ -634,7 +634,7 @@ function startSwing(u,t,d){
 /* ---------- 일섬 ----------
  선딜레이 뒤 한 프레임 만에 직선으로 내달린다. 경로의 적을 가까운 순서로 하나씩 휘두르기처럼 판정한다:
  사이드스텝으로 비켜나면 지나치고, 쳐내면(엄호 포함) 그 자리에서 반사 방향(+편각)으로 튕겨 나가며 일섬이 끝난다. 아니면 맞는다. */
-const ILS_WIND=.4,ILS_REC=1.2,ILS_HW=8,ILS_BOUNCE=34,ILS_SPREAD=.35,ILS_FX=.52;
+const ILS_WIND=.4,ILS_REC=1.2,ILS_HW=8,ILS_BOUNCE=34,ILS_SPREAD=.35,ILS_FX=1.04;
 function ilsLen(u,ang){const dx=Math.cos(ang),dy=Math.sin(ang);let D=u.M.idt;while(D>0){const x=u.x+dx*D,y=u.y+dy*D;if(x>=12&&x<=W-12&&y>=30&&y<=H-8)break;D-=2}return Math.max(0,D)}
 function ilsAllyFree(u,ang,D){const dx=Math.cos(ang),dy=Math.sin(ang);
  for(const o of units){if(o===u||o.f!==u.f||!alive(o))continue;const ox=o.x-u.x,oy=o.y-u.y,s=ox*dx+oy*dy;if(s>0&&s<=D+4&&Math.abs(ox*dy-oy*dx)<ILS_HW+3)return false}
