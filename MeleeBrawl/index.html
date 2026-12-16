@@ -45,7 +45,7 @@ canvas{image-rendering:pixelated}
 <button class="bt" data-enc>백과사전</button>
 <button class="bt" data-opt>옵션</button>
 <p class="blink" style="color:var(--mu);margin:6px 0 0;text-shadow:1px 1px 0 #000">관전형 난투 시뮬레이션</p></div>
-<span class="ver">v0.35 초안</span>
+<span class="ver">v0.36 초안</span>
 </section>
 
 <style>
@@ -448,7 +448,7 @@ const floor=document.createElement('canvas');floor.width=FW;floor.height=FH;
 }
 let ground=document.createElement('canvas');ground.width=FW;ground.height=FH;const gg=ground.getContext('2d');
 /* ---------- 시뮬레이션 ---------- */
-let units=[],projs=[],parts=[],ghosts=[],T=0,uid=0,stats={parry:0,redir:0,ff:0,guard:0,blink:0},ended=0,endT=0,sel=null,logs=[],mode='corner',speed=1,paused=false,demo=false,logDirty=0,decQ=[],logQ=[],jumpQ=[];
+let pid=0,units=[],projs=[],parts=[],ghosts=[],T=0,uid=0,stats={parry:0,redir:0,ff:0,guard:0,blink:0},ended=0,endT=0,sel=null,logs=[],mode='corner',speed=1,paused=false,demo=false,logDirty=0,decQ=[],logQ=[],jumpQ=[];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const alive=u=>u.st!=='down';
 function genSkills(cls,pro){const A={},L={},r=TYPE[pro?'pro':'raw'].lv;for(const a of ACTIVES)A[a.k]=1;for(const s of PS){let v=ri(r[0],r[1]);if(s.a===CG[cls])v+=FOCUS;L[s.k]=clamp(v,0,lvMax(s))}return{A,L}}
@@ -461,7 +461,7 @@ function makeUnit(f,cls,pro,x,y){
   ph2:rnd(0,7),sv:0,kills:0,parries:0,ch:0,lp:-9,cs:0,mch:0,name:pick(SUR)+pick(GIV),sheet:makeSheet(lk,w),lk};
 }
 function spawn(isDemo){
- demo=!!isDemo;jumpQ=[];units=[];projs=[];parts=[];ghosts=[];T=0;ended=0;endT=0;sel=null;logs=[];uid=0;stats={parry:0,redir:0,ff:0,guard:0,blink:0};decQ=[];logQ=[];
+ demo=!!isDemo;jumpQ=[];pid=0;units=[];projs=[];parts=[];ghosts=[];T=0;ended=0;endT=0;sel=null;logs=[];uid=0;stats={parry:0,redir:0,ff:0,guard:0,blink:0};decQ=[];logQ=[];
  gg.drawImage(floor,0,0);
  const plan=[];
  if(demo){for(let f=0;f<4;f++)plan.push({f,list:[['melee',1,1],['melee',0,2],['throw',1,1],['gun',0,1],['gun',1,1]]})}
@@ -489,7 +489,7 @@ function canParry(u){
  return false;
 }
 function lookAt(u,x,y){if(Math.abs(x-u.x)>.5)u.face=x>u.x?1:-1;if(Math.abs(y-u.y)>3)u.fy=y>u.y?1:-1}
-function doParry(u,sx,sy){pickSwing(u);if(T-u.lp<=CH_GAP)u.ch++;else{u.ch=1;u.cs=T}u.lp=T;if(u.ch>u.mch)u.mch=u.ch;slash(u.x,u.y,Math.atan2(sy-u.y,sx-u.x),Math.max(10,(u.W.reach||10)*.7),.95,-u.face,SL_SKY,.16,u.sv);if(u.cls==='gun'&&(u.st==='fire'||u.st==='aim'))u.wr=u.mag<=u.M.tan/2;interrupt(u);u.pc-=1;lookAt(u,sx,sy);setSt(u,'parry',u.M.yeo,'r');u.parries++}
+function doParry(u,sx,sy){pickSwing(u);if(T-u.lp<=CH_GAP)u.ch++;else{u.ch=1;u.cs=T}u.lp=T;if(u.ch>u.mch)u.mch=u.ch;slash(u.x,u.y,Math.atan2(sy-u.y,sx-u.x),Math.max(10,(u.W.reach||10)*.7),.95,-u.face,fT(SL_SKY,u.f,FT_SL),.16,u.sv);if(u.cls==='gun'&&(u.st==='fire'||u.st==='aim'))u.wr=u.mag<=u.M.tan/2;interrupt(u);u.pc-=1;lookAt(u,sx,sy);setSt(u,'parry',u.M.yeo,'r');u.parries++}
 function parryFx(x,y,blue){sparks(x,y,12,12,blue?['#ffffff','#9ff1ff','#7fe8ff','#ffd34a']:['#ffffff','#fff6c0','#ffd34a','#ffb030']);parts.push({x,y,z:12,vx:0,vy:0,vz:0,c:blue?'#9ff1ff':'#fff6c0',l:.18,m:.18,g:0,ring:9});parts.push({x,y,z:12,vx:0,vy:0,vz:0,c:'#ffffff',l:.07,g:0,big:1})}
 function sparks(x,y,z,n,cols){for(let i=0;i<n;i++){const a=rnd(0,7),s=rnd(30,90);parts.push({x,y,z,vx:Math.cos(a)*s,vy:Math.sin(a)*s*.6,vz:rnd(10,60),c:pick(cols),l:rnd(.15,.35),g:60})}}
 const fname=u=>`<b style="color:${FACTIONS[u.f].pal[1]}">${u.name}</b>`;
@@ -508,20 +508,26 @@ function damage(t,dmg,src,how,dx,dy){
  }else setSt(t,'hit',HIT_STUN,'x');
 }
 // 베기 이펙트: 인물 앞으로 초승달 모양 호를 그으며 사라진다
-const SL_HIT='#ffffff',SL_SKY='#8fd8ff'; // 휘두르기는 흰색, 쳐내기와 쳐내진 휘두르기는 하늘색
+const SL_HIT='#ffffff',SL_SKY='#8fd8ff'; // 휘두르기는 흰색, 쳐내기와 쳐내진 휘두르기는 하늘색 (각각 진영 색을 옅게 섞는다)
+// 진영 색조: 기본색에 진영 대표색(pal[0])을 t만큼 섞는다
+const _mc=new Map();
+function mixC(a,b,t){const k=a+b+t;let v=_mc.get(k);if(v)return v;const h=x=>[1,3,5].map(i=>parseInt(x.substr(i,2),16)),A=h(a),B=h(b);
+ v='#'+A.map((x,i)=>Math.round(x+(B[i]-x)*t).toString(16).padStart(2,'0')).join('');_mc.set(k,v);return v}
+const FT_SL=.35,FT_PJ=.45;
+const fT=(base,f,t)=>FACTIONS[f]?mixC(base,FACTIONS[f].pal[0],t):base;
 // 베기 모양 k: 0 타원 호, 1 나선(안에서 밖으로 벌어짐), 2 직선 베기선. 휘두르기 바리에이션 A·B·C를 따른다
 function slash(x,y,ang,r,spread,dir,col,life,k=0){const q={x,y,z:10,vx:0,vy:0,vz:0,g:0,c:col,l:life,m:life,sl:1,r,k,a0:ang-spread*dir,a1:ang+spread*dir};parts.push(q);return q}
 function resolveMelee(a){
  const t=a.tgt;
- const sq=slash(a.x,a.y,t?Math.atan2(t.y-a.y,t.x-a.x):(a.face>0?0:Math.PI),a.W.reach*.85,1.25,a.face*(a.sv===1?-1:1),SL_HIT,.2,a.sv);
+ const sq=slash(a.x,a.y,t?Math.atan2(t.y-a.y,t.x-a.x):(a.face>0?0:Math.PI),a.W.reach*.85,1.25,a.face*(a.sv===1?-1:1),fT(SL_HIT,a.f,FT_SL),.2,a.sv);
  if(t&&alive(t)&&dist(a,t)<=a.W.reach+6){
   if(tryBlink(t,a,null)){setSt(a,'swingR',a.M.hoe,'r');return}
   if(canParry(t)){
-   sq.c=SL_SKY;doParry(t,a.x,a.y);const d=dist(a,t)||1;a.kx+=(a.x-t.x)/d*PUSH;a.ky+=(a.y-t.y)/d*PUSH;t.kx-=(a.x-t.x)/d*PPUSH;t.ky-=(a.y-t.y)/d*PPUSH;stats.parry++;
+   sq.c=fT(SL_SKY,a.f,FT_SL);doParry(t,a.x,a.y);const d=dist(a,t)||1;a.kx+=(a.x-t.x)/d*PUSH;a.ky+=(a.y-t.y)/d*PUSH;t.kx-=(a.x-t.x)/d*PPUSH;t.ky-=(a.y-t.y)/d*PPUSH;stats.parry++;
    parryFx((a.x+t.x)/2,(a.y+t.y)/2);perf(t,'mparry');setSt(a,'stagger',a.M.gyu,'r');return;
   }
   const g=guard(t,a.x,a.y);
-  if(g){sq.c=SL_SKY;doParry(g,a.x,a.y);const d=dist(a,g)||1;a.kx+=(a.x-g.x)/d*PUSH;a.ky+=(a.y-g.y)/d*PUSH;g.kx-=(a.x-g.x)/d*PPUSH;g.ky-=(a.y-g.y)/d*PPUSH;stats.parry++;
+  if(g){sq.c=fT(SL_SKY,a.f,FT_SL);doParry(g,a.x,a.y);const d=dist(a,g)||1;a.kx+=(a.x-g.x)/d*PUSH;a.ky+=(a.y-g.y)/d*PUSH;g.kx-=(a.x-g.x)/d*PPUSH;g.ky-=(a.y-g.y)/d*PPUSH;stats.parry++;
    parryFx((a.x+g.x)/2,(a.y+g.y)/2);perf(g,'mguard');setSt(a,'stagger',a.M.gyu,'r');return}
   damage(t,a.W.dmg*a.M.wan,a,a.cls==='gun'?'개머리':a.W.n,t.x-a.x,t.y-a.y);
  }
@@ -592,14 +598,14 @@ function launchKnife(u){
  const t=u.tgt;if(!t||!alive(t))return;
  const sx=u.x+u.face*6,sy=u.y,sp=u.M.eok,tt=Math.hypot(t.x-sx,t.y-sy)/sp;
  const ang=Math.atan2(t.y+t.vy*tt-sy,t.x+t.vx*tt-sx)+(rand()*2-1)*KNIFE_SPREAD;
- projs.push({x:sx,y:sy,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,kind:'knife',dmg:u.W.tdmg,src:u,ign:u.id,ig:.15,life:0,chk:new Set([u.id]),def:0,spin:0,tr:[[sx,sy,0]]});
+ projs.push({x:sx,y:sy,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,kind:'knife',dmg:u.W.tdmg,src:u,ign:u.id,ig:.15,life:0,chk:new Set([u.id]),def:0,spin:0,tr:[[sx,sy,0,u.f]],id:++pid});
 }
 function fire(u){
  const t=u.tgt;
  if(!t||!alive(t)){setSt(u,'move');return}
  lookAt(u,t.x,t.y);
  const sx=u.x+u.face*6,sy=u.y,ang=Math.atan2(t.y-sy,t.x-sx)+(rand()*2-1)*u.M.jjo*u.W.spr;
- projs.push({x:sx,y:sy,vx:Math.cos(ang)*BSPD,vy:Math.sin(ang)*BSPD,kind:'bullet',dmg:u.W.bdmg,src:u,ign:u.id,ig:.05,life:0,chk:new Set([u.id]),def:0,spin:0,tr:[[sx,sy,0]]});
+ projs.push({x:sx,y:sy,vx:Math.cos(ang)*BSPD,vy:Math.sin(ang)*BSPD,kind:'bullet',dmg:u.W.bdmg,src:u,ign:u.id,ig:.05,life:0,chk:new Set([u.id]),def:0,spin:0,tr:[[sx,sy,0,u.f]],id:++pid});
  parts.push({x:sx+u.face*(u.wpn==='musket'?8:4),y:sy,z:12,vx:0,vy:0,vz:0,c:'#fff3a0',l:.06,g:0,big:1});
  u.mag--;setSt(u,'fire',u.M.yns*u.W.iv,'r');
 }
@@ -615,7 +621,7 @@ function deflect(p,u,gd){
  const ang=Math.atan2(ry,rx)+(rand()*2-1)*DEF_SPREAD;
  p.x=u.x;p.y=u.y;
  p.vx=Math.cos(ang)*sp;p.vy=Math.sin(ang)*sp;p.src=u;p.ign=u.id;p.ig=.2;p.chk=new Set([u.id]);p.def++;p.life=0;stats.redir++;
- p.tr.push([p.x,p.y,p.def]);
+ p.tr.push([p.x,p.y,p.def,p.src.f]);
  parryFx(p.x,p.y,1);
  addLog(`${fname(u)}, ${p.kind==='knife'?'비수를':'총탄을'} 쳐냄`);
 }
@@ -677,12 +683,12 @@ function stepProj(p,dt){
    const dx=u.x-p.x,dy=u.y-p.y,d2=dx*dx+dy*dy;
    if(d2<144&&!p.chk.has(u.id)&&dx*p.vx+dy*p.vy>0){p.chk.add(u.id);if(tryBlink(u,null,p))continue;if(canParry(u)){deflect(p,u);break}}
    if(d2<20){const g=guard(u,u.x-p.vx,u.y-p.vy);if(g){deflect(p,g,1);break}
-    p.x=u.x;p.y=u.y;p.tr.push([p.x,p.y,p.def]);p.dead=1;
+    p.x=u.x;p.y=u.y;p.tr.push([p.x,p.y,p.def,p.src.f]);p.dead=1;
     damage(u,p.dmg,p.src,(p.def?'되돌린 ':'')+(p.kind==='knife'?'비수':'총탄'),p.vx,p.vy);return}
   }
   if(p.x<4||p.x>W-4||p.y<18||p.y>H-4||p.life>4){
    if(p.kind==='knife'&&p.y>18&&p.y<H-4){const a=Math.atan2(p.vy,p.vx);for(let i=0;i<3;i++)decal(p.x+Math.cos(a)*i,p.y+Math.sin(a)*i,i?'#d0d6de':'#5a3a20')}
-   p.tr.push([p.x,p.y,p.def]);p.dead=1;return;
+   p.tr.push([p.x,p.y,p.def,p.src.f]);p.dead=1;return;
   }
  }
 }
@@ -741,17 +747,24 @@ function render(c){
  for(const g of cur.g){if((slow&&g.jp)||(!slow&&!ghostOn))continue;c.globalAlpha=Math.max(0,g.l/g.m)*.45;blit(c,g.sh,g.fr,g.row,Math.round(g.x*S)-24-OX,Math.round(g.y*S)-46-OY)}
  c.globalAlpha=1;live.forEach(r=>drawRec(c,r,jm.get(r.u)));
  // 발사체 궤적: 이번 화면 프레임에 재생된 모든 틱의 경로를 잇는다(튕긴 지점에서 꺾임)
+ // 총탄은 선분 궤적, 투척물은 직전 화면 프레임 위치에 1프레임짜리 잔상. 색조는 그 구간을 날 때의 주인(쳐낸 사람) 진영을 따른다
  const segs=cons.length?cons.flatMap(f=>f.p):lastSegs;if(cons.length)lastSegs=segs;
+ const kg=new Map();
  for(const p of segs){
-  const A_=p.dead?p.tr:p.tr.concat([[p.x,p.y,p.def]]);
+  if(p.kind==='knife'){if(!kg.has(p.id))kg.set(p.id,p.tr[0]);continue}
+  const A_=p.dead?p.tr:p.tr.concat([[p.x,p.y,p.def,p.f]]);
   for(let i=0;i<A_.length-1;i++){const A=A_[i],B=A_[i+1],L_=pts(A[0]*S,(A[1]-9)*S,B[0]*S,(B[1]-9)*S);
-   if(p.kind==='knife'){c.fillStyle=B[2]>0?'#7fe8ff':'#c8d0da';L_.forEach(([x,y],j)=>{c.globalAlpha=.2+.5*j/L_.length;c.fillRect(x,y,1,1)})}
-   else{c.fillStyle=B[2]>0?'#7fe8ff':'#ffe9a0';for(const[x,y]of L_)c.fillRect(x,y,2,2)}}
-  c.globalAlpha=1;
+   c.fillStyle=fT('#ffe9a0',A[3],FT_PJ);for(const[x,y]of L_)c.fillRect(x,y,2,2)}
  }
+ const knife=(x,y,a,f,al)=>{const co=Math.cos(a),si=Math.sin(a);c.globalAlpha=al;
+  for(let k=-3;k<=3;k++){const b=k<-1?'#5a3a20':k<2?'#d7dde6':'#ffffff';c.fillStyle=f==null?b:fT(b,f,.55);c.fillRect(Math.round(x+co*k),Math.round(y+si*k),2,2)}};
+ for(const p of cur.p){if(p.dead||p.kind!=='knife')continue;const g0=kg.get(p.id);
+  if(g0&&(g0[0]!==p.x||g0[1]!==p.y))knife(g0[0]*S,(g0[1]-9)*S,p.spin-.5,g0[3],.5)}
+ c.globalAlpha=1;
  for(const p of cur.p){if(p.dead)continue;const x=p.x*S,y=(p.y-9)*S;
-  if(p.kind==='knife'){const a=p.spin,co=Math.cos(a),si=Math.sin(a);for(let k=-3;k<=3;k++){c.fillStyle=k<-1?'#5a3a20':k<2?'#d7dde6':'#ffffff';c.fillRect(Math.round(x+co*k),Math.round(y+si*k),2,2)}if(p.def){c.fillStyle='#7fe8ff';c.fillRect(Math.round(x)-1,Math.round(y)+2,3,1)}}
+  if(p.kind==='knife')knife(x,y,p.spin,null,1);
   else{c.fillStyle='#ffffff';c.fillRect(Math.round(x)-1,Math.round(y)-1,3,3)}}
+ c.globalAlpha=1;
  for(const q of cur.q){
   if(q.sl){ // 베기: 한순간에 전체가 그어지고, 꼬리(시작점)부터 사라진다
    const pr=1-q.l/q.m,ta=Math.min(.98,pr*pr*.4+pr*.7),R=q.r*S,cx=q.x*S,cy=(q.y-q.z)*S,am=(q.a0+q.a1)/2,sw=q.a1-q.a0;
@@ -836,14 +849,14 @@ const ENC=[
   {t:'화기',h:()=>`<h3>화기</h3><p>총탄 속도는 모든 화기가 같다: <b>${spdA(BSPD)} px/초</b>.</p>${wpTable('gun')}`}
  ]},
  {t:'전투 규칙',p:[
-  {t:'휘두르기',h:`<h3>휘두르기</h3><ul><li><b>판정 사거리</b> = 무기 사거리 + 도약 거리. 적이 이 안에 들면 휘두르기를 시작한다.</li><li>적이 무기 사거리보다 멀면, 현재 속도와 무관하게 <b>한 프레임 만에</b> 적 앞(무기 사거리 − 3px)까지 도약한다. 지나온 길에 잔상이 남는다(스포트라이트로 시간이 느려진 동안에는 잔상 대신 다가서는 과정을 보여 준다). 도약 거리가 0이면 도약하지 않으므로 무기 사거리까지 걸어 들어가야 한다.</li><li>선딜레이가 끝나는 순간 타격을 판정한다. 대상이 무기 사거리 + 6px 안에 있어야 맞는다. 피해 = 무기 기본 피해 × 휘두르기 위력.</li><li>타격 뒤 후딜레이가 이어진다. 쳐내기당했다면(엄호당한 경우 포함) 공격자와 쳐낸 쪽이 서로 뒤로 밀려나고, 후딜레이 대신 <b>쳐내졌을 때 경직</b>이 이어지며, 이 경직도 후딜레이로 본다.</li><li>근접 공격은 노린 대상에게만 들어간다.</li><li>타격 순간 인물 앞으로 <b>흰</b> 베기 궤적이 <b>한순간에</b> 그어지고, 꼬리(시작점)부터 사라진다. 궤적 모양은 휘두르기 바리에이션을 따른다: A는 타원 호, B는 안에서 밖으로 벌어지는 나선, C는 곧게 그은 베기선. 쳐내기를 할 때는 쳐낸 쪽으로 짧은 <b>하늘색</b> 베기 궤적이 그어지고, 쳐내진 휘두르기의 궤적도 하늘색으로 바뀐다. 그래서 근접 공격이 쳐내지면 두 궤적이 모두 하늘색으로 보인다.</li></ul>`},
+  {t:'휘두르기',h:`<h3>휘두르기</h3><ul><li><b>판정 사거리</b> = 무기 사거리 + 도약 거리. 적이 이 안에 들면 휘두르기를 시작한다.</li><li>적이 무기 사거리보다 멀면, 현재 속도와 무관하게 <b>한 프레임 만에</b> 적 앞(무기 사거리 − 3px)까지 도약한다. 지나온 길에 잔상이 남는다(스포트라이트로 시간이 느려진 동안에는 잔상 대신 다가서는 과정을 보여 준다). 도약 거리가 0이면 도약하지 않으므로 무기 사거리까지 걸어 들어가야 한다.</li><li>선딜레이가 끝나는 순간 타격을 판정한다. 대상이 무기 사거리 + 6px 안에 있어야 맞는다. 피해 = 무기 기본 피해 × 휘두르기 위력.</li><li>타격 뒤 후딜레이가 이어진다. 쳐내기당했다면(엄호당한 경우 포함) 공격자와 쳐낸 쪽이 서로 뒤로 밀려나고, 후딜레이 대신 <b>쳐내졌을 때 경직</b>이 이어지며, 이 경직도 후딜레이로 본다.</li><li>근접 공격은 노린 대상에게만 들어간다.</li><li>타격 순간 인물 앞으로 <b>흰</b> 베기 궤적이 <b>한순간에</b> 그어지고, 꼬리(시작점)부터 사라진다. 궤적 모양은 휘두르기 바리에이션을 따른다: A는 타원 호, B는 안에서 밖으로 벌어지는 나선, C는 곧게 그은 베기선. 쳐내기를 할 때는 쳐낸 쪽으로 짧은 <b>하늘색</b> 베기 궤적이 그어지고, 쳐내진 휘두르기의 궤적도 하늘색으로 바뀐다. 그래서 근접 공격이 쳐내지면 두 궤적이 모두 하늘색으로 보인다. 베기 궤적에는 그은 사람의 진영 색이 옅게 섞인다(쳐내진 휘두르기는 휘두른 사람, 쳐내기는 쳐낸 사람의 진영).</li></ul>`},
   {t:'엄호 도약',h:`<h3>엄호 도약</h3><p>인물이 근접 공격이나 발사체에 <b>맞으려는 순간</b>, 그 인물이 스스로 쳐낼 수 없는 상태라면 같은 진영의 아군이 대신 막으러 뛰어든다.</p><ul><li>엄호하는 아군은 액티브 스킬 <b>엄호</b>가 있어야 하고, 맞을 인물이 그 아군의 <b>엄호 도약</b>(엄호의 패시브) 거리 안에 있어야 하며, 그 아군이 쳐내기 가능한 상태(충전 1 이상, 자유 상태이거나 변초·수습 범위 안)여야 한다.</li><li>조건을 만족하는 아군이 여럿이면 가장 가까운 아군이 나선다.</li><li>나선 아군은 하던 동작을 즉시 버리고(재장전이면 남은 시간을 기억한다), 한 프레임 만에 잔상을 남기며 맞을 인물 앞(공격이 오는 쪽으로 6px)에 도약해 쳐낸다. 충전 1을 쓰고 쳐내기 후딜레이에 들어간다.</li><li>근접 공격이면 공격자가 쳐내졌을 때 경직에 빠지고, 공격자와 엄호한 아군 모두 뒤로 밀려난다. 발사체면 엄호한 아군에게서 반사각 법칙에 따라 튕겨 나간다.</li><li>맞을 인물은 피해를 입지 않는 대신, 순간적으로 뒤로 조금 밀려난다.</li></ul><p>도약 거리가 긴 능숙한 인물이 무리 속에 있으면, 주변 아군을 향한 공격이 번번이 튕겨 나간다.</p>`},
   {t:'쳐내기',h:`<h3>쳐내기</h3><p>근접 무기는 물론 비수, 총 개머리판으로도 쳐낸다. 공격이 들어오면 먼저 <b>사이드스텝</b>으로 피할 수 있는지 보고, 피할 수 없으면 쳐내기를, 그것도 안 되면 아군의 <b>엄호 도약</b>을 기다린다. 쳐낼 때는 불꽃과 고리 모양 섬광이 인다(발사체를 쳐내면 푸른 섬광). 근접 공격이 들어오는 순간, 또는 발사체가 12px 안으로 다가오는 순간 다음을 모두 만족하면 반드시 쳐낸다.</p><ul><li>쳐내기 충전이 1 이상 있다(쳐내면 1을 쓴다).</li><li>자유 상태이거나,</li><li>선딜레이 중이면 경과 시간이 선딜레이 × <b>변초</b> 보정치 이내이거나,</li><li>후딜레이 중이면 남은 시간이 후딜레이 × <b>수습</b> 보정치 이내다.</li></ul><p>쳐내면 하던 동작(선딜·후딜 모두)을 버리고 휘두르기 모양의 쳐내기 동작을 한 뒤 <b>쳐내기 후딜레이</b>에 들어간다. 이것도 후딜레이이므로 수습 범위 안이면 연이어 다시 쳐낼 수 있다.</p><p>충전은 초당 최대 충전량의 ${Math.round(PC_RATE*GS*100)}%씩 찬다. 최대 충전량이 클수록 빨리 찬다. 발사체 하나에는 인물마다 한 번만 판정하며, 한 번 놓치면 그 발사체는 다시 쳐낼 수 없다.</p>`},
   {t:'발사체 되돌리기',h:`<h3>발사체 되돌리기</h3><p>비수와 총탄은 <b>피아를 가리지 않는다</b>. 던진 사람(잠깐 동안)만 빼고, 경로에 있는 누구든 맞힌다. 같은 편 사이로 쏘면 같은 편이 맞을 수 있다.</p><p>발사체를 쳐내면 발사체는 쳐낸 인물의 자리를 지나 <b>반사각 법칙</b>에 따라 꺾인다. 쳐낸 순간 쳐낸 인물에서 발사체로 향하는 방향을 법선으로 삼아, 입사각과 같은 각도로 반대편으로 튕겨 나가는 방향이 원래 날아가야 할 방향이다. 여기에 ±${(DEF_SPREAD*57.3).toFixed(1)}° 안의 무작위 오차가 더해진다. 정면으로 날아온 발사체는 거의 왔던 길로 되돌아가고, 비스듬히 스친 발사체는 비스듬히 빗나간다. 속도는 그대로다. 되돌린 발사체의 주인은 쳐낸 인물이 되어, 그 발사체로 쓰러뜨리면 쳐낸 인물의 처치가 된다. 되돌린 발사체는 푸르게 빛난다.</p><p>튕긴 발사체는 누구를 노리지 않으므로 적에게 갈 수도, 아군에게 갈 수도, 허공으로 갈 수도 있다. 정면으로 쏜 사람에게는 되돌아가기 쉽다. 그 사람이 또 쳐낼 수 있으면 다시 튕겨, 능숙한 인물끼리는 발사체가 여러 번 오가기도 한다.</p>`},
   {t:'투척',h:`<h3>투척</h3><ul><li>투척 쿨다운이 끝났고 적이 130px 안이면, 그 안의 적 가운데 <b>사선이 아군에게 막히지 않은</b> 가장 가까운 적을 골라 투척 선딜레이에 들어간다(판단 › 사선).</li><li>선딜레이가 끝나면 비수가 손을 떠난다. 대상의 움직임을 내다보고 조금 앞을 겨눈다. 편각은 ±${(KNIFE_SPREAD*57.3).toFixed(1)}°로 고정.</li><li>이어 투척 후딜레이, 그리고 다음 투척까지 쿨다운이 돈다.</li><li>비수는 <b>수에 제한이 없고 재장전도 없다</b>. 총탄(${spdA(BSPD)} px/초)보다는 느리지만 초당 ${spdA(STK.eok.v[0])}~${spdA(STK.eok.v[lvMax(STK.eok)])}px로 충분히 빠르다. 비수도 이번 프레임에 지나간 길을 옅은 선으로 그린다.</li><li>벽에 닿은 비수는 바닥에 떨어져 남는다.</li><li>적이 16px 안으로 붙으면 던지지 않고 비수로 벤다(휘두르기 규칙).</li></ul>`},
   {t:'사이드스텝',h:()=>`<h3>사이드스텝</h3><p>몸을 날려 옆이나 뒤로 비켜나는 재빠른 스텝이다. 워낙 빨라서 한 프레임 만에 ${BLINK_D}px을 옮겨 간다(벽에 막히면 짧아진다). 쓸 때마다 충전 1을 쓴다.</p><h4>충전</h4><p>액티브 스킬 <b>사이드스텝</b>이 있어야 쓸 수 있다. 패시브 <b>신법</b>의 단계가 <b>최대 충전 횟수</b>를 정하고, 충전은 최대 충전 횟수에 비례해 초당 최대치의 ${+(SS_RATE*GS*100).toFixed(1)}%씩 찬다. 신법이 0단계여도 1회라 사이드스텝이 있으면 <b>누구나</b> 쓸 수 있다.</p>${lvList(STK.jmy)}<h4>피격 위기</h4><ul><li>근접 공격이 들어오는 순간, 또는 발사체가 12px 안으로 다가오는 순간 <b>쳐내기보다 먼저</b> 판단한다. 맞기·쓰러짐 상태가 아니고 충전이 1 이상이어야 한다. 하던 동작은 끊기지 않고 이어진다.</li><li>방향은 <b>자기에게 가까운 발사체들로부터 가장 멀어지는 쪽</b>이다. 90px 안의 발사체마다 가까울수록 크게 밀어내는 힘을 더해 정하며, 근접 공격이면 공격자도 넣는다.</li><li>옮겨 간 자리에서도 이번 공격을 피할 수 없다면(근접 사거리 안이거나 발사체 경로 위라면) 쓰지 않고 쳐내기로 넘어간다.</li></ul><h4>사선 확보</h4><p>투척수와 총잡이는 사거리 안의 모든 적으로 가는 사선이 아군에게 막혀 있으면, 무작위 방향으로 사이드스텝해 자리를 바꾼다(연달아 쓸 때는 절대시간 0.8초 간격).</p><h4>모습</h4><p>지나온 길에는 잔상이 남고, 발밑에서 흙먼지가 튄다. 스포트라이트로 시간이 느려진 동안에는 잔상 대신 비켜나는 과정을 보여 준다.</p>`},
   {t:'사격',h:`<h3>사격</h3><ul><li>화기 사거리 안에 적이 들면, 그 안의 적 가운데 <b>사선이 아군에게 막히지 않은</b> 가장 가까운 적을 골라 조준한다(판단 › 사선). 조준 시간 = 0.2초 + 거리 ÷ 조준 속도 × 무기 조준 배율. 조준은 선딜레이다.</li><li>조준이 끝나면 쏜다. 연사 시간마다 한 발씩, <b>탄을 다 쓰거나 대상이 쓰러질 때까지</b> 같은 대상을 쏜다.</li><li>연사 간격의 앞쪽 절반은 후딜레이, 뒤쪽 절반은 다음 발의 선딜레이다. 이 틈에 쳐내기를 하면 사격이 끊긴다.</li><li>탄을 다 쓰면 재장전한다(후딜레이). 쳐내기를 해서, 또는 대상이 쓰러져서 사격을 그만두었을 때는 남은 탄이 장탄수의 <b>절반 이하면 재장전</b>하고, 절반보다 많으면 재장전하지 않는다.</li><li>재장전은 늘 장탄수를 가득 채운다. 쳐내기나 피격으로 끊기면 남은 시간을 기억했다가 나중에 이어서 한다.</li><li>사격이 끊기면 조준이 풀려, 다음에는 다시 조준한다.</li><li>적이 16px 안으로 붙으면 쏘지 않고 개머리로 친다(휘두르기 규칙).</li></ul>`},
-  {t:'총탄 궤적',h:`<h3>총탄 궤적</h3><p>총탄은 초당 ${spdA(BSPD)}px로 날아, 한 화면 프레임에 수십 px를 지나간다. 그래서 총탄은 점이 아니라 <b>이번 프레임 동안 지나간 시작점과 도착점을 잇는 선분</b>으로 그린다.</p><ul><li>도중에 인물에게 맞으면 선분은 그 인물의 자리에서 끝난다.</li><li>도중에 쳐내기로 튕기면 선분은 그 인물의 자리를 지나 꺾여서, 튕겨 나간 방향으로 이어진다. 튕긴 뒤 구간은 푸르게 그린다.</li><li>배속을 올리면 한 화면 프레임에 여러 번 계산되므로 선분이 길어진다.</li></ul>`},
+  {t:'발사체 궤적',h:`<h3>발사체 궤적</h3><p>총탄은 초당 ${spdA(BSPD)}px로 날아, 한 화면 프레임에 수십 px를 지나간다. 그래서 총탄은 점이 아니라 <b>이번 프레임 동안 지나간 시작점과 도착점을 잇는 선분</b>으로 그린다.</p><ul><li>도중에 인물에게 맞으면 선분은 그 인물의 자리에서 끝난다.</li><li>도중에 쳐내기로 튕기면 선분은 그 인물의 자리를 지나 꺾여서, 튕겨 나간 방향으로 이어진다. 선분에는 그 구간을 날 때의 주인 진영 색이 섞인다. 쳐내진 총탄은 쳐낸 사람의 진영을 기억해, 튕긴 뒤 구간부터 그 진영 색으로 바뀐다.</li><li>투척물은 선분 대신 직전 화면 프레임 위치에 <b>1프레임짜리 잔상</b>을 남긴다. 잔상에는 던진 사람(쳐내졌다면 쳐낸 사람)의 진영 색조가 입혀진다.</li><li>배속을 올리면 한 화면 프레임에 여러 번 계산되므로 선분이 길어진다.</li></ul>`},
   {t:'피해와 쓰러짐',h:`<h3>피해와 쓰러짐</h3><ul><li>맞으면 피해만큼 체력이 줄고, 맞은 방향으로 밀려나며(총탄은 더 세게) ${secA(HIT_STUN)}초 동안 맞기 상태가 된다. 맞기 중에는 쳐낼 수 없다.</li><li>재장전 중에 맞으면 재장전이 끊기고 남은 시간을 기억한다.</li><li>체력이 0이 되면 쓰러진다. 쓰러뜨린 이가 적이면 처치로 기록되고, 같은 편이면 <b>아군 오사</b>로 기록된다.</li><li>같은 편 발사체에 맞은 횟수는 아군 피격으로 집계한다.</li></ul>`}
  ]},
  {t:'판단',p:[
@@ -983,12 +996,12 @@ let view={sx:0,sy:0,z:1};
 function snap(){
  const f={t:T,
   u:units.map(u=>({u,x:u.x,y:u.y,fr:frameOf(u),row:(u.fy<0?2:0)+(u.face>0?0:1),al:alive(u),hp:u.hp,pf:u.pf||0,sc:u.sc,mag:u.mag,k:u.kills,pa:u.parries,pc:u.pc,ch:u.ch,lp:u.lp,cs:u.cs,mch:u.mch})),
-  p:projs.map(p=>({kind:p.kind,x:p.x,y:p.y,spin:p.spin,def:p.def,tr:p.tr,dead:p.dead})),
+  p:projs.map(p=>({id:p.id,kind:p.kind,x:p.x,y:p.y,spin:p.spin,def:p.def,f:p.src.f,tr:p.tr,dead:p.dead})),
   q:parts.map(q=>({x:q.x,y:q.y,z:q.z,c:q.c,l:q.l,m:q.m,ring:q.ring,big:q.big,sl:q.sl,r:q.r,a0:q.a0,a1:q.a1,k:q.k})),
   g:ghosts.map(g=>({x:g.x,y:g.y,fr:g.fr,row:g.row,sh:g.sh,l:g.l,m:g.m,jp:g.jp})),
   dc:decQ,lg:logQ,j:jumpQ,st:{...stats},end:ended,endT};
  decQ=[];logQ=[];jumpQ=[];
- for(const p of projs)p.tr=[[p.x,p.y,p.def]];
+ for(const p of projs)p.tr=[[p.x,p.y,p.def,p.src.f]];
  projs=projs.filter(p=>!p.dead);
  frames.push(f);checkSpot(f);
 }
