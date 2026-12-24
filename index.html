@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CMT 공개 앱</title>
+<meta name="description" content="직접 만든 브라우저 게임과 시뮬레이션 모음">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1d1b18;--mut:#6b665d;--line:#e2ddd2;--acc:#a8641d}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--ink:#e9e6df;--mut:#9a958b;--line:#272b35;--acc:#e3a857}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 16px 60px}
+h1{font-size:28px;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 28px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+a.app{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;transition:border-color .15s,transform .15s}
+a.app:hover,a.app:focus-visible{border-color:var(--acc);transform:translateY(-1px);outline:none}
+.t{font-weight:700;font-size:18px}
+.d{color:var(--mut);font-size:14.5px;margin-top:2px}
+.p{color:var(--acc);font-size:12.5px;margin-top:6px;font-family:ui-monospace,Menlo,monospace}
+@media (prefers-reduced-motion:reduce){a.app{transition:none}a.app:hover{transform:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>CMT 공개 앱</h1>
+<p class="sub">브라우저에서 바로 실행되는 게임과 시뮬레이션입니다.</p>
+<ul>
+<li><a class="app" href="ChipWorkshop/"><div class="t">칩 공방: NOT과 AND로 계산기 만들기</div><div class="d">NOT과 AND 게이트만으로 가산기, ALU, 레지스터를 거쳐 4비트 CPU까지 직접 조립하는 논리 회로 퍼즐.</div><div class="p">/ChipWorkshop/</div></a></li>
+<li><a class="app" href="MansionMystery/"><div class="t">폭풍의 저택</div><div class="d">폭풍에 고립된 저택에서 손님들의 동기와 증거를 모아 범인을 찾는 추리 시뮬레이션.</div><div class="p">/MansionMystery/</div></a></li>
+<li><a class="app" href="AlchemyLab/"><div class="t">견습 연금술사의 실험실</div><div class="d">물질을 섞고 실험을 기록하며 납을 금으로 바꾸는 길을 찾아가는 연금술 실험 게임.</div><div class="p">/AlchemyLab/</div></a></li>
+<li><a class="app" href="RiftThrone/"><div class="t">균열의 왕좌</div><div class="d">세력과 동맹이 맞서는 대륙에서 병력을 키우고 판도를 다투는 전략 게임.</div><div class="p">/RiftThrone/</div></a></li>
+</ul>
+</main>
+</body>
+</html>
